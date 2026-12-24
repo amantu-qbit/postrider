@@ -225,8 +225,8 @@ mod tests {
         let c = gate.enter(Lane::Interactive).await.unwrap();
         let _d = gate.enter(Lane::Interactive).await.unwrap();
         // Four in all, whoever they are.
-        let mut urgent = Box::pin(gate.enter(Lane::Interactive));
-        let mut patient = Box::pin(gate.enter(Lane::Background));
+        let mut urgent = pin!(gate.enter(Lane::Interactive));
+        let mut patient = pin!(gate.enter(Lane::Background));
         assert!(now(patient.as_mut()).is_none());
         assert!(now(urgent.as_mut()).is_none());
         // The place of a background request goes to the one who is waited for.
