@@ -84,7 +84,7 @@
 
 <nav aria-label={t('nav.mailboxes')} class={{ narrow }}>
   <button type="button" class="compose" title={narrow ? t('nav.composeC') : 'C'} onclick={once(() => { composeRequests.open({ type: 'blank', account_id: null }); ongo(); })}>
-    <Icon name="compose" size={20} />{#if narrow}<span class="visually-hidden">{t('action.compose')}</span>{:else}{t('action.compose')}{/if}
+    <Icon name="compose" size={18} />{#if narrow}<span class="visually-hidden">{t('action.compose')}</span>{:else}{t('action.compose')}{/if}
   </button>
 
   <div class="scroll places">
@@ -127,21 +127,20 @@
 <style>
   nav { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .compose {
-    display: inline-flex; align-items: center; gap: 12px; align-self: flex-start; flex: none; height: 48px; margin-block: 8px 14px; margin-inline: 12px 0; padding-block: 0; padding-inline: 16px 22px;
-    border-radius: 16px; background: var(--accent); color: var(--on-accent); font-weight: 620; font-size: 14.5px; box-shadow: var(--shadow-1);
-    transition: background-color 0.12s var(--ease), box-shadow 0.12s var(--ease);
+    display: flex; align-items: center; justify-content: center; gap: 9px; flex: none; height: 40px; margin-block: 6px 14px; margin-inline: 10px; padding: 0 14px;
+    border-radius: var(--r-2); background: var(--fill); color: var(--on-fill); font-weight: 600; font-size: 14px; transition: background-color 0.12s var(--ease);
   }
-  .compose:hover { background: var(--accent-hover); box-shadow: var(--shadow-2); }
-  .narrow .compose { align-self: center; width: 48px; margin-inline: 0; padding: 0; justify-content: center; }
+  .compose:hover { background: var(--fill-hover); }
+  .narrow .compose { align-self: center; width: 44px; margin-inline: 0; padding: 0; }
   .places { flex: 1; min-height: 0; padding-bottom: 12px; scrollbar-gutter: stable; }
   .narrow .places { scrollbar-width: none; }
-  .more { display: flex; align-items: center; gap: 14px; width: 100%; height: 32px; padding: 0 24px; border-radius: 0; border-start-end-radius: 16px; border-end-end-radius: 16px; color: var(--text-3); }
+  .more { display: flex; align-items: center; gap: 12px; width: calc(100% - 10px); height: 32px; margin-inline-start: 10px; padding: 0 14px; border-radius: var(--r-1); color: var(--text-3); }
   .more:hover { background: var(--hover); color: var(--text); }
   .heading { display: flex; align-items: center; height: 36px; margin-top: 12px; padding-inline-end: 8px; }
-  .name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 28px; padding-block: 0; padding-inline: 24px 8px; font-size: 12.5px; font-weight: 650; color: var(--text-2); text-align: start; border-radius: 0; border-start-end-radius: 14px; border-end-end-radius: 14px; }
+  .name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 28px; margin-inline-start: 10px; padding-block: 0; padding-inline: 14px 8px; font-size: 12.5px; font-weight: 650; color: var(--text-2); text-align: start; border-radius: var(--r-1); }
   .color { width: 9px; height: 9px; margin-inline-end: 2px; border-radius: 3px; flex: none; }
   button.name:hover { color: var(--text); background: var(--hover); }
-  .add { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--text-3); }
+  .add { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-1); color: var(--text-3); }
   .add:hover { background: var(--hover); color: var(--text); }
   hr { height: 1px; margin: 8px 18px; border: 0; background: var(--line-2); }
 </style>

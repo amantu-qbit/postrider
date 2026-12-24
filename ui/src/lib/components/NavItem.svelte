@@ -60,21 +60,23 @@
 <style>
   .item { position: relative; display: flex; align-items: center; }
   a {
-    position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; height: 32px; padding-block: 0; padding-inline: calc(24px + var(--depth) * 14px) 12px;
-    border-radius: 0; border-start-end-radius: 16px; border-end-end-radius: 16px; color: var(--text-2); text-decoration: none; transition: background-color 0.1s var(--ease);
+    position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: 32px; margin-inline-start: 10px; padding-block: 0; padding-inline: calc(14px + var(--depth) * 14px) 10px;
+    border-radius: var(--r-1); color: var(--text-2); text-decoration: none; transition: background-color 0.1s var(--ease);
   }
   a:hover { background: var(--hover); color: var(--text); }
-  .current a { background: var(--soft); color: var(--on-soft); font-weight: 650; }
-  .strong a { color: var(--text); font-weight: 650; }
+  .current a, .current a:hover { background: var(--soft); color: var(--on-soft); font-weight: 600; }
+  .strong a { color: var(--text); font-weight: 600; }
   .strong.current a { color: var(--on-soft); }
-  .over a { background: var(--accent); color: var(--on-accent); }
+  .over a { background: var(--fill); color: var(--on-fill); }
   a:focus-visible { outline-offset: -2px; }
   .label { flex: 1; }
   .count { font-size: 12px; }
   .icon { display: grid; }
   .over .icon { color: inherit !important; }
-  .fold { position: absolute; z-index: 1; inset-inline-start: calc(4px + var(--depth) * 14px); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; color: var(--text-3); }
+  .fold { position: absolute; z-index: 1; inset-inline-start: calc(10px + var(--depth) * 14px); display: grid; place-items: center; width: 14px; height: 20px; border-radius: 4px; color: var(--text-3); }
   .fold:hover { background: var(--press); }
-  .narrow a { flex: none; justify-content: center; width: 44px; height: 36px; margin: 0 12px; padding: 0; border-radius: 12px; }
+  /* There is no more room between the edge of the row and the sign, but it is easier to hit than it looks. */
+  .fold::before { content: ''; position: absolute; inset-block: -6px; inset-inline: -6px 0; }
+  .narrow a { flex: none; justify-content: center; width: 44px; height: 36px; margin: 0 12px; padding: 0; border-radius: var(--r-2); }
   .dot { position: absolute; top: 7px; inset-inline-end: 9px; width: 8px; height: 8px; border: 2px solid var(--bg); border-radius: 50%; background: var(--danger); box-sizing: content-box; }
 </style>

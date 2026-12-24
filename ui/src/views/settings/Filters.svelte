@@ -177,7 +177,7 @@
   .top .btn { flex: none; }
   .rule { flex: 1; min-width: 0; padding: 8px 0 12px; }
   .rule :global(.notice) { margin-block: 2px 6px; margin-inline: 8px 0; }
-  .words { display: grid; gap: 1px; width: 100%; padding: 4px 8px; border-radius: 8px; text-align: start; color: var(--text-2); overflow-wrap: anywhere; }
+  .words { display: grid; gap: 1px; width: 100%; padding: 4px 8px; border-radius: var(--r-1); text-align: start; color: var(--text-2); overflow-wrap: anywhere; }
   .words:hover { background: var(--hover); }
   .words b { color: var(--text); font-weight: 600; }
   .does { color: var(--text); }

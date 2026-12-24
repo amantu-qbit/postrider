@@ -351,20 +351,20 @@
   .mail { min-width: 0; overflow-wrap: anywhere; }
   span.mail { font-size: 12.5px; color: var(--text-3); }
   .text { font-size: 12.5px; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
-  .to { display: flex; align-items: center; gap: 3px; max-width: 100%; margin-inline-start: -4px; padding: 0 4px; border-radius: 5px; font-size: 12.5px; color: var(--text-3); }
+  .to { display: flex; align-items: center; gap: 3px; max-width: 100%; margin-inline-start: -4px; padding: 0 4px; border-radius: 4px; font-size: 12.5px; color: var(--text-3); }
   .to:hover, .time:hover { background: var(--hover); }
-  .time { flex: none; height: 30px; margin-top: -2px; padding: 0 6px; border-radius: 6px; }
+  .time { flex: none; height: 30px; margin-top: -2px; padding: 0 6px; border-radius: var(--r-1); }
   .short { display: none; }
   .side { display: flex; align-items: center; flex: none; margin-block: -2px 0; margin-inline: 0 -4px; }
   .side :global(button:has(svg[fill='currentColor'])) { color: var(--star-fill); }
-  .mark { display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: var(--sunken); color: var(--text-2); }
-  .good.mark { background: var(--soft); color: var(--on-soft); }
+  .mark { display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 7px; border-radius: var(--r-1); font-size: 11.5px; font-weight: 600; white-space: nowrap; background: var(--sunken); color: var(--text-2); }
+  .good.mark { background: var(--ok-soft); color: var(--ok); }
   .warn.mark { background: var(--warn-soft); color: var(--warn); }
   .danger.mark { background: var(--danger-soft); color: var(--danger); }
 
   .content { padding-block: 2px 22px; padding-inline: 54px 0; }
   .waiting { display: grid; gap: 11px; padding: 6px 0 16px; }
-  .waiting i { height: 10px; border-radius: 5px; background: var(--sunken); }
+  .waiting i { height: 10px; border-radius: 4px; background: var(--sunken); }
 
   dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 14px; margin: 0; padding: 8px 10px; max-width: 400px; font-size: 12.5px; }
   dt { text-align: end; color: var(--text-3); }

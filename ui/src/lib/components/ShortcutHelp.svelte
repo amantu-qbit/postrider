@@ -43,11 +43,11 @@
   p button { color: var(--accent); font-weight: 600; }
   .groups { columns: 2; column-gap: 40px; }
   section { break-inside: avoid; padding-top: 14px; }
-  h3 { padding-bottom: 6px; border-bottom: 1px solid var(--line); font-weight: 650; color: var(--accent); }
+  h3 { padding-bottom: 6px; border-bottom: 1px solid var(--line); font-weight: 650; }
   dl { margin: 6px 0 0; }
   dl div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 29px; }
   dd { display: flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
-  kbd { min-width: 24px; padding: 1px 7px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; font: inherit; font-size: 12px; text-align: center; color: var(--text-2); }
+  kbd { min-width: 24px; padding: 1px 7px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: var(--r-1); font: inherit; font-size: 12px; text-align: center; color: var(--text-2); }
   .or { font-size: 12px; color: var(--text-3); }
   .off { opacity: 0.45; }
   @media (max-width: 720px) { .groups { columns: 1; } }

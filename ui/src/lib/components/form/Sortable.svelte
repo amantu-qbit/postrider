@@ -121,11 +121,11 @@
   li { position: relative; display: flex; align-items: flex-start; gap: 6px; background: var(--surface); }
   ul:not(.cards) li + li { border-top: 1px solid var(--line); }
   .cards { display: grid; gap: 12px; }
-  .cards li { padding: 0 16px; border: 1px solid var(--line); border-radius: 14px; }
+  .cards li { padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-3); }
   .dragging li { transition: transform 0.14s var(--ease); }
-  .dragging .held { z-index: 1; border-radius: 10px; box-shadow: var(--shadow-2); transition: none; }
+  .dragging .held { z-index: 1; border-radius: var(--r-2); box-shadow: var(--shadow-2); transition: none; }
   .dragging, .dragging .handle { user-select: none; cursor: grabbing; }
-  .handle { display: grid; place-items: center; flex: none; width: 24px; height: 32px; margin-block: 11px 0; margin-inline: -7px 0; border-radius: 7px; color: var(--text-3); cursor: grab; touch-action: none; }
+  .handle { display: grid; place-items: center; flex: none; width: 24px; height: 32px; margin-block: 11px 0; margin-inline: -7px 0; border-radius: var(--r-1); color: var(--text-3); cursor: grab; touch-action: none; }
   .handle:hover:not(:disabled) { background: var(--hover); color: var(--text); }
   .handle:disabled { visibility: hidden; }
 </style>

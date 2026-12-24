@@ -22,7 +22,7 @@ function contrast(a: string, b: string): number {
 
 const pages = ['bg', 'surface', 'read', 'raised', 'sunken'];
 const states = ['hover', 'selected', 'field'];
-const soft = ['soft', 'danger-soft', 'warn-soft', 'info-soft'];
+const soft = ['soft', 'ok-soft', 'danger-soft', 'warn-soft', 'info-soft'];
 /** What is written in which colour on which grounds, and how well it has to stand out. */
 const written: [colour: string, grounds: string[], least: number][] = [
   ['text', [...pages, ...states, 'press', ...soft], 7],
@@ -30,15 +30,16 @@ const written: [colour: string, grounds: string[], least: number][] = [
   ['text-3', [...pages, ...states], 4.5],
   ['accent', [...pages, ...states, 'soft'], 4.5],
   ['on-soft', ['soft', 'selected'], 4.5],
-  ['on-accent', ['accent', 'accent-hover'], 4.5],
+  ['on-fill', ['fill', 'fill-hover'], 4.5],
   ['surface', ['danger', 'danger-hover'], 4.5],
   ['danger', [...pages, 'hover', 'danger-soft'], 4.5],
   ['warn', [...pages, 'hover', 'warn-soft'], 4.5],
-  ['ok', [...pages, 'hover'], 4.5],
+  ['ok', [...pages, 'hover', 'ok-soft'], 4.5],
   ['info', [...pages, 'hover', 'info-soft'], 4.5],
   // A sign, and the line around a field: no text, but nothing else says what they say.
   ['star', [...pages, 'hover', 'selected'], 3],
   ['line-3', pages, 3],
+  ['fill', [...pages, 'hover'], 3],
 ];
 
 const light = rule(':root');

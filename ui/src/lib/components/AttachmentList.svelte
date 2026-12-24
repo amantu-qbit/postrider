@@ -40,7 +40,7 @@
 <style>
   section { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
   header { display: flex; align-items: center; justify-content: space-between; min-height: 30px; color: var(--text-2); font-size: 12.5px; }
-  header button { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border-radius: 8px; color: var(--accent); font-weight: 620; }
+  header button { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border-radius: var(--r-1); color: var(--accent); font-weight: 620; }
   header button:hover { background: var(--hover); }
   ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 6px 0 0; padding: 0; list-style: none; }
   li { display: flex; align-items: center; padding-inline-end: 6px; border: 1px solid var(--line-2); border-radius: var(--r-2); overflow: hidden; }

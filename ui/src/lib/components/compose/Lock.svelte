@@ -28,7 +28,7 @@
 {/if}
 
 <style>
-  button { display: flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 17px; color: var(--text-2); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  button { display: flex; align-items: center; justify-content: center; gap: 6px; flex: none; min-width: 34px; height: 34px; padding: 0 8px; border-radius: var(--r-2); color: var(--text-2); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
   button:hover { background: var(--hover); }
   button[aria-expanded='true'] { background: var(--press); }
   .good { color: var(--ok); }

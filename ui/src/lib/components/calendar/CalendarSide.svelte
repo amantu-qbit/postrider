@@ -65,7 +65,7 @@
 
 <div class={['side', { narrow }]}>
   <button type="button" class="create" title={narrow ? t('calendar.newEventC') : 'C'} onclick={() => { ongo(); keys.handle?.create(); }}>
-    <Icon name="calendarplus" size={20} />{#if narrow}<span class="visually-hidden">{t('calendar.newEvent')}</span>{:else}{t('calendar.newEvent')}{/if}
+    <Icon name="calendarplus" size={18} />{#if narrow}<span class="visually-hidden">{t('calendar.newEvent')}</span>{:else}{t('calendar.newEvent')}{/if}
   </button>
   {#if !narrow}
     <div class="scroll rest">
@@ -123,11 +123,11 @@
 <style>
   .side { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .create {
-    display: inline-flex; align-items: center; gap: 12px; align-self: flex-start; flex: none; height: 48px; margin: 8px 0 14px 12px; padding: 0 22px 0 16px;
-    border-radius: 16px; background: var(--accent); color: var(--on-accent); font-weight: 620; font-size: 14.5px; box-shadow: var(--shadow-1); transition: background-color 0.12s var(--ease);
+    display: flex; align-items: center; justify-content: center; gap: 9px; flex: none; height: 40px; margin-block: 6px 14px; margin-inline: 10px; padding: 0 14px;
+    border-radius: var(--r-2); background: var(--fill); color: var(--on-fill); font-weight: 600; font-size: 14px; transition: background-color 0.12s var(--ease);
   }
-  .create:hover { background: var(--accent-hover); box-shadow: var(--shadow-2); }
-  .narrow .create { align-self: center; width: 48px; margin-inline: 0; padding: 0; justify-content: center; }
+  .create:hover { background: var(--fill-hover); }
+  .narrow .create { align-self: center; width: 44px; margin-inline: 0; padding: 0; }
   .rest { flex: 1; min-height: 0; padding: 0 10px 14px 16px; }
   section { margin-bottom: 16px; }
   header { display: flex; align-items: center; height: 32px; }
@@ -138,20 +138,20 @@
   .days button:hover { background: var(--press); }
   .days .other { color: var(--text-3); }
   .days .shown { background: var(--selected); }
-  .days .today { background: var(--accent); color: var(--on-accent); font-weight: 650; }
+  .days .today { background: var(--fill); color: var(--on-fill); font-weight: 650; }
   ul { margin: 0; padding: 0; list-style: none; }
-  li { display: flex; align-items: center; border-radius: 8px; }
+  li { display: flex; align-items: center; border-radius: var(--r-1); }
   li:hover { background: var(--hover); }
   li > :global(button) { opacity: 0; }
   li:hover > :global(button), li > :global(button:focus-visible) { opacity: 1; }
   label { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 32px; padding-inline-start: 8px; }
   label > :global(svg) { flex: none; color: var(--text-3); }
-  input { appearance: none; flex: none; display: grid; place-items: center; width: 17px; height: 17px; margin: 0; border: 2px solid var(--c); border-radius: 5px; }
+  input { appearance: none; flex: none; display: grid; place-items: center; width: 17px; height: 17px; margin: 0; border: 2px solid var(--c); border-radius: 4px; }
   input:checked { background: var(--c); }
   input:checked::after { content: ''; width: 9px; height: 5px; margin-top: -2px; border: solid #fff; border-width: 0 0 2px 2px; rotate: -45deg; }
   .error { display: flex; gap: 8px; padding: 2px 8px 6px; color: var(--danger); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
   .error > :global(svg) { flex: none; margin-top: 2px; }
-  .offer { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px; border-radius: 8px; color: var(--accent); font-weight: 600; text-align: start; }
+  .offer { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px; border-radius: var(--r-1); color: var(--accent); font-weight: 600; text-align: start; }
   .offer:hover { background: var(--hover); }
   .offer span { min-width: 0; }
   .offer.none { color: var(--text-2); font-weight: 400; }

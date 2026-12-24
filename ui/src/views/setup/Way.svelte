@@ -11,7 +11,7 @@
 </button>
 
 <style>
-  .way { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 -10px; padding: 6px 10px; border-radius: 9px; text-align: start; overflow-wrap: anywhere; }
+  .way { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 -10px; padding: 6px 10px; border-radius: var(--r-1); text-align: start; overflow-wrap: anywhere; }
   .way:hover:not(:disabled) { background: var(--hover); }
   .way:disabled { opacity: 0.5; }
   .way > :global(svg) { color: var(--text-3); }

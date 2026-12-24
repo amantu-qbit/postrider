@@ -22,7 +22,7 @@
   .text { flex: 1 1 min(240px, 100% - 30px); min-width: 0; overflow-wrap: anywhere; }
   .notice :global(b) { font-weight: 650; }
   .actions { display: flex; flex-wrap: wrap; gap: 2px; }
-  .actions :global(button) { flex: none; height: 28px; padding: 0 10px; border-radius: 8px; font-weight: 620; color: inherit; }
+  .actions :global(button) { flex: none; height: 28px; padding: 0 10px; border-radius: var(--r-1); font-weight: 620; color: inherit; }
   .plain .actions :global(button) { color: var(--accent); }
   .actions :global(button:hover) { background: color-mix(in srgb, currentColor 12%, transparent); }
 </style>

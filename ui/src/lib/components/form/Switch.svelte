@@ -19,8 +19,8 @@
 <style>
   input { appearance: none; flex: none; position: relative; width: 38px; height: 22px; margin: 0; border-radius: 11px; background: var(--text-3); transition: background-color 0.12s var(--ease); }
   input::after { content: ''; position: absolute; inset-inline-start: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: transform 0.12s var(--ease); }
-  input:checked { background: var(--accent); }
-  input:checked::after { transform: translateX(16px); }
+  input:checked { background: var(--fill); }
+  input:checked::after { background: var(--on-fill); transform: translateX(16px); }
   :global([dir='rtl']) input:checked::after { transform: translateX(-16px); }
   input:disabled { opacity: 0.4; }
   /* It consists of backgrounds, which the contrast themes of Windows take away. */

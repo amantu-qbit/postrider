@@ -88,10 +88,10 @@
 <style>
   .line { display: flex; align-items: center; gap: 8px; min-height: 36px; border-bottom: 1px solid var(--line); }
   .name { min-width: 28px; color: var(--text-3); }
-  .from { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; margin-inline-start: -6px; padding: 0 8px; border-radius: 7px; }
+  .from { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; margin-inline-start: -6px; padding: 0 8px; border-radius: var(--r-1); }
   .from:hover { background: var(--hover); }
   .from > :global(svg) { color: var(--text-3); }
-  .more { height: 28px; padding: 0 8px; border-radius: 7px; color: var(--text-3); }
+  .more { height: 28px; padding: 0 8px; border-radius: var(--r-1); color: var(--text-3); }
   .more:hover { background: var(--hover); color: var(--text); }
   @container composer (max-width: 345px) { .more { padding: 0 5px; } }
   .away { visibility: hidden; }
@@ -99,5 +99,5 @@
   .subject { flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; background: none; font-weight: 550; }
   .subject::placeholder { color: var(--text-3); font-weight: 400; }
   .subject:focus-visible { outline: none; }
-  .ghost { position: fixed; z-index: 70; max-width: 240px; padding: 4px 12px; border-radius: 13px; background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-2); pointer-events: none; }
+  .ghost { position: fixed; z-index: 70; max-width: 240px; padding: 4px 12px; border-radius: var(--r-2); background: var(--fill); color: var(--on-fill); box-shadow: var(--shadow-2); pointer-events: none; }
 </style>

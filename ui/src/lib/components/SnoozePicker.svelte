@@ -24,7 +24,7 @@
 
 <style>
   .heading { padding: 6px 12px 6px; font-size: 12px; font-weight: 600; color: var(--text-3); }
-  button { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 250px; min-height: 36px; padding: 0 12px; border-radius: 7px; text-align: start; }
+  button { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 250px; min-height: 36px; padding: 0 12px; border-radius: var(--r-1); text-align: start; }
   button:focus { background: var(--hover); outline: none; }
   span { flex: 1; }
   small { font-size: 12.5px; color: var(--text-3); }

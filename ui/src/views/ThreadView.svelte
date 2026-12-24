@@ -415,17 +415,17 @@
   .news { position: absolute; z-index: 4; inset: auto 16px 16px; display: grid; justify-items: center; pointer-events: none; }
   .news.above { inset: 58px 16px auto; }
   .news button {
-    display: flex; align-items: center; gap: 6px; max-width: 100%; height: 34px; padding-block: 0; padding-inline: 10px 16px; border-radius: 17px; background: var(--accent); color: var(--on-accent);
+    display: flex; align-items: center; gap: 6px; max-width: 100%; height: 34px; padding-block: 0; padding-inline: 10px 16px; border-radius: var(--r-2); background: var(--fill); color: var(--on-fill);
     font-size: 13px; font-weight: 550; box-shadow: var(--shadow-2); pointer-events: auto; animation: appear 0.16s 0.12s both;
   }
-  .news button:hover { background: var(--accent-hover, var(--accent)); }
+  .news button:hover { background: var(--fill-hover); }
   .news span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lost { display: grid; justify-items: center; gap: 8px; padding: 90px 24px; text-align: center; }
   .lost h2 { font-size: 17px; font-weight: 600; }
   .lost p { margin-bottom: 8px; color: var(--text-2); }
   /* Most answers come before anyone could see this. */
   .waiting { display: grid; gap: 14px; padding-block: 28px 0; padding-inline: 54px 0; animation: appear 0.2s 0.25s both; }
-  .waiting i { height: 11px; border-radius: 6px; background: var(--sunken); }
+  .waiting i { height: 11px; border-radius: var(--r-1); background: var(--sunken); }
   @keyframes appear { from { opacity: 0; } }
   @container conversation (max-width: 600px) {
     .bar { padding: 0 4px; }

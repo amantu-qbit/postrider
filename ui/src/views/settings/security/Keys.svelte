@@ -166,7 +166,7 @@
   header { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
   h3 { font-size: 13px; font-weight: 650; color: var(--text-2); }
   .group > p { padding: 8px 0; color: var(--text-3); }
-  .key { display: flex; align-items: center; gap: 14px; width: calc(100% + 20px); min-height: 52px; margin: 0 -10px; padding: 6px 10px; border-radius: 9px; text-align: start; }
+  .key { display: flex; align-items: center; gap: 14px; width: calc(100% + 20px); min-height: 52px; margin: 0 -10px; padding: 6px 10px; border-radius: var(--r-1); text-align: start; }
   .key:hover { background: var(--hover); }
   .key > :global(svg:last-child) { flex: none; color: var(--text-3); }
   .who { flex: 1; min-width: 0; display: grid; line-height: 1.35; }

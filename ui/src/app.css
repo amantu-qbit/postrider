@@ -1,27 +1,29 @@
-/* Design tokens. Livery green for what you can act on, brass for what you marked. */
+/* Design tokens. Neutral greys for the mail, one blue for what you can act on, amber for what you marked. Green only says that something is well. */
 :root {
   color-scheme: light;
-  --bg: #eef2f0;
+  --bg: #f3f4f7;
   --surface: #ffffff;
-  --read: #f5f8f6;
+  --read: #f9fafb;
   --raised: #ffffff;
-  --sunken: #e7ecea;
-  --field: #dfe7e3;
-  --hover: #e4ebe8;
-  --press: #dde6e1;
-  --selected: #d9ebe3;
-  --line: #e0e7e3;
-  --line-2: #c9d3ce;
+  --sunken: #ebedf1;
+  --field: #ffffff;
+  --hover: #eaecf1;
+  --press: #dfe2e9;
+  --selected: #e3ebfd;
+  --line: #e4e7ec;
+  --line-2: #cdd2db;
   /* Around fields, where the line alone shows where to write. */
-  --line-3: #7c8a84;
-  --text: #16201b;
-  --text-2: #51605a;
-  --text-3: #5c6a63;
-  --accent: #0e6b4f;
-  --accent-hover: #0b5a42;
-  --on-accent: #ffffff;
-  --soft: #dcefe6;
-  --on-soft: #0a5540;
+  --line-3: #7d8595;
+  --text: #171a21;
+  --text-2: #4a5160;
+  --text-3: #5a6271;
+  --accent: #2853cc;
+  /* What is filled with it, under white words: in the dark, the lighter blue of the words would be glaring there. */
+  --fill: #2853cc;
+  --fill-hover: #1f43aa;
+  --on-fill: #ffffff;
+  --soft: #e3ebfd;
+  --on-soft: #1e3f9c;
   --star: #b07700;
   --star-fill: #f0b429;
   --danger: #b3261e;
@@ -30,44 +32,46 @@
   --warn: #8a5300;
   --warn-soft: #fdf1dc;
   --ok: #1b6e3c;
+  --ok-soft: #e2f3e8;
   --info: #1f5fa8;
   --info-soft: #e5eefa;
-  --scrim: rgb(15 25 20 / 0.42);
-  --shadow-1: 0 1px 2px rgb(20 40 30 / 0.12), 0 1px 3px rgb(20 40 30 / 0.08);
-  --shadow-2: 0 2px 6px rgb(20 40 30 / 0.12), 0 8px 24px rgb(20 40 30 / 0.14);
-  --shadow-3: 0 6px 16px rgb(20 40 30 / 0.16), 0 18px 48px rgb(20 40 30 / 0.22);
+  --scrim: rgb(16 19 27 / 0.4);
+  --shadow-1: 0 1px 2px rgb(16 19 27 / 0.1);
+  --shadow-2: 0 1px 3px rgb(16 19 27 / 0.08), 0 8px 24px rgb(16 19 27 / 0.12);
+  --shadow-3: 0 4px 12px rgb(16 19 27 / 0.1), 0 20px 48px rgb(16 19 27 / 0.2);
 
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, sans-serif;
   --mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Noto Sans Mono', Menlo, Consolas, monospace;
+  /* What is small or lies in something, what one presses or types into, and what holds other things. */
   --r-1: 6px;
-  --r-2: 10px;
-  --r-3: 16px;
+  --r-2: 8px;
+  --r-3: 12px;
   --row: 40px;
   --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0e1311;
-  --surface: #161c19;
-  --read: #121816;
-  --raised: #1e2622;
-  --sunken: #0a0e0c;
-  --field: #1c2521;
-  --hover: #212a26;
-  --press: #2a3530;
-  --selected: #1f3a30;
-  --line: #26302b;
-  --line-2: #3a4741;
-  --line-3: #66756e;
-  --text: #e7edea;
-  --text-2: #a3b0aa;
-  --text-3: #93a09a;
-  --accent: #5ccca3;
-  --accent-hover: #74d8b3;
-  --on-accent: #04261a;
-  --soft: #1b382d;
-  --on-soft: #9fe3c8;
+  --bg: #0f1115;
+  --surface: #16181d;
+  --read: #131519;
+  --raised: #1e2127;
+  --sunken: #0b0c10;
+  --field: #16181d;
+  --hover: #22252d;
+  --press: #2c3039;
+  --selected: #1e2a48;
+  --line: #262a32;
+  --line-2: #3a404b;
+  --line-3: #697181;
+  --text: #e8eaef;
+  --text-2: #a7adba;
+  --text-3: #969dab;
+  --accent: #8cabff;
+  --fill: #456de0;
+  --fill-hover: #3a61d0;
+  --soft: #1e2a48;
+  --on-soft: #b9ccff;
   --star: #e9b949;
   --star-fill: #e9b949;
   --danger: #ff8a80;
@@ -76,6 +80,7 @@
   --warn: #f0b35a;
   --warn-soft: #35280f;
   --ok: #7ad39a;
+  --ok-soft: #17301f;
   --info: #8ab8f0;
   --info-soft: #1a2a3d;
   --scrim: rgb(0 0 0 / 0.6);
@@ -131,8 +136,8 @@ svg { display: block; flex: none; }
 .btn:hover:not(:disabled) { background: var(--hover); }
 .btn:active:not(:disabled) { background: var(--press); }
 .btn:disabled { opacity: 0.5; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.primary { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
+.btn.primary:hover:not(:disabled) { background: var(--fill-hover); border-color: var(--fill-hover); }
 .btn.small { min-height: 30px; padding: 0 11px; }
 .btn.quiet { border-color: transparent; background: transparent; }
 .btn.quiet:hover:not(:disabled) { background: var(--hover); }

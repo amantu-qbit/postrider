@@ -66,6 +66,6 @@
 <style>
   p { color: var(--text-2); }
   .or { display: flex; align-items: center; gap: 10px; }
-  .file { display: flex; align-items: center; gap: 10px; padding-block: 8px; padding-inline: 14px 8px; border: 1px solid var(--line-2); border-radius: 9px; }
+  .file { display: flex; align-items: center; gap: 10px; padding-block: 8px; padding-inline: 14px 8px; border: 1px solid var(--line-2); border-radius: var(--r-1); }
   .file span { flex: 1; min-width: 0; }
 </style>

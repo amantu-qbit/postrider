@@ -191,7 +191,7 @@
   .print + .small { margin-top: 6px; }
   .small:empty { display: none; }
   .print { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .offer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 10px; background: var(--soft); }
+  .offer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: var(--r-2); background: var(--soft); }
   .offer span { min-width: 0; overflow-wrap: anywhere; }
   .verify { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
   .verify h3 { margin: 0; }

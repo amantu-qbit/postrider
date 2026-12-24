@@ -251,7 +251,7 @@
   .splitter:hover, .splitter:focus-visible { background: var(--accent); outline: 1px solid var(--accent); outline-offset: 0; }
   /* In the columns that people and subject will have. */
   .waiting { position: absolute; inset: 0 0 auto; height: var(--row); display: grid; grid-template-columns: minmax(110px, 190px) minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 0 76px; border-bottom: 1px solid var(--line); }
-  .waiting i { height: 9px; border-radius: 5px; background: var(--sunken); }
+  .waiting i { height: 9px; border-radius: 4px; background: var(--sunken); }
   .waiting.narrow { grid-template-columns: 1fr; align-content: center; row-gap: 11px; padding: 0 42px; }
-  :global(.drag-ghost) { position: fixed; top: -100px; left: 0; max-width: 260px; padding: 8px 14px; border-radius: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  :global(.drag-ghost) { position: fixed; top: -100px; left: 0; max-width: 260px; padding: 8px 14px; border-radius: var(--r-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--fill); color: var(--on-fill); font-weight: 600; }
 </style>

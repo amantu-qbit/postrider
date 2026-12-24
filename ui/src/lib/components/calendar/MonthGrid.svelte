@@ -108,7 +108,7 @@
   h2 button { min-width: 24px; height: 24px; margin-top: 2px; padding: 0 5px; border-radius: 12px; font-weight: 550; white-space: nowrap; }
   h2 button:hover { background: var(--hover); }
   .other h2 button { color: var(--text-3); }
-  .today h2 button { background: var(--accent); color: var(--on-accent); font-weight: 650; }
+  .today h2 button { background: var(--fill); color: var(--on-fill); font-weight: 650; }
   .more { position: absolute; inset-inline: 3px; height: 21px; padding: 0 6px; border-radius: var(--r-1); color: var(--text-2); font-size: 12px; font-weight: 600; text-align: start; white-space: nowrap; overflow: hidden; }
   .more:hover { background: var(--hover); color: var(--text); }
   .event { position: absolute; }

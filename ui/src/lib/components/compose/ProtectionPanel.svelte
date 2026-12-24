@@ -175,7 +175,7 @@
   li { display: flex; align-items: center; gap: 2px; min-height: 36px; }
   .who { flex: 1; min-width: 0; display: grid; }
   small { font-size: 12px; color: var(--text-3); }
-  li button, .wrong button { flex: none; height: 28px; padding: 0 9px; border-radius: 7px; font-weight: 600; color: var(--accent); }
+  li button, .wrong button { flex: none; height: 28px; padding: 0 9px; border-radius: var(--r-1); font-weight: 600; color: var(--accent); }
   li button:hover, .wrong button:hover { background: var(--hover); }
   li button[aria-disabled='true'] { opacity: 0.55; }
   .wrong { margin-top: 8px; color: var(--danger); }

@@ -33,6 +33,6 @@
   .mono span { display: block; }
   p { color: var(--text-2); line-height: 1.55; }
   label { display: flex; align-items: flex-start; gap: 10px; line-height: 1.45; }
-  input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+  input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--fill); }
   .disabled { opacity: 0.6; }
 </style>

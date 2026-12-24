@@ -19,7 +19,7 @@
 
 <style>
   div { display: inline-flex; flex-wrap: wrap; padding: 3px; border-radius: var(--r-2); background: var(--sunken); }
-  label { position: relative; display: flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 12px; border-radius: 8px; color: var(--text-2); white-space: nowrap; }
+  label { position: relative; display: flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 12px; border-radius: var(--r-1); color: var(--text-2); white-space: nowrap; }
   label:hover:not(.on) { color: var(--text); }
   .on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow-1); }
   label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }

@@ -52,13 +52,13 @@
   button:hover { background: var(--hover); }
   button:focus-visible { outline-offset: -3px; }
   .current { color: var(--accent); }
-  .current::after { content: ''; position: absolute; inset: auto 12px 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); }
+  .current::after { content: ''; position: absolute; inset: auto 12px 0; height: 2px; background: var(--accent); }
   .over { background: var(--soft); }
   /* Never narrower than the name and the number. The senders below take what there is. */
   .text { flex: 1; min-width: min-content; display: grid; grid-template-columns: auto minmax(max-content, 1fr); align-items: center; column-gap: 8px; line-height: 1.25; }
   .name { font-weight: 600; white-space: nowrap; }
   small { grid-column: 1 / 3; width: 0; min-width: 100%; font-size: 11.5px; color: var(--text-3); }
-  .badge { justify-self: start; padding: 0 6px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 11px; line-height: 16px; }
+  .badge { justify-self: start; padding: 0 6px; border-radius: var(--r-1); background: var(--soft); color: var(--on-soft); font-size: 11px; font-weight: 600; line-height: 16px; }
   /* The names of all five and their numbers. */
   @container list (max-width: 900px) {
     button { flex: 1 0 auto; justify-content: center; padding: 0 8px; }

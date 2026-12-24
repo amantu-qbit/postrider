@@ -178,7 +178,7 @@
   .s { width: 112px; text-align: center !important; }
   .s > :global(input) { vertical-align: middle; }
   .m { width: 36px; text-align: end; }
-  .name { display: flex; align-items: center; gap: 9px; max-width: 100%; min-height: 32px; margin-inline-start: -8px; padding-block: 0; padding-inline: 8px 9px; border-radius: 8px; font-weight: 550; }
+  .name { display: flex; align-items: center; gap: 9px; max-width: 100%; min-height: 32px; margin-inline-start: -8px; padding-block: 0; padding-inline: 8px 9px; border-radius: var(--r-1); font-weight: 550; }
   .name:hover:not(:disabled) { background: var(--hover); }
   .gone { display: flex; align-items: center; gap: 6px; padding-block: 0 6px; padding-inline: 26px 0; font-size: 12.5px; color: var(--text-3); }
   .gone > :global(svg) { animation: spin 0.9s linear infinite; }

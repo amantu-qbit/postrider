@@ -76,7 +76,7 @@
   .grid button:disabled { opacity: 0.35; }
   .out { color: var(--text-3); }
   .today { font-weight: 700; color: var(--accent); }
-  .grid button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+  .grid button[aria-pressed='true'] { background: var(--fill); color: var(--on-fill); }
   label { display: flex; align-items: center; gap: 12px; color: var(--text-2); }
   label .field { flex: 1; }
   .buttons { display: flex; justify-content: flex-end; gap: 8px; }

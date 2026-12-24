@@ -54,7 +54,7 @@
 <style>
   .quote { flex: none; padding: 4px 0 10px; }
   .bar { display: flex; align-items: center; gap: 4px; }
-  .bar button { height: 24px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+  .bar button { height: 24px; padding: 0 10px; border-radius: var(--r-1); font-size: 12.5px; font-weight: 600; color: var(--text-2); }
   .bar button:hover { background: var(--hover); }
   .bar .dots { height: 16px; padding: 0 7px; margin-inline-end: 4px; background: var(--sunken); }
   .bar .dots:hover { background: var(--press); }

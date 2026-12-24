@@ -97,6 +97,6 @@
   .card > .btn { width: 100%; }
   .result { color: var(--text); }
   .result:empty { display: none; }
-  .text { padding: 4px 8px; border-radius: 6px; font-size: 12.5px; color: var(--text-3); text-decoration: underline; text-underline-offset: 2px; }
+  .text { padding: 4px 8px; border-radius: var(--r-1); font-size: 12.5px; color: var(--text-3); text-decoration: underline; text-underline-offset: 2px; }
   .text:hover { background: var(--hover); }
 </style>

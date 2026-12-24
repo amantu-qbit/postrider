@@ -28,7 +28,7 @@ const svg = (size, content) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${content}</svg>`;
 
 const defs = `<defs>
-  <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14825f"/><stop offset="1" stop-color="#0a5640"/></linearGradient>
+  <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f6fe8"/><stop offset="1" stop-color="#2347b4"/></linearGradient>
   <mask id="cut"><rect width="1024" height="1024" fill="#fff"/><circle cx="800" cy="224" r="268" fill="#000"/></mask>
 </defs>`;
 const tile = (scale) =>

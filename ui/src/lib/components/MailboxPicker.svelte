@@ -156,12 +156,12 @@
   input { flex: 1; min-width: 0; height: 38px; border: 0; background: none; color: var(--text); }
   input:focus-visible { outline: none; }
   .options { width: 280px; max-height: 320px; }
-  button { display: flex; align-items: center; gap: 12px; width: 100%; height: 34px; padding: 0 12px; border-radius: 7px; text-align: start; }
+  button { display: flex; align-items: center; gap: 12px; width: 100%; height: 34px; padding: 0 12px; border-radius: var(--r-1); text-align: start; }
   .at { background: var(--hover); }
   .name { flex: 1; }
   small { font-size: 12px; color: var(--text-3); }
   .dot { width: 9px; height: 9px; border-radius: 3px; }
   .tick { display: grid; place-items: center; width: 17px; height: 17px; border: 1.75px solid var(--text-3); border-radius: 4px; }
-  .all, .some { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .all, .some { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
   .new { color: var(--accent); }
 </style>

@@ -133,7 +133,7 @@
   .who > span { color: var(--text-2); }
   p { padding-block: 2px 0; padding-inline: 24px 0; font-size: 12.5px; color: var(--text-3); overflow-wrap: anywhere; }
   .tools { display: flex; align-items: center; gap: 10px; flex: none; margin-inline-end: -10px; }
-  .more { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: 9px; font-weight: 550; color: var(--text-2); }
+  .more { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: var(--r-1); font-weight: 550; color: var(--text-2); }
   .more:hover { background: var(--hover); color: var(--text); }
   .off h2, .off .who > span { color: var(--text-3); }
   .off .dot { opacity: 0.5; }

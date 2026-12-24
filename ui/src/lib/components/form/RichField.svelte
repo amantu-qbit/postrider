@@ -94,7 +94,7 @@
   .box { border: 1px solid var(--line-3); border-radius: var(--r-2); background: var(--surface); overflow: hidden; }
   .box:has(.text :global(:focus)) { border-color: var(--accent); outline: 1px solid var(--accent); }
   .tools { display: flex; gap: 2px; padding: 4px; border-bottom: 1px solid var(--line); }
-  .tools button { display: grid; place-items: center; width: 30px; height: 28px; border-radius: 7px; color: var(--text-2); }
+  .tools button { display: grid; place-items: center; width: 30px; height: 28px; border-radius: var(--r-1); color: var(--text-2); }
   .tools button:hover { background: var(--hover); color: var(--text); }
   .tools button[aria-pressed='true'] { background: var(--soft); color: var(--on-soft); }
   .tools button:focus-visible { outline-offset: -1px; }

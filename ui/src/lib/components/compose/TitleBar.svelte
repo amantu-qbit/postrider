@@ -26,10 +26,10 @@
   header { display: flex; align-items: center; gap: 2px; flex: none; height: 40px; padding-block: 0; padding-inline: 0 6px; background: var(--sunken); color: var(--text-2); }
   .front { color: var(--text); }
   .title { flex: 1; display: flex; align-items: center; min-width: 0; height: 100%; padding-inline-start: 16px; text-align: start; font-weight: 600; }
-  .title:focus-visible { outline-offset: -3px; border-radius: 10px; }
+  .title:focus-visible { outline-offset: -3px; border-radius: var(--r-2); }
   .folded { height: 40px; }
   .folded:hover { background: var(--hover); }
   .folded > :global(svg) { color: var(--warn); }
-  .tool { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; }
+  .tool { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: var(--r-1); }
   .tool:hover { background: var(--press); }
 </style>

@@ -2,6 +2,12 @@
 
 What is new for people who use Postrider. `release.yml` shows the part about a version with its release.
 
+## Next
+
+- **A new look:** neutral greys and one clear blue in place of the green, in the light and the dark theme, in the icon
+  and the tray. The corners are the same everywhere, the search and the sidebar are calmer, and green now only says that
+  something is well, such as a signature that is right.
+
 ## 0.2.0
 
 The first public version of Postrider. It works, but it is young: keep another way to your mail for now, and

@@ -233,10 +233,10 @@
   .mark { display: flex; align-items: center; gap: 5px; }
   .blocked { color: var(--danger); }
   time { min-width: 62px; text-align: end; }
-  .blank { width: 180px; height: 11px; border-radius: 5px; background: var(--sunken); }
+  .blank { width: 180px; height: 11px; border-radius: 4px; background: var(--sunken); }
   .round { flex: none; width: 34px; height: 34px; border-radius: 50%; }
   .actions { display: flex; flex: none; }
-  .actions button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 16px; color: var(--text-2); }
+  .actions button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-2); color: var(--text-2); }
   .actions button:hover { background: var(--press); color: var(--text); }
   .more { margin-top: 10px; font-size: 12.5px; color: var(--text-3); }
   @media (max-width: 820px) { .mark { font-size: 0; gap: 0; } }

@@ -69,13 +69,13 @@
 </dialog>
 
 <style>
-  dialog { width: min(580px, calc(100vw - 32px)); margin-top: 12vh; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); color: var(--text); box-shadow: var(--shadow-3); overflow: hidden; }
+  dialog { width: min(580px, calc(100vw - 32px)); margin-top: 12vh; padding: 0; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--raised); color: var(--text); box-shadow: var(--shadow-3); overflow: hidden; }
   dialog::backdrop { background: var(--scrim); }
   .find { display: flex; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid var(--line); color: var(--text-3); }
   input { flex: 1; min-width: 0; height: 52px; border: 0; background: none; font-size: 16px; color: var(--text); }
   input:focus-visible { outline: none; }
   .results { max-height: min(420px, 60vh); padding: 6px; }
-  button { display: flex; align-items: center; gap: 12px; width: 100%; height: 36px; padding: 0 12px; border-radius: 8px; text-align: start; }
+  button { display: flex; align-items: center; gap: 12px; width: 100%; height: 36px; padding: 0 12px; border-radius: var(--r-1); text-align: start; }
   .at { background: var(--hover); }
   .icon { color: var(--text-3); }
   small { flex: 1; font-size: 12.5px; color: var(--text-3); }

@@ -77,7 +77,7 @@
   :global([data-theme='dark']) .rich :global(:where([style*='color'], font[color])) { -webkit-text-fill-color: oklch(from currentcolor max(l, 0.73) c h); }
   /* What brings its own background is paper, with everything on it. */
   :global([data-theme='dark']) .rich :global(:is([style*='background-color'], [bgcolor])) {
-    --text: #16201b; --text-2: #51605a; --accent: #0e6b4f; --line-2: #c9d3ce; --sunken: #e7ecea; color: var(--text); -webkit-text-fill-color: currentcolor;
+    --text: #171a21; --text-2: #4a5160; --accent: #2853cc; --line-2: #cdd2db; --sunken: #ebedf1; color: var(--text); -webkit-text-fill-color: currentcolor;
   }
   :global([data-theme='dark']) .rich :global(:is([style*='background-color'], [bgcolor]) *) { -webkit-text-fill-color: currentcolor; }
   .rich :global(.squire-resize-handle) { border-radius: 2px; background: var(--accent) !important; border-color: var(--surface) !important; }

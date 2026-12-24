@@ -78,14 +78,14 @@
 
 <style>
   .picker { display: flex; flex-direction: column; width: 344px; }
-  input { height: 34px; margin: 2px 2px 6px; padding: 0 12px; border: 1px solid var(--line-3); border-radius: 17px; background: var(--surface); }
+  input { height: 34px; margin: 2px 2px 6px; padding: 0 12px; border: 1px solid var(--line-3); border-radius: var(--r-2); background: var(--surface); }
   /* It always has the keyboard, so a line is enough. */
   input:focus-visible { outline: none; border-color: var(--accent); }
   .list { height: 300px; }
   .section { content-visibility: auto; }
   h3 { height: 28px; padding: 6px 6px 0; font-size: 12px; font-weight: 600; color: var(--text-3); }
   .grid { display: grid; grid-template-columns: repeat(9, 36px); }
-  .grid span { display: grid; place-items: center; height: 36px; border-radius: 8px; font-size: 22px; line-height: 1; cursor: default; }
+  .grid span { display: grid; place-items: center; height: 36px; border-radius: var(--r-1); font-size: 22px; line-height: 1; cursor: default; }
   .grid .active { background: var(--press); }
   p { padding: 24px 12px; text-align: center; color: var(--text-3); }
   .name { height: 26px; padding: 6px 8px 0; font-size: 12.5px; color: var(--text-2); }

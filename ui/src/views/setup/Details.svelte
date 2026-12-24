@@ -30,7 +30,7 @@
 </Step>
 
 <style>
-  .done { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--soft); color: var(--on-soft); }
+  .done { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ok-soft); color: var(--ok); }
   form { display: grid; gap: 18px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 </style>

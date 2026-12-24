@@ -228,5 +228,5 @@
   .mono span { display: block; }
   .tags { display: flex; flex-wrap: wrap; gap: 4px 6px; }
   .tags:not(:has(span)) { display: none; }
-  .tags span { margin-top: 3px; padding: 1px 8px; border-radius: 7px; background: var(--sunken); color: var(--text-2); }
+  .tags span { margin-top: 3px; padding: 1px 8px; border-radius: var(--r-1); background: var(--sunken); color: var(--text-2); }
 </style>
