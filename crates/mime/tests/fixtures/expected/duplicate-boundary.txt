@@ -1,0 +1,7 @@
+date: 1057049557
+from: ann@example.org
+subject: Which one counts
+part 1 text/plain Body [text html] 13 bytes
+part 2 text/plain Attachment [] name="first.txt" cid=first@x 8 bytes
+--- text
+| The first one

@@ -1,0 +1,13 @@
+date: 1057049557
+from: ann@example.org
+subject: Unix
+part 1 text/plain Body [text html] 3 bytes
+part 2 text/html Body [text html] 10 bytes
+--- text
+| One
+| 
+| Two
+--- html
+| <div style="white-space:pre-wrap">One</div>
+| <!--pr-part-->
+| <p>Two</p>

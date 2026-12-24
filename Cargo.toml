@@ -1,0 +1,87 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "testbed", "apps/bridge", "apps/desktop"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+repository = "https://github.com/amantu-qbit/postrider"
+publish = false
+
+# One version of everything, declared once. Crates opt in with `dep.workspace = true`.
+[workspace.dependencies]
+pr-types = { path = "crates/types" }
+pr-net = { path = "crates/net" }
+pr-mime = { path = "crates/mime" }
+pr-crypto = { path = "crates/crypto" }
+pr-store = { path = "crates/store" }
+pr-imap = { path = "crates/imap" }
+pr-pop3 = { path = "crates/pop3" }
+pr-smtp = { path = "crates/smtp" }
+pr-sieve = { path = "crates/sieve" }
+pr-jmap = { path = "crates/jmap" }
+pr-graph = { path = "crates/graph" }
+pr-ews = { path = "crates/ews" }
+pr-discover = { path = "crates/discover" }
+pr-engine = { path = "crates/engine" }
+# For [dev-dependencies] only.
+pr-testbed = { path = "testbed" }
+
+async-trait = "0.1"
+base64 = "0.23"
+bitflags = { version = "2.13", features = ["serde"] }
+blake3 = "1.8"
+bytes = { version = "1.12", features = ["serde"] }
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink", "async-await-macro"] }
+quick-xml = "0.43"
+rand = "0.10"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "gzip", "json", "stream", "charset"] }
+rusqlite = { version = "0.44", features = ["bundled-sqlcipher-vendored-openssl", "blob"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12", "prefer-post-quantum"] }
+rustls-pki-types = "1"
+rustls-platform-verifier = "0.7"
+secrecy = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+tokio = { version = "1.55", features = ["rt", "rt-multi-thread", "net", "io-util", "sync", "time", "macros", "fs"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
+tokio-util = { version = "0.7", features = ["rt", "io"] }
+tracing = "0.1"
+ts-rs = { version = "12", features = ["serde-compat", "no-serde-warnings"] }
+url = "2.5"
+zeroize = { version = "1.9", features = ["derive"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+# Debug builds: own code unoptimised for quick rebuilds, dependencies lightly optimised so
+# crypto and SQLite are not painfully slow in tests.
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+opt-level = 1
+debug = false
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+# One message that makes a parser panic must not take the whole app down with it.
+panic = "unwind"
+strip = true
+
+# Quick optimised builds for local measurement; not what ships.
+[profile.bench-fast]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+strip = false

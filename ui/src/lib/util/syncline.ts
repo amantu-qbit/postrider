@@ -1,0 +1,76 @@
+// One line about the connections of all accounts together. Quiet when all is well, and specific when
+// something needs the user.
+import type { IconName } from '$lib/components/icons.gen';
+import type { ApiError, SyncStatus } from '$lib/ipc/client';
+import { ago, count } from './format';
+
+export interface Line {
+  icon: IconName;
+  text: string;
+  tone?: 'warn' | 'error';
+  spin?: boolean;
+  /** From 0 to 1, while older mail is downloaded. */
+  progress?: number;
+  /** What a click does: put this account right, ask the servers at once, or say what damage means. */
+  action?: { label: string; to: 'accounts' | 'sync' | 'damage'; account?: number };
+}
+/** `announces`: the server says so when something is new. How long ago it was asked means nothing then. */
+export interface Connected { name: string; status: SyncStatus | undefined; announces?: boolean }
+
+/** Passes by itself, as the engine sees it. */
+export const passing = (e: ApiError): boolean => e.kind === 'network' || e.kind === 'timeout' || e.kind === 'rate_limited';
+/** Nothing improves until the user has done something about the account. */
+export const needsUser = (e: ApiError): boolean => e.kind === 'auth' || e.kind === 'certificate' || e.kind === 'tls_required';
+
+/** Trying again proves nothing yet: until it has worked, what was wrong still is. Otherwise the line would flicker at every attempt. */
+function trouble(s: SyncStatus | undefined): 'offline' | 'busy' | 'error' | null {
+  if (!s || (s.state !== 'offline' && s.state !== 'error' && !(s.state === 'connecting' && s.error))) return null;
+  // Nothing has been tried yet.
+  if (!s.error) return s.state === 'offline' ? 'offline' : null;
+  if (s.error.kind === 'rate_limited') return 'busy';
+  return passing(s.error) ? 'offline' : 'error';
+}
+
+/** Whether the server is being asked what is new. Older mail that arrives behind that is no part of the answer. */
+export const asks = (s: SyncStatus | undefined): boolean => s?.state === 'connecting' || s?.state === 'syncing';
+
+/** Parts of the database cannot be read any more. The store says it in these words (`is_damage` in crates/store); with everything
+ * else that is wrong with the disk, the mail is whole. */
+export const isDamage = (e: ApiError): boolean => e.kind === 'storage' && e.message === 'The local database is damaged';
+export const damaged: Line = { icon: 'warning', tone: 'error', text: 'Some of the mail on this device is damaged', action: { label: 'What now?', to: 'damage' } };
+
+/** Whether the server answers, as far as anybody knows. */
+export const reachable = (s: SyncStatus | undefined): boolean => s !== undefined && trouble(s) === null;
+
+/** `busy`: the user has just asked for it. */
+export function lineOf(all: readonly Connected[], busy = false, now = Date.now()): Line {
+  const retry = { label: 'Retry', to: 'sync' } as const;
+  const failed = all.find((x) => trouble(x.status) === 'error');
+  if (failed) {
+    const error = failed.status!.error!;
+    const { kind, message } = error;
+    const fix = { label: 'Fix', to: 'accounts', account: failed.status!.account_id } as const;
+    if (kind === 'auth') return { icon: 'key', tone: 'error', text: `Sign in to ${failed.name} again`, action: fix };
+    if (isDamage(error)) return damaged;
+    // That is not about the account, and the others have it as well.
+    if (kind === 'storage') return { icon: 'warning', tone: 'error', text: `${message}. Nothing new can be stored.`, action: retry };
+    if (kind === 'certificate' || kind === 'tls_required') return { icon: 'shieldoff', tone: 'error', text: `${failed.name}: the connection is not secure`, action: fix };
+    return { icon: 'warning', tone: 'warn', text: `${failed.name}: ${message}`, action: retry };
+  }
+  const off = all.filter((x) => trouble(x.status) !== null);
+  if (off.length > 0) {
+    const [first] = off;
+    const who = off.length === all.length && (all.length > 1 || trouble(first!.status) === 'offline') ? 'Offline'
+      : off.length > 1 ? `${off.length} of ${all.length} accounts are offline`
+        : trouble(first!.status) === 'busy' ? `The server of ${first!.name} is busy` : `${first!.name} is offline`;
+    return { icon: 'offline', tone: 'warn', text: `${who}. Changes are sent later.`, action: retry };
+  }
+  const loading = all.flatMap(({ status: s }) => (s?.state === 'backfilling' && s.total ? [{ done: s.done ?? 0, total: s.total }] : []));
+  if (loading.length > 0) {
+    const [done, total] = [loading.reduce((n, x) => n + x.done, 0), loading.reduce((n, x) => n + x.total, 0)];
+    return { icon: 'download', text: `Older mail: ${count(done)} of ${count(total)}`, progress: done / total };
+  }
+  if (busy || all.some((x) => x.status && x.status.state !== 'idle')) return { icon: 'refresh', text: 'Syncing…', spin: true };
+  const last = Math.min(...all.map((x) => (x.announces ? null : x.status?.last_sync) ?? Infinity));
+  return { icon: 'refresh', text: Number.isFinite(last) ? `Up to date, ${ago(last, now) || 'long ago'}` : 'Up to date', action: { label: 'Sync now', to: 'sync' } };
+}

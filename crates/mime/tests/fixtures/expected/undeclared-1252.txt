@@ -1,0 +1,6 @@
+date: 1057049557
+from: ann@example.org
+subject: Undeclared
+part 1 text/plain Body [text html] 33 bytes
+--- text
+| “Smart quotes” – naïve café € 5

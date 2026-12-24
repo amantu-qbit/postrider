@@ -1,0 +1,18 @@
+{
+  "identifier": "main",
+  "description": "What the interface may ask of the shell. Nothing from a plugin, and nothing for any other window.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-rpc",
+    "allow-pick-files",
+    "allow-pick-folder",
+    "allow-pick-save",
+    "allow-user-active",
+    "allow-copy-text",
+    "allow-set-badge",
+    "allow-zoom",
+    "allow-window-close",
+    "allow-window-stay",
+    "allow-window-renew"
+  ]
+}

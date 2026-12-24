@@ -1,0 +1,16 @@
+[package]
+name = "pr-testbed"
+description = "Real mail servers, generated mailboxes and a bad network, for tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+encoding_rs = "0.8"
+miniz_oxide = "0.9"
+socket2 = "0.6"
+
+[lints]
+workspace = true

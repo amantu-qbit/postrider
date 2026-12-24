@@ -1,0 +1,119 @@
+# A modern IMAP server with everything switched on.
+
+!include @RUN@/full/common.conf
+
+protocols = imap pop3 lmtp sieve
+
+auth_mechanisms = plain login cram-md5 scram-sha-1 scram-sha-256 xoauth2 oauthbearer
+
+# Users whose name starts with "unknown" do not exist, for bounces and failed logins.
+passdb {
+  driver = oauth2
+  mechanisms = xoauth2 oauthbearer
+  username_filter = *@full.test !unknown*
+  args = @RUN@/full/oauth2.conf
+}
+passdb {
+  driver = static
+  mechanisms = none plain login cram-md5 scram-sha-1 scram-sha-256
+  username_filter = *@full.test !unknown*
+  # A plain-text password is what CRAM and SCRAM derive their own secrets from.
+  args = password={PLAIN}@PASSWORD@
+}
+# All other names get here. Without this they would cause a server error instead of being unknown.
+passdb {
+  driver = passwd-file
+  mechanisms = none plain login cram-md5 scram-sha-1 scram-sha-256
+  args = /dev/null
+}
+
+service imap-login {
+  inet_listener imap {
+    port = @P_IMAP@
+  }
+  inet_listener imaps {
+    port = @P_IMAPS@
+    ssl = yes
+  }
+}
+service pop3-login {
+  inet_listener pop3 {
+    port = @P_POP3@
+  }
+  inet_listener pop3s {
+    port = @P_POP3S@
+    ssl = yes
+  }
+  inet_listener pop3-relay {
+    port = @P_RELAY_POP3@
+    haproxy = yes
+  }
+}
+service managesieve-login {
+  inet_listener sieve {
+    port = @P_SIEVE@
+  }
+  inet_listener sieve-relay {
+    port = @P_RELAY_SIEVE@
+    haproxy = yes
+  }
+}
+# Postfix checks passwords here.
+service auth {
+  inet_listener {
+    address = @HOST@
+    port = @P_AUTH@
+  }
+}
+
+mail_plugins = quota zlib
+protocol imap {
+  mail_plugins = quota zlib imap_quota imap_zlib
+  # Created on demand per user, see `Testbed::record`.
+  rawlog_dir = @RUN@/full/rawlog/%n
+}
+protocol pop3 {
+  rawlog_dir = @RUN@/full/rawlog/%n
+}
+protocol lmtp {
+  mail_plugins = quota zlib sieve
+  postmaster_address = postmaster@full.test
+}
+
+namespace inbox {
+  inbox = yes
+  separator = /
+  mailbox Drafts {
+    auto = subscribe
+    special_use = \Drafts
+  }
+  mailbox Sent {
+    auto = subscribe
+    special_use = \Sent
+  }
+  mailbox Junk {
+    auto = subscribe
+    special_use = \Junk
+  }
+  mailbox Trash {
+    auto = subscribe
+    special_use = \Trash
+  }
+  mailbox Archive {
+    auto = subscribe
+    special_use = \Archive
+  }
+}
+
+plugin {
+  quota = count:Mailbox
+  quota_vsizes = yes
+  quota_rule = *:storage=8G
+  quota_grace = 0
+
+  sieve = file:~/sieve;active=~/.dovecot.sieve
+  sieve_extensions = +vacation-seconds
+  # The shortest period between two automatic replies to the same person. The default of a day
+  # would make a second test with the same sender wait.
+  sieve_vacation_min_period = 0
+}

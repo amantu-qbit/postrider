@@ -1,0 +1,9 @@
+date: 1057049557
+from: MAILER-DAEMON@example.com
+to: ann@example.org
+subject: Undelivered Mail Returned to Sender
+part 1 text/plain Body [text html] charset=us-ascii 34 bytes
+part 2 message/delivery-status Attachment [] 111 bytes
+part 3 text/rfc822-headers Attachment [] 37 bytes
+--- text
+| <nobody@example.com>: user unknown

@@ -1,0 +1,10 @@
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: "Joe Q. Public" <john.q.public@example.com>
+Sender: secretary@example.com (Secretary)
+Reply-To: <reply@example.com>
+To: Mary Smith <@node.test:mary@example.net>, , jdoe@test . example,
+ A Group(Some people):Chris Jones <c@(Chris's host.)public.example>, joe@example.org;
+Cc: Undisclosed recipients:;, "quoted@local"@example.org, "with \"escapes\"" <e@example.org>
+Subject: Addresses
+
+x

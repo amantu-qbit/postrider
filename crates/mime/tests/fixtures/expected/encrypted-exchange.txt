@@ -1,0 +1,8 @@
+date: 1057049557
+from: ann@example.org
+subject: ...
+part 1 text/plain Body [text html] 0 bytes
+part 2 application/pgp-encrypted Attachment [] 12 bytes
+part 3 application/octet-stream Attachment [] name="encrypted.asc" 62 bytes
+Encrypted { data: "3" }
+--- text

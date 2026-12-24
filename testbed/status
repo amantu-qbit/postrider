@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Shows which servers run and whether they work. Exit status 0 if all do.
+source "$(dirname "$(readlink -f "$0")")/lib/common.sh"
+
+show() { printf '%-9s %-8s %s\n' "$1" "$2" "$3"; }
+works() {
+    case "$1" in
+    full) signs_in $((FULL + 144)) alice@full.test ;;
+    minimal) signs_in $((MINIMAL + 144)) alice@minimal.test ;;
+    stalwart) signs_in $((STALWART + 144)) alice@stalwart.test ;;
+    postfix) takes_mail $((FULL + 25)) ;;
+    helper) port_open $((EXTRA + 80)) ;;
+    esac
+}
+declare -A PORTS_OF=(
+    [full]="IMAP $((FULL + 993)), $((FULL + 143)); POP3 $((FULL + 995)); ManageSieve $((FULL + 190)); LMTP $((FULL + 24))"
+    [minimal]="IMAP $((MINIMAL + 993)), $((MINIMAL + 143)); POP3 $((MINIMAL + 995)); LMTP $((MINIMAL + 24))"
+    [stalwart]="JMAP $((STALWART + 443)); IMAP $((STALWART + 993)), $((STALWART + 143)); submission $((STALWART + 465)), $((STALWART + 587))"
+    [postfix]="submission $((FULL + 465)), $((FULL + 587)); without TLS $((FULL + 25))"
+    [helper]="OAuth $((EXTRA + 443)), $((EXTRA + 80)); bad certificates $((EXTRA + 993))-$((EXTRA + 995))"
+)
+
+failed=0
+for name in "${SERVERS[@]}"; do
+    if ! "${name}_up"; then
+        show "$name" stopped ""
+        failed=1
+    elif works "$name"; then
+        show "$name" ok "${PORTS_OF[$name]}"
+    else
+        show "$name" BROKEN "runs, but does not do its job; see $RUN/log"
+        failed=1
+    fi
+done
+if [[ ! -e "$RUN/env" ]]; then
+    say "$RUN/env does not exist: tests skip themselves"
+    failed=1
+fi
+exit "$failed"

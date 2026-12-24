@@ -1,0 +1,18 @@
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: list@example.org
+Subject: Digest
+Content-Type: multipart/digest; boundary="d"
+
+--d
+
+From: a@example.org
+Subject: One
+
+First
+--d
+
+From: b@example.org
+Subject: Two
+
+Second
+--d--

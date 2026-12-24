@@ -1,0 +1,25 @@
+[Desktop Entry]
+Type=Application
+Name={{name}}
+GenericName=Mail Client
+GenericName[de]=E-Mail-Programm
+GenericName[es]=Cliente de correo
+GenericName[fr]=Client de messagerie
+Comment={{comment}}
+Exec={{exec}} %u
+Icon={{icon}}
+Categories=Network;Email;
+Keywords=mail;email;imap;exchange;
+MimeType=x-scheme-handler/mailto;
+StartupNotify=true
+StartupWMClass=Postrider
+Terminal=false
+Actions=compose;
+X-GNOME-UsesNotifications=true
+
+[Desktop Action compose]
+Name=New message
+Name[de]=Neue Nachricht
+Name[es]=Mensaje nuevo
+Name[fr]=Nouveau message
+Exec={{exec}} mailto:

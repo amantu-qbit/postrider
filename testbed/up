@@ -1,0 +1,324 @@
+#!/usr/bin/env bash
+# Starts the test servers, or does nothing if they run already. See README.md.
+source "$(dirname "$(readlink -f "$0")")/lib/common.sh"
+
+for tool in dovecot doveadm postfix openssl python3 flock curl setpriv; do
+    command -v "$tool" >/dev/null || die "$tool is missing. On Debian and Ubuntu: apt install \
+dovecot-imapd dovecot-pop3d dovecot-lmtpd dovecot-managesieved dovecot-sieve postfix openssl python3 util-linux curl"
+done
+[[ $EUID -eq 0 ]] || die "run this as root (sudo testbed/up): Postfix does not start without it. \
+Nothing outside $RUN is changed, and the tests themselves need no privileges."
+# Socket addresses hold 107 bytes, and Dovecot needs up to 40 below its directory.
+((${#RUN} <= 60)) || die "$RUN is too long for Unix sockets. Set POSTRIDER_TESTBED_RUN to a shorter path."
+
+# Mail belongs to whoever owns the repository, so that they can look at it and generate more
+# without being root. Dovecot refuses to handle mail as root.
+MAIL_UID="$(stat -c %u "$TESTBED")"
+MAIL_GID="$(stat -c %g "$TESTBED")"
+MAIL_USER="$(id -nu "$MAIL_UID" 2>/dev/null || true)"
+if ((MAIL_UID == 0)); then
+    MAIL_UID=5000
+    MAIL_GID=5000
+    MAIL_USER=""
+fi
+# Postfix wants an account with a name. Its own cannot enter a home directory that is closed to
+# others, as it is on most desktops.
+POSTFIX_USER="${MAIL_USER:-postfix}"
+
+lock
+mkdir -p "$RUN"/{bin,log,helper,postfix/conf,postfix/queue,postfix/data} \
+    "$RUN"/{full,minimal}/{users,overrides,rawlog}
+chown "$MAIL_UID:$MAIL_GID" "$RUN"/{full,minimal}/{users,overrides,rawlog} "$RUN/helper" "$RUN/log"
+chown "$POSTFIX_USER" "$RUN/postfix/data"
+
+# may_enter UID GID
+may_enter() { setpriv --reuid "$1" --regid "$2" --clear-groups test -x "$RUN/log"; }
+may_enter "$MAIL_UID" "$MAIL_GID" && may_enter "$(id -u "$POSTFIX_USER")" "$(id -g "$POSTFIX_USER")" ||
+    die "the servers run as user $MAIL_UID and as $POSTFIX_USER, who may not enter $RUN. \
+Give the repository to an ordinary user, or set POSTRIDER_TESTBED_RUN to a directory that is open to everybody."
+
+FULL_AUTH=$((FULL + 12))
+OAUTH=$((EXTRA + 80))
+OAUTHS=$((EXTRA + 443))
+
+# render TEMPLATE TARGET NAME=VALUE...
+# Replaces @NAME@. Sets CHANGED if the target was different before.
+render() {
+    local from="$TESTBED/conf/$1" to="$2" pair script=""
+    shift 2
+    for pair in "RUN=$RUN" "HOST=$HOST" "PASSWORD=$PASSWORD" "UID=$MAIL_UID" "GID=$MAIL_GID" "$@"; do
+        script+="s|@${pair%%=*}@|${pair#*=}|g;"
+    done
+    sed "$script" "$from" >"$to.new"
+    ! grep -n '@[A-Z][A-Z0-9_]*@' "$to.new" >&2 || die "unknown placeholder in $from"
+    if cmp -s "$to.new" "$to"; then
+        rm "$to.new"
+    else
+        mv "$to.new" "$to"
+        CHANGED=1
+    fi
+}
+
+# Certificates that stay the same are not worth a restart, but new ones are.
+start_certs() {
+    [[ -s "$RUN/tls/ca.der" ]] && return
+    "$TESTBED/lib/make-certs" "$RUN/tls" >"$RUN/log/certs.log" 2>&1 ||
+        die "could not create certificates, see $RUN/log/certs.log"
+    stop_all
+}
+
+# Ports named RELAY are not for clients. lib/helper.py forwards the special ports to them.
+start_dovecot() {
+    local name="$1" base="$2" CHANGED=0
+    [[ "$name" != full ]] ||
+        render oauth2.conf.in "$RUN/full/oauth2.conf" "P_OAUTH=$OAUTH" "P_OAUTHS=$OAUTHS"
+    render dovecot-common.conf.in "$RUN/$name/common.conf" "NAME=$name" "P_LMTP=$((base + 24))" \
+        "P_SMTP=$((FULL + 25))" "P_RELAY=$((base + 243))" "P_RELAYS=$((base + 293))"
+    render "dovecot-$name.conf.in" "$RUN/$name/dovecot.conf" "P_IMAP=$((base + 144))" \
+        "P_IMAPS=$((base + 993))" "P_POP3=$((base + 111))" "P_POP3S=$((base + 995))" \
+        "P_RELAY_POP3=$((base + 210))" "P_SIEVE=$((base + 191))" "P_RELAY_SIEVE=$((base + 290))" \
+        "P_AUTH=$FULL_AUTH"
+    if "${name}_up"; then
+        ((CHANGED)) || return 0
+        say "$name: configuration changed, restarting"
+    fi
+    # Also if it does not run: a pid file that survived a crash or a reboot has to go, because
+    # Dovecot does not start if any process at all has the number in it.
+    "stop_$name"
+    # Postfix keeps its connections to the process that checks passwords. The old one lives on for
+    # 30 seconds after Dovecot was stopped, and when it ends, Postfix refuses the next password.
+    [[ "$name" != full ]] || stop_postfix
+    port_open "$((base + 993))" && die "port $((base + 993)) is in use by something else"
+    "${CLEAN_ENV[@]}" dovecot -c "$RUN/$name/dovecot.conf" >"$RUN/log/$name-start.log" 2>&1 9>&- ||
+        die "Dovecot ($name) did not start: $(tail -3 "$RUN/log/$name-start.log")"
+}
+
+start_postfix() {
+    local conf="$RUN/postfix/conf" CHANGED=0
+    render postfix-main.cf.in "$conf/main.cf" "POSTFIX_USER=$POSTFIX_USER" "POSTFIX_SBIN=$(dirname "$(command -v postfix)")" \
+        "POSTFIX_LIBEXEC=$(postfix_libexec)" "P_AUTH=$FULL_AUTH" "P_FULL_LMTP=$((FULL + 24))" \
+        "P_MINIMAL_LMTP=$((MINIMAL + 24))" "P_STALWART_LMTP=$((STALWART + 24))"
+    render postfix-master.cf.in "$conf/master.cf" "P_SUBMISSION=$((FULL + 587))" \
+        "P_SUBMISSIONS=$((FULL + 465))" "P_SMTP=$((FULL + 25))"
+    render postfix-recipients "$conf/recipients"
+    render postfix-recipients-after-data "$conf/recipients-after-data"
+    if postfix_up; then
+        ((CHANGED)) || return 0
+        say "postfix: configuration changed, restarting"
+        stop_postfix
+    fi
+    port_open "$((FULL + 25))" && die "port $((FULL + 25)) is in use by something else"
+    "${CLEAN_ENV[@]}" postfix -c "$conf" start >"$RUN/log/postfix-start.log" 2>&1 9>&- ||
+        die "Postfix did not start, see $RUN/log/postfix-start.log and $RUN/log/postfix.log"
+}
+
+postfix_libexec() {
+    local dir
+    for dir in /usr/lib/postfix/sbin /usr/libexec/postfix /usr/lib/postfix/bin /usr/lib/postfix; do
+        [[ -x "$dir/master" ]] && echo "$dir" && return
+    done
+    die "cannot find the Postfix daemons"
+}
+
+start_helper() {
+    local CHANGED=0
+    render helper.json.in "$RUN/helper/config.json" "P_OAUTH=$OAUTH" "P_OAUTHS=$OAUTHS" \
+        "FULL=$PORTS" "MINIMAL=$((PORTS + 1))" "STALWART=$((PORTS + 2))" "EXTRA=$((PORTS + 3))"
+    # Its code is not rendered, but a new version has to be started all the same.
+    if ! cmp -s "$TESTBED/lib/helper.py" "$RUN/helper/helper.py"; then
+        cp "$TESTBED/lib/helper.py" "$RUN/helper/helper.py"
+        CHANGED=1
+    fi
+    if helper_up; then
+        ((CHANGED)) || return 0
+        say "helper: changed, restarting"
+        stop_helper
+    fi
+    port_open "$OAUTH" && die "port $OAUTH is in use by something else"
+    "${CLEAN_ENV[@]}" setsid setpriv --reuid "$MAIL_UID" --regid "$MAIL_GID" --clear-groups \
+        python3 -I "$RUN/helper/helper.py" "$RUN/helper/config.json" \
+        >>"$RUN/log/helper.log" 2>&1 </dev/null 9>&- &
+    echo $! >"$RUN/helper/pid"
+}
+
+# Prints the path of the Stalwart binary, after downloading it if necessary. The version is fixed:
+# settings are written for it, and tests should not change their minds because of a release.
+stalwart_binary() {
+    local bin="$RUN/bin/stalwart-$STALWART_VERSION" arch sum tmp
+    if [[ -x "$bin" ]]; then
+        echo "$bin"
+        return
+    fi
+    arch="$(uname -m)"
+    case "$arch" in
+    x86_64) sum=93f67daa04f446db3ed077549e116f0aa8cd25e23fc8d26616fcfcdc5c56aa45 ;;
+    aarch64) sum=b5d5b44c1280932595ca14d01ce7114dff4c6c5a51c52fc487ef7a63cbf916f9 ;;
+    *) die "there is no Stalwart binary for $arch; put one at $bin" ;;
+    esac
+    warn "downloading Stalwart $STALWART_VERSION (70 MB, only once)"
+    tmp="$RUN/bin/download"
+    mkdir -p "$tmp"
+    curl -fsSL --retry 3 -o "$tmp/stalwart.tar.gz" \
+        "https://github.com/stalwartlabs/stalwart/releases/download/v$STALWART_VERSION/stalwart-$arch-unknown-linux-gnu.tar.gz" ||
+        die "could not download Stalwart"
+    echo "$sum  $tmp/stalwart.tar.gz" | sha256sum -c --quiet >&2 || die "the Stalwart download is damaged"
+    tar -xzf "$tmp/stalwart.tar.gz" -C "$tmp" --no-same-owner stalwart
+    # The archive holds it without the permission to run it.
+    chmod 755 "$tmp/stalwart"
+    mv "$tmp/stalwart" "$bin"
+    rm -rf "$tmp"
+    echo "$bin"
+}
+
+# launch_stalwart BINARY NAME=VALUE...   starts it with these environment variables added
+launch_stalwart() {
+    local bin="$1"
+    shift
+    "${CLEAN_ENV[@]}" "STALWART_RECOVERY_ADMIN=admin:$PASSWORD" "$@" \
+        setsid setpriv --reuid "$MAIL_UID" --regid "$MAIL_GID" --clear-groups \
+        "$bin" -c "$RUN/stalwart/config.json" >>"$RUN/log/stalwart-start.log" 2>&1 </dev/null 9>&- &
+    echo $! >"$RUN/stalwart/pid"
+}
+
+start_stalwart() {
+    local dir="$RUN/stalwart" http=$((STALWART + 80)) CHANGED=0 bin
+    bin="$(stalwart_binary)"
+    mkdir -p "$dir"
+    # Caches and buffers are small in both files. The defaults suit a large installation: after some
+    # ten thousand messages the server held gigabytes of memory.
+    render stalwart-store.json.in "$dir/config.json"
+    render stalwart.json.in "$dir/settings.json" "P=$((PORTS + 2))" "P_SMTP=$((FULL + 25))"
+    if stalwart_up; then
+        ((CHANGED)) || return 0
+        say "stalwart: settings changed, starting over with empty mailboxes"
+        stop_stalwart
+    fi
+    port_open "$http" && die "port $http is in use by something else"
+    : >"$RUN/log/stalwart-start.log"
+    if ((CHANGED)) || [[ ! -e "$dir/configured" ]]; then
+        rm -rf "$dir/data" "$dir/configured" "$dir"/directory.sqlite*
+        mkdir "$dir/data"
+        chown -R "$MAIL_UID:$MAIL_GID" "$dir"
+        # A fresh server would listen on the standard ports of all interfaces. In recovery mode it
+        # only opens the one port given here, and that is enough to configure the others.
+        launch_stalwart "$bin" STALWART_RECOVERY_MODE=1 "STALWART_RECOVERY_MODE_PORT=$http" \
+            "STALWART_RECOVERY_MODE_BIND=$HOST"
+        answers "$http" stalwart || die "Stalwart did not start: $(tail -3 "$RUN/log/stalwart-start.log")"
+        python3 -I "$TESTBED/lib/stalwart-admin.py" "http://$HOST:$http" admin "$PASSWORD" apply "$dir/settings.json" ||
+            die "Stalwart refused its settings"
+        stop_stalwart
+        touch "$dir/configured"
+    fi
+    launch_stalwart "$bin" "STALWART_PUBLIC_URL=https://localhost:$((STALWART + 443))"
+}
+
+start_certs
+start_helper
+start_dovecot full "$FULL"
+start_dovecot minimal "$MINIMAL"
+start_stalwart
+start_postfix
+
+while read -r server port; do
+    answers "$port" "$server" || die "$server does not answer on port $port, see $RUN/log"
+done <<PORTS
+full $((FULL + 993))
+minimal $((MINIMAL + 993))
+helper $OAUTH
+stalwart $((STALWART + 443))
+stalwart $((STALWART + 24))
+postfix $((FULL + 25))
+postfix $((FULL + 587))
+PORTS
+
+# These users exist from the start, so that there is somebody to write to. All others come into
+# being when they are first used.
+for name in alice bob carol; do
+    signs_in $((FULL + 144)) "$name@full.test" || die "cannot sign in to Dovecot (full), see $RUN/log/full.log"
+    signs_in $((MINIMAL + 144)) "$name@minimal.test" || die "cannot sign in to Dovecot (minimal), see $RUN/log/minimal.log"
+    signs_in $((STALWART + 144)) "$name@stalwart.test" || die "cannot sign in to Stalwart, see $RUN/log/stalwart.log"
+done
+takes_mail $((FULL + 25)) || die "Postfix does not reach Dovecot, see $RUN/log/postfix.log"
+
+# Every test makes a user of its own (see Testbed::user). Nobody looks at them after a few days.
+find "$RUN"/{full,minimal}/{users,overrides,rawlog} -mindepth 1 -maxdepth 1 -mtime +3 \
+    -regextype posix-extended -regex '.*-[0-9a-f]{11}-[0-9a-f]+-[0-9a-f]+' -exec rm -rf {} + 2>/dev/null || true
+# A day of work on the mail client fills them with some hundred megabytes. All servers append, so they
+# simply go on in the empty file.
+find "$RUN/log" -name '*.log' -size +200M -exec truncate -s 0 {} +
+if [[ -z "$(find "$RUN/stalwart/pruned" -mtime -1 2>/dev/null)" ]]; then
+    python3 -I "$TESTBED/lib/stalwart-admin.py" "http://$HOST:$((STALWART + 80))" admin "$PASSWORD" prune 3 ||
+        warn "could not delete old users of Stalwart"
+    touch "$RUN/stalwart/pruned"
+fi
+
+cat >"$RUN/env.new" <<ENV
+# Written by testbed/up. Can be sourced by a shell; the Rust library reads it, too.
+POSTRIDER_TESTBED=1
+POSTRIDER_TESTBED_RUN=$RUN
+POSTRIDER_TESTBED_HOST=$HOST
+POSTRIDER_TESTBED_PASSWORD=$PASSWORD
+POSTRIDER_TESTBED_CA=$RUN/tls/ca.pem
+POSTRIDER_TESTBED_CA_DER=$RUN/tls/ca.der
+
+# Dovecot with every extension. Users: <anything>@full.test
+POSTRIDER_TESTBED_FULL_IMAP=$((FULL + 143))
+POSTRIDER_TESTBED_FULL_IMAPS=$((FULL + 993))
+POSTRIDER_TESTBED_FULL_IMAP_PLAIN=$((FULL + 144))
+POSTRIDER_TESTBED_FULL_IMAP_NO_STARTTLS=$((FULL + 145))
+POSTRIDER_TESTBED_FULL_POP3=$((FULL + 110))
+POSTRIDER_TESTBED_FULL_POP3S=$((FULL + 995))
+POSTRIDER_TESTBED_FULL_POP3_PLAIN=$((FULL + 111))
+POSTRIDER_TESTBED_FULL_SIEVE=$((FULL + 190))
+POSTRIDER_TESTBED_FULL_SIEVE_PLAIN=$((FULL + 191))
+POSTRIDER_TESTBED_FULL_LMTP=$((FULL + 24))
+
+# Dovecot with bare IMAP4rev1. Users: <anything>@minimal.test
+POSTRIDER_TESTBED_MINIMAL_IMAP=$((MINIMAL + 143))
+POSTRIDER_TESTBED_MINIMAL_IMAPS=$((MINIMAL + 993))
+POSTRIDER_TESTBED_MINIMAL_IMAP_PLAIN=$((MINIMAL + 144))
+POSTRIDER_TESTBED_MINIMAL_IMAP_NO_STARTTLS=$((MINIMAL + 145))
+POSTRIDER_TESTBED_MINIMAL_POP3=$((MINIMAL + 110))
+POSTRIDER_TESTBED_MINIMAL_POP3S=$((MINIMAL + 995))
+POSTRIDER_TESTBED_MINIMAL_POP3_PLAIN=$((MINIMAL + 111))
+POSTRIDER_TESTBED_MINIMAL_LMTP=$((MINIMAL + 24))
+
+# Postfix. Users and passwords as on the first server.
+POSTRIDER_TESTBED_SUBMISSION=$((FULL + 587))
+POSTRIDER_TESTBED_SUBMISSIONS=$((FULL + 465))
+POSTRIDER_TESTBED_SMTP=$((FULL + 25))
+POSTRIDER_TESTBED_SIZE_LIMIT=10485760
+
+# Stalwart. Users: <anything>@stalwart.test
+POSTRIDER_TESTBED_STALWART_JMAP=https://localhost:$((STALWART + 443))/jmap/session
+# The same behind a port whose session names the host and port you came through, for use with lag.
+POSTRIDER_TESTBED_STALWART_HTTPS_ANY_PORT=$((STALWART + 444))
+POSTRIDER_TESTBED_STALWART_HTTP=$((STALWART + 80))
+POSTRIDER_TESTBED_STALWART_HTTPS=$((STALWART + 443))
+POSTRIDER_TESTBED_STALWART_IMAP=$((STALWART + 143))
+POSTRIDER_TESTBED_STALWART_IMAPS=$((STALWART + 993))
+POSTRIDER_TESTBED_STALWART_IMAP_PLAIN=$((STALWART + 144))
+POSTRIDER_TESTBED_STALWART_POP3=$((STALWART + 110))
+POSTRIDER_TESTBED_STALWART_POP3S=$((STALWART + 995))
+POSTRIDER_TESTBED_STALWART_POP3_PLAIN=$((STALWART + 111))
+POSTRIDER_TESTBED_STALWART_SIEVE=$((STALWART + 190))
+POSTRIDER_TESTBED_STALWART_SIEVE_PLAIN=$((STALWART + 191))
+POSTRIDER_TESTBED_STALWART_SUBMISSION=$((STALWART + 587))
+POSTRIDER_TESTBED_STALWART_SUBMISSIONS=$((STALWART + 465))
+POSTRIDER_TESTBED_STALWART_SMTP=$((STALWART + 25))
+POSTRIDER_TESTBED_STALWART_LMTP=$((STALWART + 24))
+POSTRIDER_TESTBED_STALWART_SIZE_LIMIT=104857600
+# Full access to the settings and to every account, through the same JMAP address.
+POSTRIDER_TESTBED_STALWART_ADMIN=admin
+
+# IMAP with TLS and a certificate that must not be accepted.
+POSTRIDER_TESTBED_SELF_SIGNED_IMAPS=$((EXTRA + 993))
+POSTRIDER_TESTBED_EXPIRED_IMAPS=$((EXTRA + 994))
+POSTRIDER_TESTBED_WRONG_HOST_IMAPS=$((EXTRA + 995))
+
+# OAuth 2.0 authorization server.
+POSTRIDER_TESTBED_OAUTH_HTTP=$OAUTH
+POSTRIDER_TESTBED_OAUTH_HTTPS=$OAUTHS
+ENV
+mv "$RUN/env.new" "$RUN/env"
+say "testbed is up; settings are in $RUN/env"

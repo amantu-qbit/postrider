@@ -1,0 +1,6 @@
+date: 1057024357
+from: 山田太郎 <taro@example.jp>
+subject: 会議のお知らせ
+part 1 text/plain Body [text html] charset=ISO-2022-JP 23 bytes
+--- text
+| こんにちは, Bob

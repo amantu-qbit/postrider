@@ -1,0 +1,124 @@
+# Settings both Dovecot instances share. Rendered by `up`; edit the template, not the copy.
+
+listen = @HOST@
+base_dir = @RUN@/@NAME@/base
+state_dir = @RUN@/@NAME@/state
+instance_name = pr-testbed-@NAME@
+log_path = @RUN@/log/@NAME@.log
+auth_verbose = yes
+# Password checks that fail are part of many tests. By default each one costs two seconds, and
+# more after every failure from the same address.
+auth_failure_delay = 0
+# Even then Dovecot holds back every refusal for half a second. This entry lets nobody in. It passes
+# on to the ones below, and adds the field that switches the delay off to whatever they say.
+passdb {
+  driver = static
+  args = nopassword=yes noauthenticate=yes nodelay=yes
+}
+service anvil {
+  unix_listener anvil-auth-penalty {
+    mode = 0
+  }
+}
+
+ssl = yes
+ssl_cert = <@RUN@/tls/server.crt
+ssl_key = <@RUN@/tls/server.key
+ssl_min_protocol = TLSv1.2
+
+mail_uid = @UID@
+mail_gid = @GID@
+first_valid_uid = 1
+mail_home = @RUN@/@NAME@/users/%n
+# LAYOUT=fs allows folder names with dots. INBOX gets its own directory so that no folder name can
+# collide with it.
+mail_location = maildir:~/mail:INBOX=~/inbox:LAYOUT=fs
+# Nothing here has to survive a power cut.
+mail_fsync = never
+
+default_vsz_limit = 2G
+default_client_limit = 4096
+default_process_limit = 512
+mail_max_userip_connections = 1000
+
+# One process for all logins. Starting a process per connection would add milliseconds that have
+# nothing to do with what is being tested.
+service imap-login {
+  service_count = 0
+  process_min_avail = 1
+  # The relay in helper.py connects here and tells, with a PROXY header, which of the special
+  # ports the client used. The addresses are from the documentation ranges and exist nowhere else.
+  inet_listener imap-relay {
+    port = @P_RELAY@
+    haproxy = yes
+  }
+  inet_listener imaps-relay {
+    port = @P_RELAYS@
+    haproxy = yes
+    ssl = yes
+  }
+}
+service pop3-login {
+  service_count = 0
+}
+service managesieve-login {
+  service_count = 0
+}
+service imap {
+  process_limit = 1024
+}
+service stats {
+  unix_listener stats-writer {
+    mode = 0666
+  }
+}
+haproxy_trusted_networks = @HOST@/32
+
+local 192.0.2.10 {
+  # STARTTLS port. Dovecot treats a client on the same address as secure and would accept a password
+  # in clear text; behind the relay it does not, and announces LOGINDISABLED until TLS is active.
+}
+local 192.0.2.11 {
+  # No STARTTLS on offer. A client that was told to use it must give up here.
+  ssl = no
+  disable_plaintext_auth = no
+}
+local 192.0.2.12 {
+  ssl_cert = <@RUN@/tls/selfsigned.crt
+  ssl_key = <@RUN@/tls/selfsigned.key
+}
+local 192.0.2.13 {
+  ssl_cert = <@RUN@/tls/expired.crt
+  ssl_key = <@RUN@/tls/expired.key
+}
+local 192.0.2.14 {
+  ssl_cert = <@RUN@/tls/wronghost.crt
+  ssl_key = <@RUN@/tls/wronghost.key
+}
+
+service lmtp {
+  process_min_avail = 1
+  inet_listener lmtp {
+    address = @HOST@
+    port = @P_LMTP@
+  }
+}
+recipient_delimiter = +
+submission_host = @HOST@:@P_SMTP@
+
+# Anything that exists as a file here wins over the static user below: a different quota, or a
+# mailbox that cannot be opened. See `Testbed::user_with_quota`.
+service auth {
+  # The usual account cannot read the files if the repository is in a home directory that is closed
+  # to others.
+  user = root
+}
+userdb {
+  driver = passwd-file
+  args = username_format=%n @RUN@/@NAME@/overrides/%n
+}
+# Every other name is a user. The mailbox is created when it is first used.
+userdb {
+  driver = static
+  args = uid=@UID@ gid=@GID@ home=@RUN@/@NAME@/users/%n
+}

@@ -1,0 +1,12 @@
+date: 1057049557
+from: ann@example.org
+subject: Signed, with a footer
+part 1.1 text/plain Body [text html] 6 bytes
+part 1.2 application/pkcs7-signature Plumbing [] name="smime.p7s" 2 bytes
+part 2 text/plain Body [text html] 55 bytes
+Signed { scheme: Smime, signed: "1.1", signature: "1.2", micalg: Some("sha-256"), whole: false }
+--- text
+| Signed
+| 
+| _______________________________________________
+| A list

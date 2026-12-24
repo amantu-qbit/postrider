@@ -1,0 +1,5 @@
+date: 1057049557
+from: list@example.org
+subject: Digest
+part 1 message/rfc822 Attachment [] name="One" 42 bytes
+part 2 message/rfc822 Attachment [] name="Two" 43 bytes

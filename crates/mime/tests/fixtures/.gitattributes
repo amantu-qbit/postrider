@@ -1,0 +1,4 @@
+# Line endings are part of the tests.
+*.eml -text
+*.ics -text
+*.vcf -text

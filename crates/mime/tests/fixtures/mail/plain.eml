@@ -1,0 +1,17 @@
+Return-Path: <ann@example.org>
+Received: from mail.example.org (mail.example.org [192.0.2.1]) by mx.example.com with ESMTPS id 1; Tue, 1 Jul 2003 10:52:40 +0200
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: Ann Example <ann@example.org>
+To: Bob <bob@example.com>, "Carol, the third" <carol@example.net>
+Cc: dave@example.com
+Subject: Lunch
+Message-ID: <1@example.org>
+In-Reply-To: <0@example.com>
+References: <a@example.com> <0@example.com>
+
+Hi Bob,
+
+shall we have lunch at 12?
+
+-- 
+Ann

@@ -1,0 +1,5 @@
+from: ann@example.org
+subject: No date
+part 1 text/plain Body [text html] 3 bytes
+--- text
+| x

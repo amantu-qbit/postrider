@@ -1,0 +1,164 @@
+/* Design tokens. Livery green for what you can act on, brass for what you marked. */
+:root {
+  color-scheme: light;
+  --bg: #eef2f0;
+  --surface: #ffffff;
+  --read: #f5f8f6;
+  --raised: #ffffff;
+  --sunken: #e7ecea;
+  --field: #dfe7e3;
+  --hover: #e4ebe8;
+  --press: #dde6e1;
+  --selected: #d9ebe3;
+  --line: #e0e7e3;
+  --line-2: #c9d3ce;
+  /* Around fields, where the line alone shows where to write. */
+  --line-3: #7c8a84;
+  --text: #16201b;
+  --text-2: #51605a;
+  --text-3: #5c6a63;
+  --accent: #0e6b4f;
+  --accent-hover: #0b5a42;
+  --on-accent: #ffffff;
+  --soft: #dcefe6;
+  --on-soft: #0a5540;
+  --star: #b07700;
+  --star-fill: #f0b429;
+  --danger: #b3261e;
+  --danger-hover: #98201a;
+  --danger-soft: #fbe9e7;
+  --warn: #8a5300;
+  --warn-soft: #fdf1dc;
+  --ok: #1b6e3c;
+  --info: #1f5fa8;
+  --info-soft: #e5eefa;
+  --scrim: rgb(15 25 20 / 0.42);
+  --shadow-1: 0 1px 2px rgb(20 40 30 / 0.12), 0 1px 3px rgb(20 40 30 / 0.08);
+  --shadow-2: 0 2px 6px rgb(20 40 30 / 0.12), 0 8px 24px rgb(20 40 30 / 0.14);
+  --shadow-3: 0 6px 16px rgb(20 40 30 / 0.16), 0 18px 48px rgb(20 40 30 / 0.22);
+
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Noto Sans Mono', Menlo, Consolas, monospace;
+  --r-1: 6px;
+  --r-2: 10px;
+  --r-3: 16px;
+  --row: 40px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e1311;
+  --surface: #161c19;
+  --read: #121816;
+  --raised: #1e2622;
+  --sunken: #0a0e0c;
+  --field: #1c2521;
+  --hover: #212a26;
+  --press: #2a3530;
+  --selected: #1f3a30;
+  --line: #26302b;
+  --line-2: #3a4741;
+  --line-3: #66756e;
+  --text: #e7edea;
+  --text-2: #a3b0aa;
+  --text-3: #93a09a;
+  --accent: #5ccca3;
+  --accent-hover: #74d8b3;
+  --on-accent: #04261a;
+  --soft: #1b382d;
+  --on-soft: #9fe3c8;
+  --star: #e9b949;
+  --star-fill: #e9b949;
+  --danger: #ff8a80;
+  --danger-hover: #ffa199;
+  --danger-soft: #3a1e1c;
+  --warn: #f0b35a;
+  --warn-soft: #35280f;
+  --ok: #7ad39a;
+  --info: #8ab8f0;
+  --info-soft: #1a2a3d;
+  --scrim: rgb(0 0 0 / 0.6);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-2: 0 2px 6px rgb(0 0 0 / 0.45), 0 8px 24px rgb(0 0 0 / 0.45);
+  --shadow-3: 0 6px 16px rgb(0 0 0 / 0.5), 0 18px 48px rgb(0 0 0 / 0.6);
+}
+
+[data-density='compact'] { --row: 32px; }
+[data-density='comfortable'] { --row: 40px; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 13.5px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+h1, h2, h3, p { margin: 0; font-weight: inherit; font-size: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button { background: none; border: 0; padding: 0; cursor: default; }
+input, textarea { user-select: text; -webkit-user-select: text; }
+a { color: var(--accent); text-underline-offset: 2px; }
+svg { display: block; flex: none; }
+.selectable { user-select: text; -webkit-user-select: text; }
+
+/* One focus style everywhere, shown for the keyboard only. */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.num { font-variant-numeric: tabular-nums; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* A frame for what is positioned in it. Text for screen readers would otherwise lie in the document and make the whole window scroll. */
+.scroll { position: relative; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 34px; padding: 0 14px; border-radius: var(--r-2);
+  font-weight: 550; white-space: nowrap; color: var(--text);
+  border: 1px solid var(--line-2); background: var(--surface);
+  transition: background-color 0.12s var(--ease), border-color 0.12s var(--ease);
+}
+.btn:hover:not(:disabled) { background: var(--hover); }
+.btn:active:not(:disabled) { background: var(--press); }
+.btn:disabled { opacity: 0.5; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.small { min-height: 30px; padding: 0 11px; }
+.btn.quiet { border-color: transparent; background: transparent; }
+.btn.quiet:hover:not(:disabled) { background: var(--hover); }
+.btn.danger { color: var(--danger); }
+.btn.primary.danger { background: var(--danger); border-color: var(--danger); color: var(--surface); }
+.btn.primary.danger:hover:not(:disabled) { background: var(--danger-hover); border-color: var(--danger-hover); }
+
+/* A button in the middle of a sentence. */
+.inline-link { color: var(--accent); font-weight: 600; }
+.inline-link:hover { text-decoration: underline; }
+
+/* Fields */
+.field {
+  width: 100%; min-height: 36px; padding: 6px 12px; border-radius: var(--r-2);
+  border: 1px solid var(--line-3); background: var(--surface);
+}
+.field:focus { border-color: var(--accent); outline: 1px solid var(--accent); outline-offset: 0; }
+.field::placeholder { color: var(--text-3); }
+.field[aria-invalid='true'] { border-color: var(--danger); outline-color: var(--danger); }
+[type='search']::-webkit-search-cancel-button { appearance: none; width: 11px; height: 11px; margin-left: 6px; background: var(--text-2); mask: linear-gradient(45deg, transparent 43%, #000 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, #000 43% 57%, transparent 57%); }
+
+/* The contrast themes of Windows take all backgrounds and shadows away. Colours that somebody chose stay, and what is chosen, or where the keyboard is, gets a line. */
+@media (forced-colors: active) {
+  [style*='background'] { forced-color-adjust: none; }
+  .at, .on:not(.star), .current:not(:has(> a)), .current > a, .row.open { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

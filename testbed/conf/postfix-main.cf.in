@@ -1,0 +1,66 @@
+# Submission server. Accepts mail from any test user and delivers it to the three mail stores.
+# Mail to every other domain is dropped, so nothing can leave the machine.
+
+compatibility_level = 3.6
+queue_directory = @RUN@/postfix/queue
+data_directory = @RUN@/postfix/data
+command_directory = @POSTFIX_SBIN@
+daemon_directory = @POSTFIX_LIBEXEC@
+mail_owner = @POSTFIX_USER@
+setgid_group = postdrop
+maillog_file = @RUN@/log/postfix.log
+maillog_file_prefixes = @RUN@/log
+
+myhostname = mail.full.test
+inet_interfaces = @HOST@
+inet_protocols = ipv4
+mynetworks = 127.0.0.0/8
+mydestination =
+alias_maps =
+alias_database =
+smtp_dns_support_level = disabled
+smtpd_peername_lookup = no
+biff = no
+
+# There are no users in bounce.test, which Postfix only learns after it has accepted the message.
+transport_maps = inline:{
+    { full.test = lmtp:inet:@HOST@:@P_FULL_LMTP@ },
+    { minimal.test = lmtp:inet:@HOST@:@P_MINIMAL_LMTP@ },
+    { stalwart.test = lmtp:inet:@HOST@:@P_STALWART_LMTP@ },
+    { bounce.test = lmtp:inet:@HOST@:@P_FULL_LMTP@ } }
+default_transport = discard:
+relay_transport = discard:
+virtual_mailbox_domains = full.test, minimal.test, stalwart.test
+virtual_transport = error:5.3.5 transport_maps is incomplete
+recipient_delimiter = +
+
+message_size_limit = 10485760
+mailbox_size_limit = 0
+virtual_mailbox_limit = 0
+
+smtpd_tls_cert_file = @RUN@/tls/server.crt
+smtpd_tls_key_file = @RUN@/tls/server.key
+smtpd_tls_security_level = may
+smtpd_tls_loglevel = 0
+
+smtpd_sasl_auth_enable = yes
+smtpd_sasl_type = dovecot
+smtpd_sasl_path = inet:@HOST@:@P_AUTH@
+smtpd_sasl_security_options = noanonymous
+
+smtpd_relay_restrictions = permit_mynetworks, permit_sasl_authenticated, reject
+smtpd_recipient_restrictions = check_recipient_access regexp:@RUN@/postfix/conf/recipients
+smtpd_end_of_data_restrictions = check_recipient_access regexp:@RUN@/postfix/conf/recipients-after-data
+
+# Tests make mistakes on purpose and in quick succession.
+smtpd_error_sleep_time = 0
+smtpd_soft_error_limit = 1000
+smtpd_hard_error_limit = 1000
+smtpd_client_connection_count_limit = 0
+
+# Deliver at once, and try again soon.
+in_flow_delay = 0
+queue_run_delay = 5s
+minimal_backoff_time = 5s
+maximal_backoff_time = 30s
+lmtp_connection_cache_on_demand = no

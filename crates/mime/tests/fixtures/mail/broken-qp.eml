@@ -1,0 +1,9 @@
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: ann@example.org
+Subject: Broken quoted-printable
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+50 = 5=30, =C3=A4 =c3=b6 =ZZ =E4 https://example.org/?a=b&c=3D
+soft=  
+ break and end=

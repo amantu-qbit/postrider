@@ -1,0 +1,7 @@
+date: 1057049557
+from: ann@example.org
+subject: Folded in odd ways
+id: 2@example.org
+part 1 text/html Body [text html] charset=utf-8 10 bytes
+--- html
+| <p>x</p>

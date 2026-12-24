@@ -1,0 +1,1 @@
+{"@type":"RocksDb","path":"@RUN@/stalwart/data","bufferSize":16777216,"cacheSize":33554432}

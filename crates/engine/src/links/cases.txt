@@ -1,0 +1,524 @@
+# What becomes of links as they are found in messages: verdict | address | text
+#
+#   ok       opened without a question
+#   shows    the text shows another address than the one it leads to
+#   user     a user name in front of the host
+#   like     looks like a well-known name, but is spelled differently
+#   mixed    one word in letters of several alphabets
+#   foreign  looks like Latin letters, but is written in another alphabet
+#   front    begins with the address of somebody else
+#   number   a numeric address
+#
+# `ok!` is a trick that gets through, and any other verdict with `!` is a false alarm. Both are known, and
+# here to notice when that changes. `\u{..}` stands for a character that cannot be seen or is easily mistaken.
+
+# ── Newsletters and shops: counting services with ordinary words, or a picture ──
+
+ok | https://example.us5.list-manage.com/track/click?u=0a1b2c3d4e5f&id=9f8e7d6c5b&e=1a2b3c4d5e | Read more
+ok | https://example.us5.list-manage.com/unsubscribe?u=0a1b2c3d4e5f&id=9f8e7d6c5b&e=1a2b3c4d5e&c=1234567890 | unsubscribe from this list
+ok | https://mailchi.mp/0a1b2c3d4e5f/our-news-in-december?e=1a2b3c4d5e | View this email in your browser
+ok | https://u1234567.ct.sendgrid.net/ls/click?upn=u001.Xj3kLmN-2FoPqRsT-2BuVwXyZ-3D-3D_abcDEF | Confirm your email address
+ok | https://u1234567.ct.sendgrid.net/ls/click?upn=u001.Xj3kLmN-2FoPqRsT-2BuVwXyZ-3D-3D_abcDEF |
+ok | https://r20.rs6.net/tn.jsp?f=001AbCdEfGhIjKlMnOpQrStUvWxYz&c=&ch= | Register now
+ok | https://trk.klclick1.com/ls/click?upn=u001.AbCdEf | Get 20% off your first order
+ok | https://mandrillapp.com/track/click/30123456/example.com?p=eyJzIjoiQUJDIiwidiI6MX0 | View invoice #2024-1183
+ok | https://example.cmail19.com/t/t-l-abcdef-ghijkl-r/ | here
+ok | https://go.pardot.com/e/12345/webinar-2026/2abcde/987654321 | Save your seat
+ok | https://click.mlsend.com/link/c/YT0xMjM0NTY3ODkw | Weiterlesen
+ok | https://t.co/AbCdEfGhIj | Watch the video
+ok | https://bit.ly/3AbCdEf | Fill in the form
+ok | https://click.e.example-shop.com/?qs=0a1b2c3d4e5f67890a1b2c3d4e5f6789 | Shop now
+ok | https://links.news.example.com/els/v2/AbCdEfGh/IjKlMnOp/ | See all offers
+ok | https://email.mg.example.com/c/eJwNyzEOwyAMAMDXhBEZY2IzMHTpPwyYBCkEKUTq9-1w | Reset your password
+ok | https://ablink.mail.example.com/ls/click?upn=u001.Ab-2FCd | Track your parcel
+ok | https://elink123.newsletter.example.com/click/41234567.12345/aHR0cHM6Ly9leGFtcGxlLmNvbS8/5f3c1b2a9d8e7f6a5b4c3d2e | The story behind the new design
+ok | https://substack.com/redirect/2/eyJlIjoiaHR0cHM6Ly9leGFtcGxlLmNvbSJ9.AbCd | Read in app
+ok | https://example.beehiiv.com/p/issue-42?utm_source=newsletter&utm_medium=email | Issue 42: What we learned
+ok | https://newsletter.example.org/lt.php?x=3DZy~GE4JnLZ5X5~_AbCd | Zum Artikel
+ok | https://www.example.de/nl/r.php?l=8&id=12345&h=abcdef | Jetzt 50 % sparen
+ok | https://track.example.co.uk/open?id=123&url=https%3A%2F%2Fexample.co.uk%2Fsale | Up to 50% off
+ok | https://clicks.eventbrite.com/f/a/AbCdEf~~/AAQxAQA~/RgRn | Get tickets
+ok | https://example.lt.acemlnb.com/Prod/link-tracker?redirectUrl=aHR0cHM6Ly9leGFtcGxl&sig=AbC&iat=1700000000 | Continue reading →
+ok | https://sable.madmimi.com/c/12345?id=123.45.1.abcdef | Lire la suite
+ok | https://t.newsletter.example.fr/r/?id=h1a2b3c4,5d6e7f8,9a0b1c2 | Découvrir la collection
+ok | https://xyz12345.r.eu-west-1.awstrack.me/L0/https:%2F%2Fshop.example.com%2Fsale%2F/1/0102018c9a8b7c6d-1a2b3c4d-000000/AbCdEf=123 | Discover more
+ok | https://eu.example-crm.com/t/2/abc/def | 📦 Your parcel is on its way
+ok | https://www.facebook.com/examplecompany |
+ok | https://www.instagram.com/examplecompany/ | Follow us
+ok | https://apps.apple.com/app/id1234567890?mt=8 | Download on the App Store
+ok | https://play.google.com/store/apps/details?id=com.example.app | GET IT ON Google Play
+ok | https://maps.google.com/?q=Example+Street+1,+12345+Example+City | Example Street 1, 12345 Example City
+ok | https://goo.gl/maps/AbCdEfGhIjK | How to find us
+ok | https://calendly.com/ann-example/30min | Book a meeting with Ann
+ok | https://us02web.zoom.us/j/12345678901?pwd=AbCdEfGhIjKlMnOp | Join Zoom Meeting
+ok | https://teams.microsoft.com/l/meetup-join/19%3ameeting_AbC%40thread.v2/0?context=%7b%22Tid%22%3a%22abc%22%7d | Join the meeting now
+ok | https://meet.google.com/abc-defg-hij | Join with Google Meet
+ok | https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/edit?usp=sharing | Minutes 2026-12-01
+ok | https://www.dropbox.com/scl/fi/abc123/report.pdf?rlkey=xyz&dl=0 | report.pdf
+ok | https://we.tl/t-AbCdEfGhIj | Get your files
+ok | https://1drv.ms/b/s!AbCdEfGhIjKlMn | Budget.xlsx
+ok | https://github.com/example/project/pull/123#issuecomment-1234567890 | view it on GitHub
+ok | https://github.com/notifications/unsubscribe-auth/ABCDEFG | unsubscribe
+ok | https://example.atlassian.net/browse/PROJ-1234?focusedCommentId=56789 | PROJ-1234
+ok | https://linear.app/example/issue/ENG-123/fix-the-login | ENG-123: Fix the login
+ok | https://example.slack.com/archives/C0123456789/p1700000000123456 | View conversation
+ok | https://trello.com/c/AbCdEfGh/12-plan-the-launch | Plan the launch
+ok | https://www.figma.com/file/AbCdEf/Design?node-id=1-2 | Open in Figma
+ok | https://www.notion.so/example/Plan-0a1b2c3d4e5f | Plan
+ok | https://www.amazon.de/gp/css/order-details?orderID=123-1234567-1234567 | 123-1234567-1234567
+ok | https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode=00340434161094015902 | 00340434161094015902
+ok | https://www.booking.com/confirmation.html?bn=1234567890;pincode=1234 | Manage your booking
+ok | https://news.ycombinator.com/item?id=12345678 | 312 comments
+ok | https://www.example-bank.example/login | Zum Online-Banking
+ok | https://192-0-2-1.nip.example/ | Status
+ok | https://lists.example.org/mailman/listinfo/dev | Mailing list
+
+# ── The text is the address, more or less ──
+
+ok | https://www.example.com/path/to/page?a=1&b=2#part | https://www.example.com/path/to/page?a=1&b=2#part
+ok | https://example.com/ | example.com
+ok | https://example.com/ | EXAMPLE.COM
+ok | https://example.com/ | Example.Com
+ok | https://www.example.com/ | example.com
+ok | https://example.com/ | www.example.com
+ok | https://example.com/ | http://www.example.com/
+ok | http://example.com/ | https://example.com
+ok | https://shop.example.com/cart | www.example.com
+ok | https://click.example.com/?qs=abc | www.example.com/sale
+ok | https://example.com/a | example.com/b
+ok | https://example.com/ | (example.com)
+ok | https://example.com/ | <https://example.com/>
+ok | https://example.com/ | »example.com«
+ok | https://example.com/ | „www.example.com“
+ok | https://example.com/ | example.com.
+ok | https://example.com/ | example.com, or
+ok | https://example.com/ | Visit example.com!
+ok | https://example.com/ | Website: example.com
+ok | https://example.com/ | Web:www.example.com
+ok | https://example.com/ | → example.com
+ok | https://example.com/ | 👉 example.com
+ok | https://example.com./ | example.com
+ok | https://example.com:8443/ | example.com
+ok | https://example.com:8443/admin | https://example.com:8443/admin
+ok | https://www.example.co.uk/ | example.co.uk
+ok | https://example.com/very/long/path/that/goes/on/and/on | https://example.com/very/long/pa…
+ok | https://www.a-rather-long-name.example.com/very/long | https://www.a-rather-long-na...
+ok | https://www.a-rather-long-name.example.com/very/long | www.a-rather-long-name.exam…
+ok | https://example.com/ | https:// example.com
+ok | https://example.com/ | example\u{200b}.com
+ok | https://example.com/ | exa\u{ad}mple.com
+ok | https://example.com/ | example .com
+ok | http://smarta(s).example.com/ | http://smarta(S).example.com/
+ok | https://example.com/?next=https://other.example/ | https://example.com/?next=https://other.example/
+ok | https://web.archive.org/web/2020/https://other.example/ | https://web.archive.org/web/2020/https://other.example/
+ok | https://xn--bcher-kva.example/ | https://bücher.example/
+ok | https://xn--bcher-kva.example/ | BÜCHER.example
+ok | https://xn--bcher-kva.example/ | https://xn--bcher-kva.example/
+ok | https://xn--mller-kva.de/ | www.müller.de
+ok | https://xn--e1afmkfd.xn--p1ai/ | пример.рф
+ok | https://xn--fsqu00a.xn--0zwm56d/ | 例子.测试
+ok | https://example.com/ | ｅｘａｍｐｌｅ．ｃｏｍ
+ok | https://xn--i-7iq.ws/ | https://i❤.ws/
+ok | https://xn--i-7iq.ws/ | https://i❤️.ws/
+ok | https://نامه\u{200c}ای.com/ | https://نامه\u{200c}ای.com/
+ok | https://نامه\u{200c}ای.com/ | نامه\u{200c}ای.com
+ok | https://נייר.example/ | https://נייר.example/
+ok | https://example.com/ | example。com
+ok | https://ann.github.io/project/ | ann.github.io
+ok | https://ann.github.io/project/ | https://ann.github.io/project/
+ok | https://example.com/ | ftp://example.com/pub
+ok | https://example.com/ | https:example.com
+ok | http://intranet/wiki | http://intranet/wiki
+ok | http://localhost:3000/ | http://localhost:3000/
+ok | https://mastodon.example/@ann | https://mastodon.example/@ann
+ok | https://medium.com/@ann/story-1a2b3c | https://medium.com/@ann/story-1a2b3c
+ok | https://example.com/ann@example.org | https://example.com/ann@example.org
+ok | https://example.com/ | info@example.com
+ok | https://www.example.com/contact | Write to info@example.com
+
+# ── Addresses of the user, whom senders like to mention ──
+
+ok | https://example.us5.list-manage.com/profile?u=0a1b&id=9f8e&e=1a2b | me@home.example
+ok | https://example.us5.list-manage.com/profile?u=0a1b&id=9f8e&e=1a2b | Me@Home.Example
+ok | https://example.us5.list-manage.com/profile?u=0a1b&id=9f8e&e=1a2b | me+news@home.example
+ok | https://news.example.com/settings | <me@home.example>
+
+# ── Names of the same company ──
+
+ok | https://youtu.be/dQw4w9WgXcQ | youtube.com/watch?v=dQw4w9WgXcQ
+ok | https://www.youtube.com/watch?v=dQw4w9WgXcQ | https://youtu.be/dQw4w9WgXcQ
+ok | https://x.com/example/status/1234567890 | twitter.com/example
+ok | https://twitter.com/example | x.com/example
+ok | https://www.google.de/search?q=x | www.google.com
+ok | https://mail.google.com/mail/u/0/ | gmail.com
+ok | https://www.amazon.de/dp/B00EXAMPLE | amazon.com
+ok | https://www.amazon.com.be/dp/B00EXAMPLE | amazon.com.be
+ok | https://www.bbc.co.uk/news/12345678 | bbc.com/news
+ok | https://account.live.com/password/reset | microsoft.com
+ok | https://www.icloud.com/find | apple.com
+ok | https://wa.me/491701234567 | whatsapp.com
+ok | https://bsky.app/profile/ann.bsky.social | ann.bsky.social
+ok | https://bsky.app/profile/example.com | @example.com
+
+# ── Firewalls for mail, which put themselves into every link ──
+
+ok | https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fwww.example.com%2Fpath&data=05%7C02%7Cme%40home.example%7Cabc&sdata=xyz%3D&reserved=0 | https://www.example.com/path
+ok | https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fwww.example.com%2Fpath&data=05%7C02&reserved=0 | Read more
+ok | https://nam12.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexample.com&data=05 | https://nam12.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexample.com&data=05
+ok | https://eur01.safelinks.protection.outlook.com/ap/w-59584e83/?url=https%3A%2F%2Fexample.com%2Fa.docx&data=05 | example.com
+shows | https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fevil.example%2F&data=05%7C02&reserved=0 | https://www.paypal.com/
+number | https://eur01.safelinks.protection.outlook.com/?url=http%3A%2F%2F203.0.113.7%2F&data=05 | Read more
+like | https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fpaypa1.com%2F&data=05 | Read more
+ok | https://statics.teams.cdn.office.net/evergreen-assets/safelinks/1/atp-safelinks.html?url=https%3A%2F%2Fexample.com%2F&locale=en | example.com
+ok | https://urldefense.proofpoint.com/v1/url?u=http://www.example.com/&k=abc | www.example.com
+ok | https://urldefense.proofpoint.com/v2/url?u=https-3A__www.my-2Dsite.example_path-3Fa-3Db&d=DwMFaQ&c=abc&r=def | https://www.my-site.example/path?a=b
+shows | https://urldefense.proofpoint.com/v2/url?u=https-3A__evil.example_&d=DwMFaQ&c=abc | www.my-bank.example
+ok | https://urldefense.com/v3/__https://www.example.com/path?a=b__;!!AbCdEf!GhIjKl$ | www.example.com/path
+ok | https://urldefense.com/v3/__https:/example.com/__;!!AbCdEf!GhIjKl$ | example.com
+ok | https://urldefense.com/v3/__https://b*cher.example/__;w7w!!AbCdEf!GhIjKl$ | bücher.example
+shows | https://urldefense.us/v3/__https://evil.example/__;!!AbCdEf!GhIjKl$ | example.com
+ok | https://linkprotect.cudasvc.com/url?a=https%3a%2f%2fwww.example.com%2fpath&c=E,1,abc&typo=1 | www.example.com/path
+shows | https://linkprotect.cudasvc.com/url?a=https%3a%2f%2fevil.example&c=E,1,abc&typo=1 | example.com
+ok | https://protect-eu.mimecast.com/s/AbCdEfGhIjK?domain=example.com | https://www.example.com/
+ok | https://url.uk.m.mimecastprotect.com/s/AbCdEfGhIjK?domain=example.com | https://www.example.com/
+ok | https://protect-us.mimecast.com/s/AbCdEfGhIjK | https://www.example.com/
+shows | https://protect-us.mimecast.com/s/AbCdEfGhIjK?domain=evil.example | https://www.example.com/
+ok | https://secure-web.cisco.com/1AbCdEf-GhIjKl/https%3A%2F%2Fwww.example.com%2Fpath | www.example.com
+shows | https://secure-web.cisco.com/1AbCdEf-GhIjKl/https%3A%2F%2Fevil.example%2Fpath | www.example.com
+ok | https://eu-central-1.protection.sophos.com/?d=example.com&u=aHR0cHM6Ly93d3cuZXhhbXBsZS5jb20vYQ==&i=abc&t=def&h=012 | www.example.com/a
+shows | https://eu-central-1.protection.sophos.com/?d=example.com&u=aHR0cHM6Ly9ldmlsLmV4YW1wbGUv&i=abc&t=def&h=012 | www.example.com/a
+ok | https://imsva91-ctp.trendmicro.com:443/wis/clicktime/v1/query?url=https%3a%2f%2fexample.com&umid=ABC&auth=def | example.com
+ok | https://clicktime.symantec.com/3AbCdEfGhIjK?u=https%3A%2F%2Fexample.com%2F | example.com
+ok | https://protect2.fireeye.com/v1/url?k=abc&q=1&e=def&u=https%3A%2F%2Fexample.com%2F | example.com
+ok | https://protect-eu.fireeye.com/url?k=abc&u=https://example.com/ | example.com
+ok | https://scanmail.trustwave.com/?c=4062&d=abc&u=https%3a%2f%2fexample%2ecom%2f | example.com
+ok | https://protect.checkpoint.com/v2/___https://www.example.com/path___.YXAxOmFiYzpjOm86 | www.example.com
+ok | https://protect.checkpoint.com/v2/r01/___https://www.example.com/path___.YXAxOmFiYzpjOm86 | www.example.com
+shows | https://protect.checkpoint.com/v2/___https://evil.example/___.YXAxOmFiYzpjOm86 | www.example.com
+ok | https://atpscan.global.hornetsecurity.com/index.php?atp_str=AbCdEf | https://www.example.com/
+ok | https://url.emailprotection.link/?bAbCdEf~ | https://www.example.com/
+ok | https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Furldefense.com%2Fv3%2F__https%3A%2F%2Fexample.com%2F__%3B!!abc%24&data=05 | example.com
+ok | https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexample.us5.list-manage.com%2Ftrack%2Fclick%3Fu%3D0a1b&data=05 | Read more
+ok! | https://protect-us.mimecast.com/s/AbCdEfGhIjK | https://www.paypal.com/
+ok! | https://protect-us.mimecast.com/s/AbCdEfGhIjK?domain=paypal.com | https://www.paypal.com/
+
+# ── Web sites that show the way out ──
+
+ok | https://www.google.com/url?q=https://example.com/path&sa=D&source=calendar&ust=1700000000&usg=AbC | https://example.com/path
+ok | https://www.google.com/url?q=https://example.com/path&sa=D | https://www.google.com/url?q=https://example.com/path&sa=D
+shows | https://www.google.com/url?q=https://evil.example/&sa=D | https://docs.google.com/document/d/1AbC
+shows | https://www.google.com/url?q=https://evil.example/&sa=D | google.com
+ok | https://www.google.com/url?q=https://evil.example/&sa=D | Open the document
+ok | https://l.facebook.com/l.php?u=https%3A%2F%2Fexample.com%2F&h=AT0abc | example.com
+ok | https://www.linkedin.com/redir/redirect?url=https%3A%2F%2Fexample%2Ecom%2F&urlhash=abc | example.com
+ok | https://slack-redir.net/link?url=https%3A%2F%2Fexample.com | example.com
+ok | https://www.youtube.com/redirect?event=video_description&q=https%3A%2F%2Fexample.com | example.com
+ok | https://steamcommunity.com/linkfilter/?u=https%3A%2F%2Fexample.com | example.com
+ok | https://xyz12345.r.eu-west-1.awstrack.me/L0/https:%2F%2Fwww.example.com%2Fpath/1/0102018c-000000/AbC=123 | www.example.com
+shows | https://xyz12345.r.eu-west-1.awstrack.me/L0/https:%2F%2Fevil.example%2Fpath/1/0102018c-000000/AbC=123 | www.example.com
+ok | https://github.com.mcas.ms/example/project | https://github.com.mcas.ms/example/project
+ok | https://github.com.mcas.ms/ | github.com.mcas.ms
+ok | https://github.com.mcas.ms/ | github.com
+ok | https://outlook.office.com.mcas.ms/mail/ | Open in Outlook
+shows | https://evil.example.mcas.ms/ | www.paypal.com
+
+# ── Things that are no addresses ──
+
+ok | https://github.com/example/project/pull/12/files#r123 | README.md
+ok | https://github.com/example/project/pull/12/files#r123 | src/main.rs
+ok | https://github.com/example/project/pull/12/files#r123 | judge.rs
+ok | https://github.com/example/project/pull/12/files#r123 | fetch_mail.py
+ok | https://gitlab.com/example/project/-/merge_requests/3#note_1 | deploy-all.sh
+ok | https://ci.example.org/job/12/console | setup.py
+ok | https://git.example.org/project/tree/main.rs | main.rs
+ok | https://blog.example.org/2026/12/our-new-app | Node.js
+ok | https://blog.example.org/2026/12/our-new-app | Migrating to ASP.NET Core
+ok | https://blog.example.org/2026/12/our-new-app | Real-time chat with Socket.IO
+ok | https://files.example.org/d/abc | holiday.zip
+ok | https://files.example.org/d/abc | IMG_1234.MOV
+ok | https://files.example.org/d/abc | CHANGELOG.md
+ok | https://files.example.org/d/abc | Offer 2026.pdf
+ok | https://files.example.org/d/abc | minutes.docx
+ok | https://files.example.org/d/abc | archive.tar.gz
+ok | https://shop.example.org/order/1 | Your order is ready.It will arrive tomorrow
+ok | https://shop.example.org/order/1 | That is all we need.To confirm, click here
+ok | https://shop.example.org/order/1 | See you soon!Click here
+ok | https://shop.example.org/order/1 | 1.299,00 €
+ok | https://shop.example.org/order/1 | Version 1.2.3.4
+ok | https://shop.example.org/order/1 | 10.12.2026
+ok | https://shop.example.org/order/1 | 9.30 am
+ok | https://shop.example.org/order/1 | 10.am
+ok | https://people.example.org/ann | Ann Example, M.Sc.
+ok | https://people.example.org/ann | Dr. A. Example
+ok | https://people.example.org/ann | e.g. this one
+ok | https://people.example.org/ann | z.B. hier
+ok | https://people.example.org/ann | Example Inc.
+ok | https://news.example.org/story | Eleven vie for .org name
+ok | https://music.example.org/album/7 | will.i.am
+ok | https://people.example.org/ann | U.S. edition
+ok | https://people.example.org/ann | and/or
+ok | https://people.example.org/ann | 24/7
+ok | https://people.example.org/ann | ...
+ok | https://people.example.org/ann | . . .
+ok | https://people.example.org/ann | @ann
+ok | https://social.example/@ann | @ann@social.example
+ok | https://home.example/@ann@social.example | @ann@social.example
+ok | https://news.example.org/story | How a small shop from Leipzig took on amazon.com and won
+ok | https://news.example.org/story | What the end of the third-party cookie means for example.net and others
+
+# ── Other alphabets, used by those who write in them ──
+
+ok | https://www.xn--e1afmkfd.xn--p1ai/ | Подробнее
+ok | https://xn--80aswg.ru/ | Сайт
+ok | https://xn--e1awd7f.ru/ | Читать
+ok | https://xn--j1ail.xn--p1ai/ | кофе
+ok | https://xn--wgv71a119e.jp/ | 詳しくはこちら
+ok | https://xn--tckwe.example.jp/ | 続きを読む
+ok | https://xn--vip-x68dy61b.example.com/ | 点击这里
+ok | https://xn--mgbh0fb.example/ | اقرأ المزيد
+ok | https://xn--hxajbheg2az3al.gr/ | Περισσότερα
+ok | https://xn--strae-oqa.example.de/ | Zur Straße
+ok | https://xn--fiqs8s.example.cn/ | 中国
+ok | https://xn--nscyua8p.example/ | ಕನ್ನಡ
+ok | https://xn--sterreich-z7a.example/ | Österreich
+ok | https://xn--kzlay-n4ab.org.tr/ | Kan bağışı
+ok | https://кафе-bar.example/ | Меню
+
+# ── The text shows another address ──
+
+shows | https://evil.example/login | https://www.paypal.com/signin
+shows | https://evil.example/login | http://paypal.com
+shows | https://evil.example/login | www.paypal.com
+shows | https://evil.example/login | paypal.com
+shows | https://evil.example/login | paypal.com/signin
+shows | https://evil.example/login | PayPal.com
+shows | https://evil.example/login | PAYPAL.COM
+shows | https://evil.example/login | PayPal.Com
+shows | https://evil.example/login | HTTPS://WWW.PAYPAL.COM/
+shows | https://evil.example/login | (www.paypal.com)
+shows | https://evil.example/login | <https://www.paypal.com>
+shows | https://evil.example/login | "paypal.com"
+shows | https://evil.example/login | “paypal.com”
+shows | https://evil.example/login | »paypal.com«
+shows | https://evil.example/login | [paypal.com]
+shows | https://evil.example/login | paypal.com.
+shows | https://evil.example/login | paypal.com:
+shows | https://evil.example/login | paypal.com,
+shows | https://evil.example/login | *paypal.com*
+shows | https://evil.example/login | …paypal.com…
+shows | https://evil.example/login | →paypal.com
+shows | https://evil.example/login | Visit paypal.com
+shows | https://evil.example/login | Log in at paypal.com now
+shows | https://evil.example/login | Click here to log in to paypal.com
+shows | https://evil.example/login | Please go to https://www.paypal.com/signin and confirm the payment of 499 euros that you have made today
+shows | https://evil.example/login | If you do not know this payment, please visit www.paypal.com within the next 24 hours and tell us
+shows | https://evil.example/login | https://paypal.com:443/
+shows | https://evil.example/login | https:paypal.com
+shows | https://evil.example/login | https:\\paypal.com\signin
+shows | https://evil.example/login | https//paypal.com, http://paypal.com
+shows | https://evil.example/login | pay\u{200b}pal.com
+shows | https://evil.example/login | paypal\u{200d}.\u{200c}com
+shows | https://evil.example/login | \u{feff}paypal.com
+shows | https://evil.example/login | p\u{ad}aypal.com
+shows | https://evil.example/login | \u{202a}paypal.com\u{202c}
+shows | https://evil.example/login | \u{2066}https://paypal.com\u{2069}
+shows | https://evil.example/login | \u{202e}moc.lapyap\u{202c}
+shows | https://evil.example/login | \u{202e}moc.lapyap//:sptth
+shows | https://evil.example/login | ｐａｙｐａｌ．ｃｏｍ
+shows | https://evil.example/login | paypal。com
+shows | https://evil.example/login | paypal․com
+shows | https://evil.example/login | paypal .com
+shows | https://evil.example/login | https://paypal.com∕signin
+shows | https://evil.example/login | 𝗽𝗮𝘆𝗽𝗮𝗹.com
+shows | https://evil.example/login | ⓟⓐⓨⓟⓐⓛ.com
+shows | https://evil.example/login | PayPal.com™
+shows | https://evil.example/login | www.paypal.com¹
+shows | https://evil.example/login | paypal.соm
+shows | https://evil.example/login | раураl.com
+shows | https://evil.example/login | hxxps://paypal.com/
+shows | https://evil.example/login | https://www.paypal.com%2fsignin
+shows | https://evil.example/login | https://paypal.com@evil.example/
+shows | https://evil.example/login | https://evil.example@paypal.com/
+shows | https://evil.example/login | evil.example or paypal.com
+shows | https://evil.example/login | service@paypal.com
+shows | https://evil.example/login | Write to service@paypal.com
+shows | https://evil.example/login | <service@paypal.com>
+shows | https://evil.example/login | bücher.de
+shows | https://evil.example/login | пример.рф
+shows | https://evil.example/login | mbank.pl
+shows | https://evil.example/login | raiffeisenbank.rs
+shows | https://evil.example/login | maybank.ai
+shows | https://evil.example/login | sbi.co.in
+shows | https://evil.example/login | ann.github.io
+shows | https://evil.example/login | github.io
+shows | https://evil.example/login | x.com
+shows | https://evil.example/login | 163.com
+shows | https://evil.example/login | http://192.0.2.1/
+shows | https://evil.example/login | https://www.paypal…
+shows | https://evil.example/login | “https://paypal.com”
+shows | https://evil.example/login | https://paypal.com→
+shows | https://evil.example/login | https://[::1]/
+shows | https://evil.example/login | https://i❤.ws/
+shows | https://paypal.xyz/ | paypal.com
+shows | https://paypal.com.evil.example/ | paypal.com
+shows | https://paypal-login.example/ | https://www.paypal.com
+shows | https://www.paypa1.com/ | www.paypal.com
+shows | https://xn--pypal-4ve.com/ | www.paypal.com
+shows | https://pаypal.com/ | https://www.paypal.com
+shows | http://203.0.113.7/ | www.paypal.com
+shows | https://user@evil.example/ | www.paypal.com
+shows | https://www.paypal.com@evil.example/ | https://www.paypal.com/
+shows | https://evil.github.io/ | github.com
+shows | https://evil.wordpress.com/ | wordpress.com
+shows | https://evil.wordpress.com/ | ann.wordpress.com
+ok | https://ann.wordpress.com/2026/12/23/christmas/ | ann.wordpress.com
+shows | https://evil.onmicrosoft.com/ | login.onmicrosoft.com
+shows | https://bob.github.io/ | ann.github.io
+shows | https://evil.blogspot.com/ | google.com
+shows | https://sites.google.com/view/evil | www.my-bank.example
+shows | https://evil-my.sharepoint.com/personal/x | www.microsoft.com
+shows | https://evil.azurewebsites.net/ | https://login.microsoftonline.com/
+shows | https://paypal.s3.amazonaws.com/index.html | paypal.com
+shows | https://t.co/AbCdEf | https://www.my-bank.example/
+shows | https://bit.ly/3AbCdEf | www.my-bank.example
+shows | https://example.com/ | example.org
+shows | https://example.com/ | example.co
+shows | https://example.com/ | example.com.au
+shows | https://example.co.uk/ | other.co.uk
+shows | https://my-bank.example/ | mybank.example.net
+shows | https://amazon.evil.example/ | amazon.de
+shows | https://www.youtube.com/watch?v=dQw4w9WgXcQ | www.google.com
+shows | https://lnkd.in/AbCdEf | www.linkedin.com
+
+# ── A user name in front of the host ──
+
+user | https://bank.example@evil.example/ | Read more
+user | https://bank.example:443@evil.example/ | Read more
+user | https://www.paypal.com%2Fsignin@evil.example/ | Read more
+user | https://www.paypal.com%20%20%20%20%20%20@evil.example/ |
+user | https://:x@evil.example/ | Read more
+user | https://ann@files.example.org/ | Files
+user | https://ann:secret@files.example.org/ | https://ann:secret@files.example.org/
+user | https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fpaypal.com%40evil.example%2F&data=05 | Read more
+
+# ── Looks like a well-known name ──
+
+like | https://www.paypa1.com/ | Read more
+like | https://paypai.com/ | Log in
+like | https://PayPaI.com/ | Log in
+like | https://www.rnicrosoft.com/ | Log in
+like | https://login.rnicrosoft-support.com/ | Log in
+like | https://arnazon.de/ | Your order
+like | https://g00gle.com/ | Log in
+like | https://goog1e.com/ | Log in
+like | https://faceb00k.com/ | Log in
+like | https://www.vvhatsapp.com/ | Log in
+like | https://app1e.com/ | Log in
+like | https://v1sa.com/ | Log in
+like | https://netf1ix.example/ | Update your payment
+like | https://secure.1inkedin.example/ | Log in
+like | https://dr0pbox.com/s/abc | contract.pdf
+like | https://amaz0n-prime.example/ | Log in
+like | https://clocusign.com/ | Review document
+like | https://xn--pypal-4ve.com/ | Log in
+like | https://раураl.com/ | Log in
+like | https://xn--80ak6aa92e.com/ | Log in
+like | https://xn--80ak6aa92e.xn--p1ai/ | Подробнее
+like | https://xn--nstagram-skb.com/ | Log in
+like | https://xn--linkedn-wfb.com/ | Log in
+like | https://xn--googl-fsa.com/ | Log in
+like | https://xn--mirosoft-gch.com/ | Log in
+like | https://ɡoogle.com/ | Log in
+like | https://faċebook.com/ | Log in
+like | https://xn--instaram-3sd.com/ | Log in
+like | https://paypál.example/ | Log in
+
+# ── Letters of several alphabets ──
+
+mixed | https://exаmple.com/ | Read more
+mixed | https://my-bаnk.example/ | Read more
+mixed | https://shop.exаmple.com/ | Read more
+mixed | https://ехample.org/ | Read more
+mixed | https://οrange.example/ | Read more
+mixed | https://пpимep.ru/ | Read more
+mixed | https://ba\u{0578}k.example/ | Read more
+
+# ── All of them from another alphabet, but they look Latin ──
+
+foreign | https://сосо.com/ | Read more
+foreign | https://сосо-login.com/ | Read more
+foreign | https://хорса.com/ | Read more
+foreign | https://орега.example/ | Read more
+ok | https://сосо.ru/ | Read more
+ok | https://пример.com/ | Read more
+
+# ── Begins with the address of somebody else ──
+
+front | https://paypal.com.evil.example/ | Read more
+front | https://www.paypal.com.signin.evil.example/ | Read more
+front | https://paypal.com-signin.example/ | Read more
+front | https://www.paypal.co.uk.evil.example/ | Read more
+front | https://sparkasse.de.konto-pruefung.example/ | Zum Login
+front | https://accounts.google.com.evil.example/ServiceLogin | Log in
+front | https://google.com.s3.amazonaws.com/index.html | Log in
+ok | https://www.amazon.com.be/ | Read more
+ok | https://www.paypal.com.br/ | Read more
+ok | https://paypal.shop.example/ | How to pay
+ok | https://apple.example.com/ | Read more
+
+# ── Numbers in place of a name ──
+
+number | http://203.0.113.7/ | Read more
+number | https://203.0.113.7:8443/login | Read more
+number | http://3405803783/ | Read more
+number | http://0xcb007107/ | Read more
+number | http://0313.0.0161.07/ | Read more
+number | http://[2001:db8::7]/ | Read more
+number | http://203.0.113.7/ | http://203.0.113.7/
+number | http://192.168.1.20:5000/ | Open the NAS
+ok | http://192.168.1.20:5000/ | http://192.168.1.20:5000/
+ok | http://127.0.0.1:8000/admin | http://127.0.0.1:8000/admin
+ok | http://[::1]:3000/ | http://[::1]:3000/
+ok | http://10.0.0.1/ | Router: http://10.0.0.1
+
+# ── False alarms that we know of ──
+
+# A counting service, and the sender's own address as the text. Nothing in the link tells an honest sender from
+# another one, so it says that the service passes visitors on.
+shows! | https://example.us5.list-manage.com/track/click?u=0a1b&id=9f8e&e=1a2b | www.example.com
+shows! | https://u1234567.ct.sendgrid.net/ls/click?upn=u001.AbCdEf | example.com
+shows! | https://r20.rs6.net/tn.jsp?f=001AbCdEf | https://www.example.org/events
+# What the link is about.
+shows! | https://uptimerobot.com/dashboard#123456 | example.com is down
+shows! | https://search.google.com/search-console?resource_id=https%3A%2F%2Fexample.com%2F | example.com
+shows! | https://www.trustpilot.com/review/example.com | example.com
+shows! | https://news.example.org/story | Why we left example.com
+shows! | https://tool.example.org/people/17 | bob@friends.example.net
+# Names of the same company that are not on the list.
+shows! | https://www.example-group.example/ | www.example-shop.example
+# Files where nobody expects them, and what only looks like an address.
+shows! | https://wiki.example.org/page/7 | report.sh
+number! | http://192.0.2.10/unsubscribe?id=7 | Unsubscribe
+
+# ── Tricks that get through ──
+
+# Without an address in it, a text can say everything.
+ok! | https://evil.example/login | PayPal
+ok! | https://evil.example/login | Log in to your bank
+# Spelled out, or in parts.
+ok! | https://evil.example/login | paypal dot com
+ok! | https://evil.example/login | p a y p a l . c o m
+ok! | https://evil.example/login | paypal·com
+ok! | https://evil.example/login | ᴘᴀʏᴘᴀʟ.ᴄᴏᴍ
+# Longer than the title of an article. With `www.` or `https://` in front it is noticed.
+ok! | https://evil.example/login | Please confirm your payment of 499 euros at paypal.com within the next 24 hours
+# True of its letters.
+ok! | https://paypal-login.example/ | Log in
+ok! | https://paypal.xyz/ | Log in
+# Slips of the pen that do not look alike.
+ok! | https://paypol.com/ | Log in
+ok! | https://mircosoft.com/ | Log in
+# Somebody else on a platform where everybody can have a page, if the text says nothing.
+ok! | https://sites.google.com/view/evil | Log in
+# An open door on a web site that is known for nothing else.
+ok! | https://example.com/redirect?to=https://evil.example | example.com

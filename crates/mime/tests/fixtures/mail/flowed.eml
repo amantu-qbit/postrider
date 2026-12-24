@@ -1,0 +1,11 @@
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: ann@example.org
+Subject: Flowed
+Content-Type: text/plain; charset=utf-8; format=flowed; delsp=no
+
+This paragraph was wrapped by the 
+sending client.
+> And this quote as 
+> well.
+>> Not this.
+ From here on.

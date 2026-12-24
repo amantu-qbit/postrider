@@ -1,0 +1,27 @@
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: ann@example.org
+Subject: Which one counts
+Content-Type: multipart/mixed; boundary=one
+Content-Type: multipart/alternative; boundary=two
+
+--one
+Content-Type: text/plain
+Content-Type: image/png; name=n2
+
+The first one
+--one
+Content-Disposition: attachment; filename=first.txt
+Content-Disposition: inline; filename=second.txt
+Content-ID: <first@x>
+Content-ID: <second@x>
+Content-Type: text/plain; name=n1
+Content-Type: text/html; name=n2
+Content-Transfer-Encoding: 7bit
+Content-Transfer-Encoding: base64
+
+aGFsbG8=
+--one--
+--two
+
+in two
+--two--

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Measures the budgets in docs/ARCHITECTURE.md with the servers of the testbed, which have to run.
+#
+#     testbed/bench [messages]
+#
+# With 100 000 messages, which is the default, it takes about three minutes and 1.5 GB of disk.
+# The exit status is 0 if every budget was kept.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."
+exec cargo run --quiet --profile bench-fast -p pr-engine --features budgets --example budgets -- "$@"

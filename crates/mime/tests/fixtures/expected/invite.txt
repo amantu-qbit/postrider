@@ -1,0 +1,27 @@
+date: 1057049557
+from: ann@example.org
+to: bob@example.com
+subject: Invitation: Planning
+part 1.1 text/plain Body [text] charset=utf-8 16 bytes
+part 1.2 text/html Body [html] charset=utf-8 23 bytes
+part 1.3 text/calendar Calendar [] charset=utf-8 311 bytes
+part 2 application/ics Attachment [] name="invite.ics" 311 bytes
+--- text
+| You are invited.
+--- html
+| <p>You are invited.</p>
+--- calendar
+| BEGIN:VCALENDAR
+| PRODID:-//Example//EN
+| VERSION:2.0
+| METHOD:REQUEST
+| BEGIN:VEVENT
+| UID:42@example.org
+| DTSTAMP:20030701T080000Z
+| DTSTART:20030702T090000Z
+| DTEND:20030702T100000Z
+| SUMMARY:Planning
+| ORGANIZER:mailto:ann@example.org
+| ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:bob@example.com
+| END:VEVENT
+| END:VCALENDAR

@@ -1,0 +1,9 @@
+# How Dovecot asks helper.py whether a token is good (RFC 7662).
+introspection_url = http://@HOST@:@P_OAUTH@/introspect
+introspection_mode = post
+username_attribute = username
+active_attribute = active
+active_value = true
+openid_configuration_url = https://@HOST@:@P_OAUTHS@/.well-known/openid-configuration
+timeout_msecs = 5000
+max_idle_time_msecs = 60000

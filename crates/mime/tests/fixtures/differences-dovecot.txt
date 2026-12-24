@@ -1,0 +1,7 @@
+== boundary-prefix
+  we      2 text/plain 31 2353402197
+  dovecot 2 text/plain 0 0
+  dovecot 3 text/plain 0 0
+== duplicate-boundary
+  we      2 text/plain 8 2250364893
+  dovecot 2 text/plain 5 99043158

@@ -1,0 +1,29 @@
+[package]
+name = "pr-smtp"
+description = "SMTP submission"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pr-types.workspace = true
+pr-mime.workspace = true
+pr-net.workspace = true
+async-trait.workspace = true
+memchr = "2"
+secrecy.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+pr-testbed.workspace = true
+base64.workspace = true
+bytes.workspace = true
+cap = { version = "0.1", features = ["stats"] }
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

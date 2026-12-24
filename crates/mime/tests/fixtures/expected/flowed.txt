@@ -1,0 +1,9 @@
+date: 1057049557
+from: ann@example.org
+subject: Flowed
+part 1 text/plain Body [text html] charset=utf-8 114 bytes
+--- text
+| This paragraph was wrapped by the sending client.
+| > And this quote as well.
+| >> Not this.
+| From here on.

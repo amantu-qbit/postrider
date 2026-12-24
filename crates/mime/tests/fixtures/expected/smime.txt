@@ -1,0 +1,5 @@
+date: 1057049557
+from: ann@example.org
+subject: Enveloped
+part 1 application/pkcs7-mime Plumbing [] name="smime.p7m" 2 bytes
+Smime { data: "1", kind: Some("enveloped-data") }

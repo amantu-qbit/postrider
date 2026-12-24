@@ -1,0 +1,8 @@
+date: 1057049557
+from: a@example.org
+subject: Names
+part 1 application/octet-stream Attachment [] name="€ rates 2003 ä.txt" 3 bytes
+part 2 application/octet-stream Attachment [] name="äbc.txt" 3 bytes
+part 3 application/octet-stream Attachment [] name="ä.txt" 5 bytes
+part 4 text/plain Attachment [] name="..\\..\\evil.txt" 4 bytes
+part 5 application/octet-stream Attachment [] name="no quotes here.doc" 4 bytes

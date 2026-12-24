@@ -1,0 +1,86 @@
+[package]
+name = "postrider"
+description = "A fast, private mail client for all your mailboxes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+pr-types.workspace = true
+pr-engine.workspace = true
+async-trait.workspace = true
+blake3.workspace = true
+dirs = "7"
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["std", "fmt"] }
+url.workspace = true
+zeroize.workspace = true
+# No `dbus`: tao would wake up every five seconds to look for changes of the colour scheme.
+# No `x11`: tao would start a thread that reads every key pressed on the whole display.
+tauri = { version = "2.13", default-features = false, features = ["wry", "custom-protocol", "image-png"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+rustix = { version = "1.1", features = ["process", "fs"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+futures-util.workspace = true
+gtk = "0.19"
+gio = "0.22"
+glib = "0.22"
+ksni = { version = "0.3.9", default-features = false, features = ["tokio"] }
+secret-service = { version = "5.2", features = ["rt-tokio-crypto-rust"] }
+tauri-runtime-wry = { version = "2.14", default-features = false }
+webkit2gtk = { version = "3.1", features = ["v2_40"] }
+webkit2gtk-sys = { version = "3.1", features = ["v2_42"] }
+# The version ksni and secret-service use.
+zbus = { version = "5.19", default-features = false, features = ["tokio"] }
+
+# In one line on purpose. In a table of its own Tauri's bundler would find `tray-icon`, and then make the
+# packages for Linux depend on a library that is not used there.
+[target.'cfg(not(target_os = "linux"))']
+dependencies = { arboard = { version = "3.6", default-features = false }, keyring-core = "1.1", rfd = { version = "0.18", default-features = false }, tauri = { version = "2.13", default-features = false, features = ["tray-icon"] } }
+
+# `objc2` and `windows` in the versions Tauri uses.
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0", features = ["keychain"] }
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
+objc2-user-notifications = "0.3"
+objc2-web-kit = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+tauri = { version = "2.13", default-features = false, features = ["common-controls-v6"] }
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "Networking_Connectivity", "UI_Notifications"] }
+windows-core = "0.62"
+windows-native-keyring-store = "1.1"
+windows-registry = "0.101"
+windows-sys = { version = "0.61", features = ["Win32_System_ErrorReporting", "Win32_System_Power", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+serde_json.workspace = true
+tauri-build = { version = "2.8", default-features = false, features = ["config-json"] }
+
+[dev-dependencies]
+memchr = "2.8"
+pr-testbed.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+
+# Drives the finished program from outside. See `e2e/harness/mod.rs`.
+[[test]]
+name = "e2e"
+path = "e2e/main.rs"
+
+[lints]
+workspace = true

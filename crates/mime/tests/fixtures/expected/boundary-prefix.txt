@@ -1,0 +1,10 @@
+date: 1057049557
+from: ann@example.org
+subject: Boundaries
+part 1.1 text/plain Body [text] 5 bytes
+part 1.2 text/html Body [html] 11 bytes
+part 2 text/plain Attachment [] name="notes.txt" 31 bytes
+--- text
+| Plain
+--- html
+| <p>Rich</p>

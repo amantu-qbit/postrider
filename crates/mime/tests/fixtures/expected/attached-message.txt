@@ -1,0 +1,10 @@
+date: 1057049557
+from: ann@example.org
+subject: See attached
+part 1 text/plain Body [text html] 4 bytes
+part 2 message/rfc822 Attachment [] name="old.eml" 226 bytes
+part 3 text/plain Body [text html] 5 bytes
+--- text
+| Look
+| 
+| After

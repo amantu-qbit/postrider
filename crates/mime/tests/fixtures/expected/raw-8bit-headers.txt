@@ -1,0 +1,7 @@
+date: 1057049557
+from: Jürgen <j@example.org>
+to: 日本 <n@example.org>
+subject: Grüße aus Köln
+part 1 text/plain Body [text html] 14 bytes
+--- text
+| Schöne Grüße

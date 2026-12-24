@@ -1,0 +1,33 @@
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: ann@example.org
+Subject: See attached
+Content-Type: multipart/mixed; boundary="o"
+
+--o
+Content-Type: text/plain
+
+Look
+--o
+Content-Type: message/rfc822
+Content-Disposition: attachment; filename="old.eml"
+
+From: bob@example.com
+Subject: Inner
+Content-Type: multipart/mixed; boundary="i"
+
+--i
+Content-Type: text/plain
+
+Inner text
+--i
+Content-Type: text/csv
+Content-Disposition: attachment; filename=data.csv
+
+a,b
+--i--
+
+--o
+Content-Type: text/plain
+
+After
+--o--

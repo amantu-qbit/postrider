@@ -1,0 +1,12 @@
+# Ubuntu lets only programs it knows make the namespaces of which WebKit's sandbox consists. This
+# profile allows everything and exists to give the program a name, like those Ubuntu ships for its own
+# programs with WebKit.
+
+abi <abi/4.0>,
+include <tunables/global>
+
+profile postrider /usr/bin/postrider flags=(unconfined) {
+  userns,
+
+  include if exists <local/postrider>
+}

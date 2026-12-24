@@ -1,0 +1,11 @@
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: ann@example.org
+From: evil@example.net
+Subject: First
+Subject: Second
+To: a@example.com
+To: b@example.com
+Content-Type: text/html
+Content-Type: text/plain
+
+<b>x</b>

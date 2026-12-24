@@ -1,0 +1,14 @@
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: ann@example.org
+Subject: Cut off
+Content-Type: multipart/mixed; boundary="b"
+
+--b
+Content-Type: text/plain
+
+Complete
+--b
+Content-Type: image/png; name=cut.png
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+

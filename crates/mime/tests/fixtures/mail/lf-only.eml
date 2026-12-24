@@ -1,0 +1,13 @@
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: ann@example.org
+Subject: Unix
+Content-Type: multipart/mixed; boundary=b
+
+--b
+
+One
+--b
+Content-Type: text/html
+
+<p>Two</p>
+--b--

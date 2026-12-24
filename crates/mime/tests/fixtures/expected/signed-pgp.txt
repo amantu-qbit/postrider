@@ -1,0 +1,8 @@
+date: 1057049557
+from: ann@example.org
+subject: Signed
+part 1 text/plain Body [text html] charset=utf-8 34 bytes
+part 2 application/pgp-signature Plumbing [] name="signature.asc" 66 bytes
+Signed { scheme: OpenPgp, signed: "1", signature: "2", micalg: Some("pgp-sha256"), whole: true }
+--- text
+| Signed·text·with·trailing·space·

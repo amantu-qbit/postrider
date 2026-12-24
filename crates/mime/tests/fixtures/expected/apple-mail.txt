@@ -1,0 +1,22 @@
+date: 1057049557
+from: ann@example.org
+subject: Photos
+part 1 text/plain Body [text html] charset=us-ascii 12 bytes
+part 2 image/png Attachment [text html] name="one.png" 70 bytes
+part 3 text/plain Body [text html] charset=us-ascii 21 bytes
+part 4 application/pdf Attachment [] name="plan.pdf" 8 bytes
+part 5 text/html Body [text html] charset=us-ascii 10 bytes
+--- text
+| First photo:
+| 
+| and the plan <draft>:
+| 
+| Bye
+--- html
+| <div style="white-space:pre-wrap">First photo:</div>
+| <!--pr-part-->
+| <div><img src="x-pr-part:2" alt="one.png"></div>
+| <!--pr-part-->
+| <div style="white-space:pre-wrap">and the plan &lt;draft&gt;:</div>
+| <!--pr-part-->
+| <b>Bye</b>

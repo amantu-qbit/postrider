@@ -1,0 +1,55 @@
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: ann@example.org
+To: bob@example.com
+Subject: Invitation: Planning
+Content-Type: multipart/mixed; boundary="m"
+
+--m
+Content-Type: multipart/alternative; boundary="a"
+
+--a
+Content-Type: text/plain; charset=utf-8
+
+You are invited.
+--a
+Content-Type: text/html; charset=utf-8
+
+<p>You are invited.</p>
+--a
+Content-Type: text/calendar; charset=utf-8; method=REQUEST
+
+BEGIN:VCALENDAR
+PRODID:-//Example//EN
+VERSION:2.0
+METHOD:REQUEST
+BEGIN:VEVENT
+UID:42@example.org
+DTSTAMP:20030701T080000Z
+DTSTART:20030702T090000Z
+DTEND:20030702T100000Z
+SUMMARY:Planning
+ORGANIZER:mailto:ann@example.org
+ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:bob@example.com
+END:VEVENT
+END:VCALENDAR
+--a--
+
+--m
+Content-Type: application/ics; name="invite.ics"
+Content-Disposition: attachment; filename="invite.ics"
+
+BEGIN:VCALENDAR
+PRODID:-//Example//EN
+VERSION:2.0
+METHOD:REQUEST
+BEGIN:VEVENT
+UID:42@example.org
+DTSTAMP:20030701T080000Z
+DTSTART:20030702T090000Z
+DTEND:20030702T100000Z
+SUMMARY:Planning
+ORGANIZER:mailto:ann@example.org
+ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:bob@example.com
+END:VEVENT
+END:VCALENDAR
+--m--

@@ -1,0 +1,648 @@
+#!/usr/bin/env python3
+"""Checks that the servers do what README.md says. Run it after changing their configuration.
+
+    testbed/check        print what fails
+    testbed/check -v     print everything
+
+It uses none of our own code: Python's imaplib, poplib, smtplib and urllib, openssl for certificates,
+and plain sockets for what those do not know. Every run makes users of its own.
+"""
+
+import base64
+import contextlib
+import functools
+import hashlib
+import hmac
+import imaplib
+import json
+import os
+import poplib
+import re
+import smtplib
+import socket
+import ssl
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import urllib.error
+import urllib.parse
+import urllib.request
+import zlib
+
+RUN = os.environ.get("POSTRIDER_TESTBED_RUN") or os.path.join(os.path.dirname(os.path.realpath(__file__)), "run")
+try:
+    with open(os.path.join(RUN, "env"), encoding="utf-8") as env:
+        pairs = (line.rstrip("\n").split("=", 1) for line in env if "=" in line and line[0] != "#")
+        SETTINGS = {name.removeprefix("POSTRIDER_TESTBED_"): value for name, value in pairs}
+except FileNotFoundError:
+    sys.exit("the testbed is not running; start it with testbed/up")
+PASSWORD = SETTINGS["PASSWORD"]
+TLS = ssl.create_default_context(cafile=SETTINGS["CA"])
+VERBOSE = "-v" in sys.argv[1:]
+RUN_ID = f"{int(time.time() * 1000):011x}-{os.getpid():x}"
+STORES = ("full", "minimal", "stalwart")
+
+passed = failed = users = 0
+
+
+def check(name, ok, detail=""):
+    global passed, failed
+    passed, failed = passed + bool(ok), failed + (not ok)
+    if VERBOSE or not ok:
+        print(f"{'ok    ' if ok else 'FAILED'}  {name}  {str(detail)[:300]}".rstrip())
+    return ok
+
+
+def port(name):
+    return int(SETTINGS[name])
+
+
+def user(store):
+    """A new user. `testbed/up` deletes names of this form after a few days."""
+    global users
+    users += 1
+    name = f"check-{RUN_ID}-{users:x}@{store}.test"
+    if store == "stalwart":
+        # If a new user is first used on two connections at once, one of them fails.
+        signed_in(store, name)
+    return name
+
+
+def eventually(what, seconds=10):
+    """Calls `what` until it returns something true."""
+    end = time.monotonic() + seconds
+    while not (result := what()) and time.monotonic() < end:
+        time.sleep(0.02)
+    return result
+
+
+def b64(data):
+    return base64.b64encode(data.encode() if isinstance(data, str) else data).decode()
+
+
+class Wire:
+    """A connection on which both sides talk in lines, for what the libraries do not know."""
+
+    def __init__(self, number, tls=False):
+        self.socket = socket.create_connection(("localhost", number), timeout=10)
+        self.socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self.data = b""
+        self.inflate = self.deflate = None
+        self.tag = 0
+        if tls:
+            self.start_tls()
+
+    def start_tls(self):
+        self.socket = TLS.wrap_socket(self.socket, server_hostname="localhost")
+
+    def line(self):
+        while b"\r\n" not in self.data:
+            more = self.socket.recv(65536)
+            if not more:
+                raise EOFError("the server closed the connection")
+            self.data += self.inflate.decompress(more) if self.inflate else more
+        line, self.data = self.data.split(b"\r\n", 1)
+        return line.decode("utf-8", "replace")
+
+    def send(self, text):
+        data = text.encode() + b"\r\n"
+        if self.deflate:
+            data = self.deflate.compress(data) + self.deflate.flush(zlib.Z_SYNC_FLUSH)
+        self.socket.sendall(data)
+
+    def until(self, pattern):
+        lines = [self.line()]
+        while not re.match(pattern, lines[-1]):
+            lines.append(self.line())
+        return lines
+
+    def imap(self, command):
+        """The lines of the answer. The last one has the result."""
+        self.tag += 1
+        self.send(f"t{self.tag} {command}")
+        return self.until(rf"t{self.tag} ")
+
+    def sieve(self, command):
+        self.send(command)
+        lines = self.until(r"(OK|NO|BYE)\b")
+        if literal := re.search(r"\{(\d+)\}$", lines[-1]):
+            end = int(literal[1]) + 2
+            while len(self.data) < end:
+                self.data += self.socket.recv(65536)
+            self.data = self.data[end:]
+        return lines
+
+
+def signed_in(store, name, tls=False):
+    wire = Wire(port(f"{store.upper()}_IMAPS" if tls else f"{store.upper()}_IMAP_PLAIN"), tls)
+    wire.line()
+    answer = wire.imap(f"LOGIN {name} {PASSWORD}")[-1]
+    if " OK" not in answer:
+        raise RuntimeError(f"{name} cannot sign in: {answer}")
+    return wire
+
+
+def deliver(to, subject="Hello", sender="someone@example.org"):
+    lmtp = smtplib.LMTP("localhost", port(f"{to.split('@')[1].split('.')[0].upper()}_LMTP"))
+    message_id = f"<{time.time_ns()}@example.org>"
+    head = f"From: {sender}\r\nTo: {to}\r\nSubject: {subject}\r\nMessage-ID: {message_id}\r\n"
+    lmtp.sendmail(sender, [to], f"{head}\r\nHello\r\n".encode())
+    lmtp.quit()
+
+
+def subjects(name, folder="INBOX"):
+    store = name.split("@")[1].split(".")[0]
+    client = imaplib.IMAP4("localhost", port(f"{store.upper()}_IMAP_PLAIN"))
+    client.login(name, PASSWORD)
+    result, (count,) = client.select(f'"{folder}"', readonly=True)
+    some = result == "OK" and count != b"0"
+    found = client.fetch("1:*", "(BODY.PEEK[HEADER.FIELDS (SUBJECT)])")[1] if some else []
+    client.logout()
+    return [part[1].decode().split(":", 1)[1].strip() for part in found if isinstance(part, tuple)]
+
+
+def certificates():
+    """openssl has to accept the good ones and to refuse the others for the right reason."""
+
+    def verify(number, starttls=None):
+        command = ["openssl", "s_client", "-connect", f"localhost:{number}", "-CAfile", SETTINGS["CA"]]
+        command += ["-verify_hostname", "localhost", *(["-starttls", starttls] if starttls else [])]
+        output = subprocess.run(command, input="", capture_output=True, text=True, timeout=20).stdout
+        codes = re.findall(r"Verify return code: (\d+)", output)
+        return int(codes[-1]) if codes else "no answer"
+
+    for name in SETTINGS:
+        if name.startswith(("SELF_SIGNED", "EXPIRED", "WRONG_HOST")):
+            expected = {"SELF_SIGNED_IMAPS": 18, "EXPIRED_IMAPS": 10, "WRONG_HOST_IMAPS": 62}[name]
+            code = verify(port(name))
+            check(f"certificate of {name}", code == expected, f"code {code}, expected {expected}")
+        elif re.search(r"(IMAPS|POP3S|SUBMISSIONS|HTTPS|HTTPS_ANY_PORT)$", name):
+            code = verify(port(name))
+            check(f"certificate of {name}", code == 0, f"code {code}")
+        elif match := re.search(r"(?:^|_)(IMAP|POP3|SUBMISSION|SIEVE)$", name):
+            code = verify(port(name), {"SUBMISSION": "smtp"}.get(match[1], match[1].lower()))
+            check(f"certificate of {name} after STARTTLS", code == 0, f"code {code}")
+
+
+def passwords_need_tls():
+    for store in STORES:
+        name = user(store)
+        wire = Wire(port(f"{store.upper()}_IMAP"))
+        wire.line()
+        check(f"{store}: IMAP announces LOGINDISABLED", "LOGINDISABLED" in wire.imap("CAPABILITY")[0])
+        check(f"{store}: IMAP refuses a password", " NO" in wire.imap(f"LOGIN {name} {PASSWORD}")[-1])
+        wire.imap("STARTTLS")
+        wire.start_tls()
+        check(f"{store}: IMAP after STARTTLS", " OK" in wire.imap(f"LOGIN {name} {PASSWORD}")[-1])
+
+        pop = poplib.POP3("localhost", port(f"{store.upper()}_POP3"))
+        try:
+            pop.user(name)
+            pop.pass_(PASSWORD)
+            check(f"{store}: POP3 refuses a password", False)
+        except poplib.error_proto as error:
+            check(f"{store}: POP3 refuses a password", True, error)
+        pop = poplib.POP3("localhost", port(f"{store.upper()}_POP3"))
+        pop.stls(TLS)
+        pop.user(name)
+        check(f"{store}: POP3 after STLS", pop.pass_(PASSWORD).startswith(b"+OK"))
+        pop.quit()
+
+        if store != "stalwart":
+            wire = Wire(port(f"{store.upper()}_IMAP_NO_STARTTLS"))
+            wire.line()
+            check(f"{store}: one port has no STARTTLS", "STARTTLS" not in wire.imap("CAPABILITY")[0])
+        if store != "minimal":
+            wire = Wire(port(f"{store.upper()}_SIEVE"))
+            greeting = wire.until("OK")
+            offered = next((line for line in greeting if line.startswith('"SASL"')), "")
+            check(f"{store}: ManageSieve offers no sign-in", "PLAIN" not in offered, greeting)
+    for prefix in ("", "STALWART_"):
+        smtp = smtplib.SMTP("localhost", port(f"{prefix}SUBMISSION"))
+        smtp.ehlo()
+        check(f"{prefix}SUBMISSION offers no sign-in", "auth" not in smtp.esmtp_features)
+        smtp.starttls(context=TLS)
+        smtp.ehlo()
+        check(f"{prefix}SUBMISSION after STARTTLS", "auth" in smtp.esmtp_features, smtp.esmtp_features)
+        smtp.quit()
+
+
+# Sign-in mechanisms. Each is a generator that gets the server's challenges and yields the answers.
+
+
+def plain(name, secret):
+    yield
+    yield f"\0{name}\0{secret}"
+
+
+def login(name, secret):
+    yield
+    yield name
+    yield secret
+
+
+def cram_md5(name, secret):
+    challenge = yield
+    yield f"{name} {hmac.new(secret.encode(), challenge.encode(), 'md5').hexdigest()}"
+
+
+def scram(algorithm):
+    def conversation(name, secret):
+        yield
+        nonce = b64(os.urandom(18))
+        bare = f"n={name},r={nonce}"
+        first = yield f"n,,{bare}"
+        fields = dict(field.split("=", 1) for field in first.split(","))
+        if not fields["r"].startswith(nonce):
+            raise ValueError("the server did not use our nonce")
+        salt, rounds = base64.b64decode(fields["s"]), int(fields["i"])
+        salted = hashlib.pbkdf2_hmac(algorithm, secret.encode(), salt, rounds)
+        client_key = hmac.digest(salted, b"Client Key", algorithm)
+        final = f"c={b64('n,,')},r={fields['r']}"
+        signed = f"{bare},{first},{final}".encode()
+        signature = hmac.digest(hashlib.new(algorithm, client_key).digest(), signed, algorithm)
+        proof = b64(bytes(x ^ y for x, y in zip(client_key, signature)))
+        last = yield f"{final},p={proof}"
+        server_key = hmac.digest(salted, b"Server Key", algorithm)
+        if last != "v=" + b64(hmac.digest(server_key, signed, algorithm)):
+            raise ValueError("the server does not know the password")
+        yield ""
+
+    return conversation
+
+
+def xoauth2(name, token):
+    yield
+    yield f"user={name}\1auth=Bearer {token}\1\1"
+    yield ""
+
+
+def oauthbearer(name, token):
+    yield
+    yield f"n,a={name},\1host=localhost\1port=993\1auth=Bearer {token}\1\1"
+    yield "\1"
+
+
+PASSWORDS = {
+    "PLAIN": plain,
+    "LOGIN": login,
+    "CRAM-MD5": cram_md5,
+    "SCRAM-SHA-1": scram("sha1"),
+    "SCRAM-SHA-256": scram("sha256"),
+}
+TOKENS = {"XOAUTH2": xoauth2, "OAUTHBEARER": oauthbearer}
+
+
+def signs_in(protocol, mechanism, name, secret):
+    """Whether the full server, or Postfix for "smtp", lets this user in."""
+    number, start, more = {
+        "imap": (port("FULL_IMAPS"), f"a AUTHENTICATE {mechanism}", "+"),
+        "pop3": (port("FULL_POP3S"), f"AUTH {mechanism}", "+ "),
+        "smtp": (port("SUBMISSIONS"), f"AUTH {mechanism}", "334"),
+    }[protocol]
+    wire = Wire(number, tls=True)
+    wire.line()
+    if protocol == "smtp":
+        wire.send("EHLO check.example")
+        wire.until("250 ")
+    talk = (PASSWORDS | TOKENS)[mechanism](name, secret)
+    next(talk)
+    wire.send(start)
+    while (line := wire.line()).startswith(more) and not line.startswith("+OK"):
+        wire.send(b64(talk.send(base64.b64decode(line[len(more) :]).decode())))
+    return line.startswith(("a OK", "+OK", "235"))
+
+
+def mechanisms():
+    name = user("full")
+    for protocol in ("imap", "pop3", "smtp"):
+        for mechanism in PASSWORDS:
+            check(f"{protocol} {mechanism}", signs_in(protocol, mechanism, name, PASSWORD))
+            check(
+                f"{protocol} {mechanism} with a wrong password",
+                not signs_in(protocol, mechanism, name, "wrong"),
+            )
+    for store in STORES:
+        wire = Wire(port(f"{store.upper()}_IMAP_PLAIN"))
+        wire.line()
+        answer = wire.imap(f"LOGIN unknown-{RUN_ID}@{store}.test {PASSWORD}")[-1]
+        check(f"{store}: unknown users do not exist", " NO" in answer, answer)
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_):
+        return None
+
+
+def http(url, form=None, body=None, headers=None):
+    """Status, headers and text. Uses no proxy, whatever the environment says."""
+    data = urllib.parse.urlencode(form).encode() if form else body
+    request = urllib.request.Request(url, data=data, headers=headers or {})
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=TLS), NoRedirect
+    )
+    try:
+        answer = opener.open(request, timeout=10)
+    except urllib.error.HTTPError as error:
+        answer = error
+    with answer:
+        return answer.status, answer.headers, answer.read().decode()
+
+
+def oauth():
+    """The authorization code flow with PKCE, as an application would go through it."""
+    name = user("full")
+    metadata = {}
+    for base in (f"http://127.0.0.1:{port('OAUTH_HTTP')}", f"https://localhost:{port('OAUTH_HTTPS')}"):
+        status, _, text = http(f"{base}/.well-known/oauth-authorization-server")
+        metadata = json.loads(text) if status == 200 else {}
+        check(f"metadata at {base}", "token_endpoint" in metadata, text)
+    verifier = base64.urlsafe_b64encode(os.urandom(40)).decode().rstrip("=")
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    client = {"client_id": "check", "redirect_uri": "http://127.0.0.1:1/callback"}
+
+    def code():
+        question = client | {"response_type": "code", "state": "a b", "login_hint": name}
+        question |= {"code_challenge": challenge, "code_challenge_method": "S256"}
+        address = f"{metadata['authorization_endpoint']}?{urllib.parse.urlencode(question)}"
+        status, headers, _ = http(address)
+        answer = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(headers["Location"]).query))
+        check("authorization redirects back", status == 302 and answer.get("state") == "a b", answer)
+        return answer.get("code")
+
+    def token(**form):
+        status, _, text = http(metadata["token_endpoint"], form=client | form)
+        return status, json.loads(text)
+
+    exchange = {"grant_type": "authorization_code", "code_verifier": verifier}
+    status, _ = token(**exchange | {"code": code(), "code_verifier": "x" * 50})
+    check("a wrong verifier is refused", status == 400)
+    exchange["code"] = code()
+    status, first = token(**exchange)
+    check("a code gives tokens", status == 200 and {"access_token", "refresh_token"} <= first.keys())
+    check("a code works once", token(**exchange)[0] == 400)
+    refresh = {"grant_type": "refresh_token", "refresh_token": first["refresh_token"]}
+    status, second = token(**refresh)
+    check("a refresh token gives new tokens", status == 200 and second["access_token"] != first["access_token"])
+    check("a refresh token works once", token(**refresh)[0] == 400)
+    for protocol in ("imap", "smtp"):
+        for mechanism in TOKENS:
+            label = f"{protocol} {mechanism}"
+            check(label, signs_in(protocol, mechanism, name, second["access_token"]))
+            check(f"{label} with nonsense", not signs_in(protocol, mechanism, name, "nonsense"))
+            other = signs_in(protocol, mechanism, user("full"), second["access_token"])
+            check(f"{label} with the token of somebody else", not other)
+    status, _, _ = http(metadata["revocation_endpoint"], form={"token": second["refresh_token"]})
+    revoked = {"grant_type": "refresh_token", "refresh_token": second["refresh_token"]}
+    check("a revoked token is refused", status == 200 and token(**revoked)[0] == 400)
+
+
+def minimal_server():
+    wire = signed_in("minimal", user("minimal"))
+    announced = wire.imap("CAPABILITY")[0].split()[2:]
+    check("minimal: announces IMAP4rev1 only", announced == ["IMAP4rev1"], announced)
+    folders = [line for line in wire.imap('LIST "" "*"') if line.startswith("* LIST")]
+    prefixed = all(re.search(r'"\." "?INBOX(\.|"?$)', line) for line in folders)
+    check("minimal: folders are below INBOX", len(folders) > 3 and prefixed, folders)
+    check("minimal: folders have no special use", not any("\\Sent" in line for line in folders))
+
+
+def imap_extensions(store):
+    name = user(store)
+    for number in range(5):
+        deliver(name, f"Message {number}")
+    eventually(lambda: len(subjects(name)) == 5)
+    wire = signed_in(store, name)
+
+    def expect(label, command, *patterns):
+        answer = wire.imap(command)
+        found = all(any(re.search(p, line, re.IGNORECASE) for line in answer) for p in patterns)
+        check(f"{store}: {label}", found and " OK" in answer[-1], answer)
+        return " ".join(answer)
+
+    if check(f"{store}: COMPRESS", " OK" in wire.imap("COMPRESS DEFLATE")[-1]):
+        wire.inflate = zlib.decompressobj(-15)
+        wire.deflate = zlib.compressobj(wbits=-15)
+    items = "MESSAGES UIDNEXT UIDVALIDITY HIGHESTMODSEQ"
+    expect(
+        "LIST-STATUS and SPECIAL-USE",
+        f'LIST "" "*" RETURN (SUBSCRIBED SPECIAL-USE STATUS ({items}))',
+        r"\* STATUS \"?INBOX\"? \(.*MESSAGES 5",
+        r"\* LIST .*\\Sent",
+        r"\* LIST .*\\Trash",
+    )
+    expect("ENABLE", "ENABLE CONDSTORE QRESYNC", r"\* ENABLED .*QRESYNC")
+    selected = expect("custom keywords", "SELECT INBOX", r"PERMANENTFLAGS \(.*\\\*")
+    validity = re.search(r"UIDVALIDITY (\d+)", selected)[1]
+    before = re.search(r"HIGHESTMODSEQ (\d+)", selected)[1]
+    expect("STORE", "UID STORE 2 +FLAGS (\\Seen $Custom)", r"\* 2 FETCH .*\$Custom")
+    wire.imap("UID STORE 4 +FLAGS (\\Deleted)")
+    expect("UID EXPUNGE", "UID EXPUNGE 4", r"\* VANISHED 4")
+    trash = "Trash" if store == "full" else "Deleted Items"
+    expect("MOVE and UIDPLUS", f'UID MOVE 5 "{trash}"', r"COPYUID \d+ 5 1", r"\* VANISHED 5")
+
+    # The same user on another device, which has not heard of this yet.
+    wire = signed_in(store, name)
+    wire.imap("ENABLE QRESYNC")
+    changed = (r"VANISHED \(EARLIER\) (4:5|4,5|5,4)", r"FETCH .*\$Custom")
+    expect("QRESYNC", f"SELECT INBOX (QRESYNC ({validity} {before}))", *changed)
+    expect("CHANGEDSINCE", f"UID FETCH 1:* (FLAGS) (CHANGEDSINCE {before} VANISHED)", *changed)
+    expect("UNCHANGEDSINCE", f"UID STORE 2 (UNCHANGEDSINCE {before}) +FLAGS (\\Flagged)", "MODIFIED 2")
+    expect("ID", 'ID ("name" "check")', r"\* ID \(")
+    # Stalwart may have stored them in another order than they were sent in.
+    order = [str(uid) for _, uid in sorted(zip(subjects(name), (1, 2, 3)), reverse=True)]
+    expect("SORT", "UID SORT (REVERSE SUBJECT) UTF-8 ALL", rf"\* SORT {' '.join(order)}")
+    expect("THREAD", "UID THREAD REFERENCES UTF-8 ALL", r"\* THREAD ")
+
+    if store == "full":
+        expect("QUOTA", "GETQUOTAROOT INBOX", r"\* QUOTA .*STORAGE \d+ \d+")
+        events = "MessageNew MessageExpunge"
+        expect("NOTIFY", f"NOTIFY SET (selected ({events})) (personal ({events} MailboxName))")
+        signed_in(store, name).imap("CREATE Fresh")
+        news = wire.until(r"\* LIST .*Fresh")
+        check("full: NOTIFY tells of a new folder", news, news)
+    wire.send("i IDLE")
+    wire.until(r"\+")
+    deliver(name, "While idle")
+    news = wire.until(r"\* \d+ EXISTS")
+    check(f"{store}: IDLE tells of new mail", news, news)
+
+
+def filters(store):
+    """ManageSieve with and without TLS, filing, and automatic replies."""
+    for service in ("SIEVE", "SIEVE_PLAIN"):
+        name, friend = user(store), user(store)
+        label = f"{store}: {service}"
+        wire = Wire(port(f"{store.upper()}_{service}"))
+        wire.until("OK")
+        if service == "SIEVE":
+            wire.sieve("STARTTLS")
+            wire.start_tls()
+            wire.until("OK")
+        secret = b64(f"\0{name}\0{PASSWORD}")
+        check(label, wire.sieve(f'AUTHENTICATE "PLAIN" "{secret}"')[-1].startswith("OK"))
+        folder = "Archive" if store == "full" else "Deleted Items"
+        script = (
+            'require ["vacation", "fileinto"];\r\n'
+            f'if header :contains "subject" "invoice" {{ fileinto "{folder}"; }}\r\n'
+            'vacation :days 1 :subject "Away" "Back on Monday.";\r\n'
+        )
+        answer = wire.sieve(f'PUTSCRIPT "main" {{{len(script)}+}}\r\n{script}')
+        check(f"{label} stores a script", answer[-1].startswith("OK"), answer)
+        wrong = "if nonsense {"
+        answer = wire.sieve(f'PUTSCRIPT "wrong" {{{len(wrong)}+}}\r\n{wrong}')
+        check(f"{label} refuses a wrong script", answer[-1].startswith("NO"), answer)
+        answer = wire.sieve('SETACTIVE "main"')
+        check(f"{label} activates a script", answer[-1].startswith("OK"), answer)
+        answer = wire.sieve("LISTSCRIPTS")
+        check(f"{label} lists scripts", '"main" ACTIVE' in answer, answer)
+        deliver(name, "Your invoice", sender=friend)
+        check(f"{label} files mail", eventually(lambda: subjects(name, folder) == ["Your invoice"]))
+        check(f"{label} answers automatically", eventually(lambda: subjects(friend) == ["Away"]))
+
+
+def recipients():
+    """The addresses with an effect, bounces, the size limit, and delivery to every server."""
+
+    def answer(recipient, size=10):
+        smtp = smtplib.SMTP("localhost", port("SMTP"))
+        smtp.ehlo()
+        smtp.mail("someone@example.org")
+        code, _ = smtp.rcpt(recipient)
+        if code == 250:
+            try:
+                code, _ = smtp.data(b"Subject: x\r\n\r\n" + b"0123456789\r\n" * size)
+            except smtplib.SMTPDataError as error:
+                code = error.smtp_code
+        smtp.close()
+        return code
+
+    effects = {"rejected": 550, "deferred": 450, "full": 552, "spam": 554, "busy": 451}
+    for local, code in effects.items():
+        for domain in ("full.test", "example.org"):
+            found = answer(f"{local}@{domain}")
+            check(f"{local}@{domain}", found == code, f"{found}, expected {code}")
+    check("mail to other domains is accepted", answer("somebody@example.org") == 250)
+    found = answer(user("full"), size=int(SETTINGS["SIZE_LIMIT"]) // 12 + 1)
+    check("too large a message", found == 552, found)
+
+    for prefix, store in (("", "full"), ("STALWART_", "stalwart")):
+        sender, receivers = user(store), {store: user(store) for store in STORES}
+        for service, connect in (("SUBMISSION", smtplib.SMTP), ("SUBMISSIONS", smtplib.SMTP_SSL)):
+            options = {"context": TLS} if connect is smtplib.SMTP_SSL else {}
+            smtp = connect("localhost", port(prefix + service), **options)
+            if not options:
+                smtp.starttls(context=TLS)
+            smtp.login(sender, PASSWORD)
+            head = f"From: {sender}\r\nMessage-ID: <{time.time_ns()}@{store}.test>\r\nSubject: {service}\r\n"
+            smtp.sendmail(sender, list(receivers.values()), f"{head}\r\nHello\r\n")
+            smtp.quit()
+        for target, receiver in receivers.items():
+            arrived = eventually(lambda: sorted(subjects(receiver)) == ["SUBMISSION", "SUBMISSIONS"])
+            check(f"mail from {store} to {target} arrives on both ports", arrived, subjects(receiver))
+
+    sender = user("full")
+    smtp = smtplib.SMTP("localhost", port("SMTP"))
+    for recipient in ("nobody@bounce.test", "unknown-person@full.test"):
+        smtp.sendmail(sender, [recipient], "Subject: x\r\n\r\nHello\r\n")
+    smtp.quit()
+    returned = eventually(lambda: len(subjects(sender)) == 2)
+    check("undeliverable mail returns", returned, subjects(sender))
+
+
+def pop3():
+    for store in STORES:
+        name = user(store)
+        deliver(name)
+        eventually(lambda: subjects(name))
+        for service in ("POP3S", "POP3_PLAIN"):
+            number = port(f"{store.upper()}_{service}")
+            tls = service == "POP3S"
+            pop = poplib.POP3_SSL("localhost", number, context=TLS) if tls else poplib.POP3("localhost", number)
+            pop.user(name)
+            pop.pass_(PASSWORD)
+            text = b"\n".join(pop.retr(1)[1])
+            check(f"{store}: {service}", len(pop.uidl()[1]) == 1 and b"Subject: Hello" in text)
+            pop.quit()
+
+
+def jmap():
+    name = user("stalwart")
+    headers = {"Authorization": "Basic " + b64(f"{name}:{PASSWORD}"), "Content-Type": "application/json"}
+    status, _, text = http(SETTINGS["STALWART_JMAP"], headers=headers)
+    session = json.loads(text)
+    check("jmap: session", status == 200 and name in text, text)
+    any_port = port("STALWART_HTTPS_ANY_PORT")
+    _, _, text = http(f"https://localhost:{any_port}/jmap/session", headers=headers)
+    addresses = re.findall(r"(?:https|wss)://[^/\"]*", text)
+    check("jmap: the other port names itself", set(addresses) and all(str(any_port) in a for a in addresses))
+    core, mail = "urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"
+    calls = [["Mailbox/get", {"accountId": session["primaryAccounts"][mail]}, "0"]]
+    body = json.dumps({"using": [core, mail], "methodCalls": calls}).encode()
+    _, _, text = http(session["apiUrl"], body=body, headers=headers)
+    roles = {folder["role"] for folder in json.loads(text)["methodResponses"][0][1]["list"]}
+    check("jmap: folders", {"inbox", "sent", "trash", "junk", "drafts"} <= roles, roles)
+
+    def push(label, connect, wait):
+        """Mail arrives while `wait` blocks in a thread."""
+        connection = connect()
+        heard = []
+        thread = threading.Thread(target=lambda: heard.append(wait(connection)), daemon=True)
+        thread.start()
+        time.sleep(0.2)
+        deliver(name)
+        thread.join(10)
+        check(f"jmap: push through {label}", heard and "StateChange" in heard[0], heard)
+
+    def ask(path, *fields):
+        wire = Wire(port("STALWART_HTTPS"), tls=True)
+        lines = [f"GET {path} HTTP/1.1", "Host: localhost", f"Authorization: {headers['Authorization']}"]
+        wire.send("\r\n".join([*lines, *fields, ""]))
+        head = wire.until("$")
+        return wire if re.match("HTTP/1.1 (200|101)", head[0]) else check(path, False, head)
+
+    source = urllib.parse.urlparse(session["eventSourceUrl"])
+    query = source.query.replace("{types}", "*").replace("{closeafter}", "no").replace("{ping}", "0")
+
+    def next_event(wire):
+        while "Email" not in (line := wire.line()):
+            pass
+        return line
+
+    push("EventSource", lambda: ask(f"{source.path}?{query}"), next_event)
+
+    def open_socket():
+        path = urllib.parse.urlparse(session["capabilities"]["urn:ietf:params:jmap:websocket"]["url"]).path
+        upgrade = ("Upgrade: websocket", "Connection: Upgrade", "Sec-WebSocket-Protocol: jmap")
+        wire = ask(path, *upgrade, "Sec-WebSocket-Version: 13", f"Sec-WebSocket-Key: {b64(os.urandom(16))}")
+        text = json.dumps({"@type": "WebSocketPushEnable", "dataTypes": None}).encode()
+        # A text frame, masked with zeros.
+        wire.socket.sendall(bytes([0x81, 0x80 | len(text), 0, 0, 0, 0]) + text)
+        return wire
+
+    push("WebSocket", open_socket, lambda wire: (wire.data or wire.socket.recv(65536)).decode("utf-8", "replace"))
+
+
+def main():
+    checks = [certificates, passwords_need_tls, mechanisms, oauth, minimal_server, recipients, pop3, jmap]
+    for function in (imap_extensions, filters):
+        checks += [functools.partial(function, store) for store in ("full", "stalwart")]
+    for function in checks:
+        start = time.monotonic()
+        name = " ".join([getattr(function, "func", function).__name__, *getattr(function, "args", ())])
+        try:
+            function()
+        except Exception as error:  # One broken service must not hide what the others do.
+            lines = traceback.extract_tb(error.__traceback__)
+            here = max(line.lineno for line in lines if line.filename == __file__)
+            check(name, False, f"line {here}: {type(error).__name__}: {error}")
+        if VERBOSE:
+            print(f"        {name}: {time.monotonic() - start:.1f} s")
+    print(f"{passed} of {passed + failed} checks passed")
+    sys.exit(failed > 0)
+
+
+with contextlib.suppress(KeyboardInterrupt):
+    main()

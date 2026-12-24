@@ -1,0 +1,7 @@
+date: 1057049557
+from: ann@example.org; evil@example.net
+to: a@example.com; b@example.com
+subject: First
+part 1 text/html Body [text html] 10 bytes
+--- html
+| <b>x</b>

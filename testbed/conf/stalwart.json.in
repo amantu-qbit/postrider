@@ -1,0 +1,115 @@
+[
+  [
+    ["x:NetworkListener/query", {}],
+    ["x:NetworkListener/set", {
+      "#destroy": { "resultOf": "0", "name": "x:NetworkListener/query", "path": "/ids" },
+      "create": {
+        "http": { "name": "http", "protocol": "http", "bind": { "@HOST@:@P@080": true } },
+        "https": { "name": "https", "protocol": "http", "bind": { "@HOST@:@P@443": true }, "implicitTls": true },
+        "imap": { "name": "imap", "protocol": "imap", "bind": { "@HOST@:@P@143": true } },
+        "imaps": { "name": "imaps", "protocol": "imap", "bind": { "@HOST@:@P@993": true }, "implicitTls": true },
+        "pop3": { "name": "pop3", "protocol": "pop3", "bind": { "@HOST@:@P@110": true } },
+        "pop3s": { "name": "pop3s", "protocol": "pop3", "bind": { "@HOST@:@P@995": true }, "implicitTls": true },
+        "sieve": { "name": "sieve", "protocol": "manageSieve", "bind": { "@HOST@:@P@190": true } },
+        "sieves": { "name": "sieves", "protocol": "manageSieve", "bind": { "@HOST@:@P@290": true }, "implicitTls": true },
+        "submission": { "name": "submission", "protocol": "smtp", "bind": { "@HOST@:@P@587": true } },
+        "submissions": { "name": "submissions", "protocol": "smtp", "bind": { "@HOST@:@P@465": true }, "implicitTls": true },
+        "lmtp": { "name": "lmtp", "protocol": "lmtp", "bind": { "@HOST@:@P@024": true } }
+      }
+    }],
+    ["x:Directory/set", { "create": { "everyone": {
+      "@type": "Sql",
+      "description": "Every name is a user, without a table behind it",
+      "store": { "@type": "Sqlite", "path": "@RUN@/stalwart/directory.sqlite" },
+      "queryLogin": "SELECT $1 AS name, '@PASSWORD@' AS secret, 'Test User' AS description, 'individual' AS type WHERE $1 LIKE '%@stalwart.test' AND $1 NOT LIKE 'unknown%'",
+      "queryRecipient": "SELECT $1 AS name, '@PASSWORD@' AS secret, 'Test User' AS description, 'individual' AS type WHERE $1 LIKE '%@stalwart.test' AND $1 NOT LIKE 'unknown%'",
+      "queryMemberOf": "SELECT NULL AS member_of WHERE $1 IS NULL",
+      "queryEmailAliases": "SELECT NULL AS address WHERE $1 IS NULL"
+    } } }],
+    ["x:Domain/set", { "create": { "stalwart": {
+      "name": "stalwart.test",
+      "directoryId": "#everyone",
+      "dkimManagement": { "@type": "Manual" }
+    } } }],
+    ["x:Authentication/set", { "update": { "singleton": { "directoryId": "#everyone" } } }],
+    ["x:Certificate/set", { "create": { "testbed": {
+      "certificate": { "@type": "File", "filePath": "@RUN@/tls/server.crt" },
+      "privateKey": { "@type": "File", "filePath": "@RUN@/tls/server.key" }
+    } } }],
+    ["x:SystemSettings/set", { "update": { "singleton": {
+      "defaultHostname": "mail.stalwart.test",
+      "defaultDomainId": "#stalwart",
+      "defaultCertificateId": "#testbed"
+    } } }],
+
+    ["x:Tracer/query", {}],
+    ["x:Tracer/set", {
+      "#destroy": { "resultOf": "7", "name": "x:Tracer/query", "path": "/ids" },
+      "create": { "file": { "@type": "Log", "path": "@RUN@/log", "prefix": "stalwart.log", "rotate": "never", "level": "info", "ansi": false } }
+    }],
+    ["x:Application/query", {}],
+    ["x:Application/set", {
+      "#destroy": { "resultOf": "9", "name": "x:Application/query", "path": "/ids" },
+      "create": { "none": {
+        "enable": false,
+        "description": "Keeps the server from downloading its web interface, which it does if this list is empty",
+        "resourceUrl": "https://localhost/none.zip",
+        "urlPrefix": { "/none": true }
+      } }
+    }]
+  ],
+  [
+    ["x:Asn/set", { "update": { "singleton": { "@type": "Resource", "asnUrls": {}, "geoUrls": {} } } }],
+    ["x:SpamSettings/set", { "update": { "singleton": { "enable": false, "spamFilterRulesUrl": null } } }],
+    ["x:SenderAuth/set", { "update": { "singleton": {
+      "dkimVerify": { "else": "disable" },
+      "spfEhloVerify": { "else": "disable" },
+      "spfFromVerify": { "else": "disable" },
+      "dmarcVerify": { "else": "disable" },
+      "reverseIpVerify": { "else": "disable" }
+    } } }],
+    ["x:Jmap/set", { "update": { "singleton": {
+      "eventSourceThrottle": 1, "websocketThrottle": 1, "pushThrottle": 1
+    } } }],
+    ["x:Security/set", { "update": { "singleton": {
+      "authBanRate": null, "abuseBanRate": null, "loiterBanRate": null, "scanBanRate": null
+    } } }],
+    ["x:Http/set", { "update": { "singleton": { "rateLimitAuthenticated": null, "rateLimitAnonymous": null } } }],
+    ["x:Imap/set", { "update": { "singleton": { "rateLimit": null, "maxConcurrentConnections": 1000 } } }],
+    ["x:MtaInboundThrottle/query", {}],
+    ["x:MtaInboundThrottle/set", {
+      "#destroy": { "resultOf": "7", "name": "x:MtaInboundThrottle/query", "path": "/ids" },
+      "create": { "none": {
+        "enable": false,
+        "description": "Keeps the server from adding its default limits, which it does if this list is empty",
+        "key": { "remoteIp": true },
+        "rate": { "count": 1000000, "period": 1000 }
+      } }
+    }],
+    ["x:MtaStageAuth/set", { "update": { "singleton": {
+      "waitOnFail": { "else": "1ms" },
+      "require": { "match": { "0": { "if": "local_port == @P@024", "then": "false" } }, "else": "true" }
+    } } }],
+    ["x:MtaStageRcpt/set", { "update": { "singleton": { "waitOnFail": { "else": "1ms" } } } }],
+    ["x:MtaStageData/set", { "update": { "singleton": { "maxMessages": { "else": "100000" } } } }],
+    ["x:MtaRoute/set", { "create": {
+      "local": { "@type": "Local", "name": "local", "description": "Users of this server" },
+      "postfix": {
+        "@type": "Relay",
+        "name": "postfix",
+        "description": "Mail for the other test servers; Postfix drops what goes anywhere else",
+        "host": "@HOST@",
+        "port": @P_SMTP@
+      }
+    } }],
+    ["x:MtaOutboundStrategy/set", { "update": { "singleton": { "route": {
+      "match": { "0": { "if": "is_local_domain(rcpt_domain)", "then": "'local'" } },
+      "else": "'postfix'"
+    } } } }],
+    ["x:Cache/set", { "update": { "singleton": {
+      "messages": 33554432, "messagesLarge": 67108864, "groupwareLarge": 4194304, "contacts": 1048576,
+      "events": 1048576, "files": 1048576, "exchange": 1048576, "scheduling": 1048576
+    } } }],
+    ["x:EventTracingLevel/set", { "create": { "append": { "event": "message-ingest.imap-append", "level": "debug" } } }]
+  ]
+]

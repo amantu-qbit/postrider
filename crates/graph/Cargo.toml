@@ -1,0 +1,50 @@
+[package]
+name = "pr-graph"
+description = "Microsoft Graph provider for Microsoft 365 and Outlook.com"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# `pr_graph::mock`, a Graph server in memory. For tests only.
+mock = ["dep:http-body-util", "dep:hyper", "dep:hyper-util", "dep:pr-mime"]
+
+[dependencies]
+pr-types.workspace = true
+pr-net.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+bytes.workspace = true
+# Already linked through reqwest. Reads the text parts of invitations.
+encoding_rs = "0.8"
+futures-util.workspace = true
+# Both as in pr-mime: the time zones of automatic replies.
+jiff = { version = "1.1", features = ["tzdb-bundle-always"] }
+windows-timezones = "0.5"
+reqwest.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+# The mock server. All of it is linked already, through reqwest or the engine.
+http-body-util = { version = "0.1", optional = true }
+hyper = { version = "1", features = ["http1", "server"], optional = true }
+hyper-util = { version = "0.1", features = ["tokio"], optional = true }
+pr-mime = { workspace = true, optional = true }
+
+[dev-dependencies]
+# Itself, so that `cargo test -p pr-graph` has the mock server without being asked for it.
+pr-graph = { workspace = true, features = ["mock"] }
+# Counts allocations, for the memory budget.
+cap = "0.1"
+rand.workspace = true
+# The server for the memory test runs in a process of its own.
+tokio = { workspace = true, features = ["io-std", "process", "test-util"] }
+
+[lints]
+workspace = true

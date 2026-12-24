@@ -1,0 +1,53 @@
+[package]
+name = "pr-net"
+description = "TLS dialing, SASL, buffered protocol I/O and HTTP client setup"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pr-types.workspace = true
+# Already linked through rustls; also does the hashing for SCRAM.
+aws-lc-rs = "1.20"
+base64.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+httpdate = "1"
+# HMAC-MD5 for CRAM-MD5, which aws-lc-rs does not expose.
+hmac = "0.13"
+md-5 = "0.11"
+memchr = "2"
+# Already linked through url; NFKC for SCRAM passwords.
+icu_normalizer = "2"
+reqwest = { workspace = true, features = ["socks"] }
+rustls.workspace = true
+# Already linked through rustls-platform-verifier on Linux.
+rustls-native-certs = "0.8"
+rustls-platform-verifier.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+socket2 = { version = "0.6", features = ["all"] }
+tokio.workspace = true
+tokio-rustls.workspace = true
+tower-layer = "0.3"
+tower-service = "0.3"
+tracing.workspace = true
+url.workspace = true
+x509-cert = { version = "0.3", features = ["hazmat"] }
+zeroize.workspace = true
+
+[dev-dependencies]
+# Counts allocations, for the memory budget.
+cap = "0.1"
+pr-testbed.workspace = true
+# For an HTTP/2 server that misbehaves. Both are already linked through reqwest.
+h2 = "0.4"
+http = "1"
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+tokio = { workspace = true, features = ["test-util", "process"] }
+
+[lints]
+workspace = true

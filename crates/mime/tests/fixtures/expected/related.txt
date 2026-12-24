@@ -1,0 +1,11 @@
+date: 1057049557
+from: ann@example.org
+subject: Picture and report
+part 1.1.1 text/plain Body [text] charset=utf-8 34 bytes
+part 1.1.2 text/html Body [html] charset=utf-8 54 bytes
+part 1.2 image/png Inline [] name="logo.png" cid=logo@example 70 bytes
+part 2 application/pdf Attachment [] name="report.pdf" 19 bytes
+--- text
+| Grüße – see the picture below.
+--- html
+| <p>Grüße <img src="cid:logo@example" alt="Logo"></p>

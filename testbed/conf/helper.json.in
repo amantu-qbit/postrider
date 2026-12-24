@@ -1,0 +1,27 @@
+{
+  "host": "@HOST@",
+  "password": "@PASSWORD@",
+  "http_port": @P_OAUTH@,
+  "https_port": @P_OAUTHS@,
+  "issuer": "https://localhost:@P_OAUTHS@",
+  "certificate": "@RUN@/tls/server.crt",
+  "key": "@RUN@/tls/server.key",
+  "ca": "@RUN@/tls/ca.pem",
+  "jmap": { "listen": @STALWART@444, "target": @STALWART@080, "public": "localhost:@STALWART@443" },
+  "relays": [
+    { "listen": @FULL@143, "target": @FULL@243, "pretend": ["192.0.2.10", 143] },
+    { "listen": @FULL@145, "target": @FULL@243, "pretend": ["192.0.2.11", 143] },
+    { "listen": @FULL@110, "target": @FULL@210, "pretend": ["192.0.2.10", 110] },
+    { "listen": @FULL@190, "target": @FULL@290, "pretend": ["192.0.2.10", 4190] },
+    { "listen": @MINIMAL@143, "target": @MINIMAL@243, "pretend": ["192.0.2.10", 143] },
+    { "listen": @MINIMAL@145, "target": @MINIMAL@243, "pretend": ["192.0.2.11", 143] },
+    { "listen": @MINIMAL@110, "target": @MINIMAL@210, "pretend": ["192.0.2.10", 110] },
+    { "listen": @EXTRA@993, "target": @FULL@293, "pretend": ["192.0.2.12", 993] },
+    { "listen": @EXTRA@994, "target": @FULL@293, "pretend": ["192.0.2.13", 993] },
+    { "listen": @EXTRA@995, "target": @FULL@293, "pretend": ["192.0.2.14", 993] },
+    { "listen": @STALWART@144, "target": @STALWART@993, "tls": true },
+    { "listen": @STALWART@111, "target": @STALWART@995, "tls": true },
+    { "listen": @STALWART@191, "target": @STALWART@290, "tls": true },
+    { "listen": @STALWART@025, "target": @STALWART@465, "tls": true }
+  ]
+}

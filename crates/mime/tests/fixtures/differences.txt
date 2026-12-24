@@ -1,0 +1,40 @@
+== bounce
+  we      2 message/delivery-status "" 111 1612177793
+  python  2 message/delivery-status "" 113 3114632926
+== broken-qp
+  we      1 text/plain "" 68 314178671
+  python  1 text/plain "" 73 3273578957
+== digest
+  we      1 message/rfc822 "One" 42 3900292180
+  we      2 message/rfc822 "Two" 43 252858167
+  python  1 message/rfc822 "" 42 3900292180
+  python  2 message/rfc822 "" 43 252858167
+== encoded-headers
+  we      subject 日本 and € 5 ok plain bad words =?broken
+  we      "split multiä byte" s@example.org
+  python  subject 日本 and € 5 ok  plain bad words =?broken
+  python  "split multi?? byte" s@example.org
+== junk-headers
+  we      1 text/html "" 10 2093523468
+  we      subject Folded in odd ways
+  we      "" ann@example.org
+  python  1 text/plain "" 5200 3350828674
+  python  subject 
+== no-headers
+  we      1 text/plain "" 20 3344298854
+  python  1 text/plain "" 34 3883241453
+== raw-8bit-headers
+  we      subject Grüße aus Köln
+  we      "Jürgen" j@example.org
+  we      "日本" n@example.org
+  python  subject Gr��e aus K�ln
+  python  "J?rgen" j@example.org
+  python  "??????" n@example.org
+== rfc2231
+  we      4 text/plain "..\\..\\evil.txt" 4 3149094
+  we      5 application/octet-stream "no quotes here.doc" 4 3143346
+  python  4 text/plain "....evil.txt" 4 3149094
+  python  5 application/octet-stream "no" 4 3143346
+== unterminated
+  we      2 image/png "cut.png" 45 2810634354
+  python  2 image/png "cut.png" 61 606561756

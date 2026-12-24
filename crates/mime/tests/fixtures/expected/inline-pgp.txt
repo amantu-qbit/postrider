@@ -1,0 +1,10 @@
+date: 1057049557
+from: ann@example.org
+subject: Old style
+part 1 text/plain Body [text html] 64 bytes
+InlinePgp { part: "1", encrypted: true, whole: true }
+--- text
+| -----BEGIN PGP MESSAGE-----
+| 
+| hQ==
+| -----END PGP MESSAGE-----

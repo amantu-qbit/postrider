@@ -1,0 +1,7 @@
+date: 1057049557
+from: ann@example.org
+subject: Broken quoted-printable
+part 1 text/plain Body [text html] charset=utf-8 68 bytes
+--- text
+| 50 = 50, ä ö =ZZ � https://example.org/?a=b&c=
+| soft break and end

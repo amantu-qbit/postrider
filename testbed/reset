@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Deletes mail. With names, only that of these users; the servers keep running:
+#
+#   testbed/reset alice@full.test bob@stalwart.test
+#
+# Without names it deletes all mailboxes of all servers and the mail queue, and restarts. Others who
+# use the same testbed lose theirs, too.
+source "$(dirname "$(readlink -f "$0")")/lib/common.sh"
+[[ $EUID -eq 0 ]] || die "run this as root (sudo testbed/reset)"
+
+if (($# == 0)); then
+    # Without the lock file this has never been a testbed, and what is there is not ours to delete.
+    [[ -e "$RUN/.lock" ]] || exec "$TESTBED/up"
+    lock
+    rm -f "$RUN/env"
+    stop_all
+    # Certificates and the Stalwart binary stay; there is nothing to forget about them.
+    rm -rf "$RUN"/{full,minimal,stalwart,postfix,log}
+    exec 9>&-
+    exec "$TESTBED/up"
+fi
+
+for user in "$@"; do
+    [[ "$user" =~ ^[a-z0-9_-][a-z0-9._-]*@(full|minimal|stalwart)\.test$ ]] ||
+        die "$user is not a test user: expected name@full.test, @minimal.test or @stalwart.test"
+done
+for user in "$@"; do
+    name="${user%@*}"
+    server="${user#*@}"
+    server="${server%.test}"
+    if [[ "$server" == stalwart ]]; then
+        printf '[[["x:Account/query",{"filter":{"name":"%s"}}],
+            ["x:Account/set",{"#destroy":{"resultOf":"0","name":"x:Account/query","path":"/ids"}}]]]' "$name" |
+            python3 -I "$TESTBED/lib/stalwart-admin.py" "http://$HOST:$((STALWART + 80))" admin "$PASSWORD" apply - ||
+            die "could not delete $user"
+    else
+        # Fails if the user has no connections.
+        doveadm -c "$RUN/$server/dovecot.conf" kick "$user" >/dev/null 2>&1 || true
+        rm -rf "$RUN/$server"/{users,rawlog,overrides}/"$name"
+    fi
+    say "deleted the mail of $user"
+done

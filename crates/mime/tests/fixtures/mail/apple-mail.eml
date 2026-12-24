@@ -1,0 +1,31 @@
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: ann@example.org
+Subject: Photos
+Content-Type: multipart/mixed; boundary="Apple"
+
+--Apple
+Content-Type: text/plain; charset=us-ascii
+
+First photo:
+--Apple
+Content-Type: image/png; name=one.png
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename=one.png
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9
+awAAAABJRU5ErkJggg==
+--Apple
+Content-Type: text/plain; charset=us-ascii
+
+and the plan <draft>:
+--Apple
+Content-Type: application/pdf; name=plan.pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename=plan.pdf
+
+JVBERi0xLjQ=
+--Apple
+Content-Type: text/html; charset=us-ascii
+
+<b>Bye</b>
+--Apple--

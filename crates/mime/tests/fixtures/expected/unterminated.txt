@@ -1,0 +1,11 @@
+date: 1057049557
+from: ann@example.org
+subject: Cut off
+part 1 text/plain Body [text html] 8 bytes
+part 2 image/png Attachment [text html] name="cut.png" 45 bytes
+--- text
+| Complete
+--- html
+| <div style="white-space:pre-wrap">Complete</div>
+| <!--pr-part-->
+| <div><img src="x-pr-part:2" alt="cut.png"></div>

@@ -1,0 +1,49 @@
+[package]
+name = "pr-ews"
+description = "Exchange Web Services provider for Exchange servers on premises"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# An Exchange server in memory, for the tests of this crate and of the engine.
+mock = ["dep:pr-mime"]
+
+[dependencies]
+pr-types.workspace = true
+pr-net.workspace = true
+# Only the mock takes messages apart. The provider gets them in pieces from the server.
+pr-mime = { workspace = true, optional = true }
+async-trait.workspace = true
+base64.workspace = true
+bytes.workspace = true
+flate2 = "1.1"
+futures-util.workspace = true
+hmac = "0.13"
+httparse = "1.10"
+httpdate = "1"
+jiff = "1.1"
+md-5 = "0.11"
+md4 = "0.11"
+memchr = "2"
+quick-xml.workspace = true
+rand.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+# Switches the mock on for our own tests.
+pr-ews = { path = ".", features = ["mock"] }
+# Reads headers, to compare what we tell with what a message really says.
+pr-mime.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

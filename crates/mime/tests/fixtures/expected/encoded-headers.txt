@@ -1,0 +1,8 @@
+date: 1057049557
+from: André Pirard <PIRARD@vm1.ulg.ac.be>
+to: Jürgen <j@example.org>; Quoted, Name <q@example.org>
+cc: split multiä byte <s@example.org>; abc <u@example.org>
+subject: 日本 and € 5 ok plain bad words =?broken
+part 1 text/plain Body [text html] 3 bytes
+--- text
+| x

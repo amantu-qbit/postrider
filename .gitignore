@@ -1,0 +1,10 @@
+/target
+/target-*
+node_modules/
+/ui/dist
+/ui/dist-demo
+/ui/test-results
+/ui/playwright-report
+/testbed/run
+*.log
+.DS_Store

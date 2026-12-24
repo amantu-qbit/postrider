@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged by Tauri with what it writes itself. -->
+<plist version="1.0">
+<dict>
+	<!-- macOS offers Postrider as the program for mail, and hands over mailto: links. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>org.postrider.Postrider.mailto</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>mailto</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Whatever is saved from a message is marked as coming from elsewhere, so macOS asks before it runs a program. -->
+	<key>LSFileQuarantineEnabled</key>
+	<true/>
+</dict>
+</plist>

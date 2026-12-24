@@ -1,0 +1,53 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Postrider",
+  "mainBinaryName": "postrider",
+  "identifier": "org.postrider.Postrider",
+  "build": {
+    "frontendDist": "../../ui/dist"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: mail://localhost; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost; frame-src 'none'; form-action 'none'; base-uri 'none'",
+      "dangerousDisableAssetCspModification": ["style-src"],
+      "capabilities": ["main"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "rpm", "appimage"],
+    "publisher": "Postrider",
+    "copyright": "The Postrider authors",
+    "category": "Productivity",
+    "shortDescription": "A fast, private mail client for all your mailboxes",
+    "longDescription": "Postrider reads and sends mail through any IMAP, POP3, JMAP, Exchange or Microsoft 365 account, keeps it encrypted on this computer and works without a connection.",
+    "icon": [
+      "icons/16x16.png",
+      "icons/24x24.png",
+      "icons/32x32.png",
+      "icons/48x48.png",
+      "icons/64x64.png",
+      "icons/128x128.png",
+      "icons/256x256.png",
+      "icons/512x512.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "linux": {
+      "deb": {
+        "section": "mail",
+        "files": {
+          "/usr/share/postrider/apparmor": "linux/apparmor"
+        },
+        "postInstallScript": "linux/postinst.sh",
+        "postRemoveScript": "linux/postrm.sh",
+        "desktopTemplate": "linux/postrider.desktop"
+      },
+      "rpm": {
+        "desktopTemplate": "linux/postrider.desktop"
+      }
+    }
+  }
+}

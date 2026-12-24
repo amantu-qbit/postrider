@@ -1,0 +1,23 @@
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: ann@example.org
+Subject: Boundaries
+Content-Type: multipart/mixed; boundary="abc"
+
+--abc
+Content-Type: multipart/alternative; boundary="abcd"
+
+--abcd
+Content-Type: text/plain
+
+Plain
+--abcd
+Content-Type: text/html
+
+<p>Rich</p>
+--abcd--
+--abc
+Content-Type: text/plain; name=notes.txt
+Content-Disposition: attachment
+
+--abcnot a boundary? It is not.
+--abc--

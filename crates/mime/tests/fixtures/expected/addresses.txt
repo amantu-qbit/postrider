@@ -1,0 +1,10 @@
+date: 1057049557
+from: Joe Q. Public <john.q.public@example.com>
+sender: Secretary <secretary@example.com>
+reply-to: reply@example.com
+to: Mary Smith <mary@example.net>; jdoe@test.example; Chris Jones <c@public.example>; joe@example.org
+cc: "quoted@local"@example.org; with "escapes" <e@example.org>
+subject: Addresses
+part 1 text/plain Body [text html] 3 bytes
+--- text
+| x

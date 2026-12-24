@@ -1,0 +1,16 @@
+date: 1057049557
+from: Ann Example <ann@example.org>
+to: Bob <bob@example.com>; Carol, the third <carol@example.net>
+cc: dave@example.com
+subject: Lunch
+id: 1@example.org
+in-reply-to: 0@example.com
+references: a@example.com 0@example.com
+part 1 text/plain Body [text html] 51 bytes
+--- text
+| Hi Bob,
+| 
+| shall we have lunch at 12?
+| 
+| --·
+| Ann

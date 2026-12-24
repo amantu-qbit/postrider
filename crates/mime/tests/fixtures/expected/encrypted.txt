@@ -1,0 +1,6 @@
+date: 1057049557
+from: ann@example.org
+subject: ...
+part 1 application/pgp-encrypted Plumbing [] 12 bytes
+part 2 application/octet-stream Plumbing [] name="encrypted.asc" 62 bytes
+Encrypted { data: "2" }

@@ -1,0 +1,35 @@
+Date: Tue, 1 Jul 2003 10:52:37 +0200
+From: a@example.org
+Subject: Names
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary=b
+
+--b
+Content-Type: application/octet-stream
+Content-Disposition: attachment;
+ filename*0*=utf-8''%e2%82%ac%20rates;
+ filename*1=" 2003";
+ filename*2*=%20%c3%a4.txt
+
+one
+--b
+Content-Type: application/octet-stream; name="=?utf-8?B?w6RiYy50eHQ=?="
+Content-Disposition: attachment
+
+two
+--b
+Content-Type: application/octet-stream
+Content-Disposition: attachment; filename="=?iso-8859-1?Q?=E4.txt?="
+
+three
+--b
+Content-Type: text/plain; name=../../etc/passwd
+Content-Disposition: attachment; filename="..\..\evil.txt"
+
+four
+--b
+Content-Type: application/octet-stream; name=no quotes here.doc
+Content-Disposition: attachment; filename=no quotes here.doc
+
+five
+--b--

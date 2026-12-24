@@ -1,0 +1,37 @@
+[package]
+name = "pr-discover"
+description = "Finds server settings from an email address and signs in with OAuth"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pr-types.workspace = true
+pr-net.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+quick-xml.workspace = true
+rand.workspace = true
+reqwest = { workspace = true, features = ["form"] }
+secrecy = { workspace = true, features = ["serde"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+hickory-resolver = "0.26"
+sha2 = "0.11"
+
+[dev-dependencies]
+pr-testbed.workspace = true
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+rustls.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+tokio-rustls.workspace = true
+
+[lints]
+workspace = true

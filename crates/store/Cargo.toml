@@ -1,0 +1,31 @@
+[package]
+name = "pr-store"
+description = "Encrypted local store: messages, threads, search, queue"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pr-types.workspace = true
+async-trait.workspace = true
+blake3.workspace = true
+chacha20poly1305 = "0.11"
+jiff = { version = "1.1", features = ["tzdb-bundle-always"] }
+rand.workspace = true
+rusqlite = { workspace = true, features = ["wal"] }
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+zeroize.workspace = true
+unicode-normalization = "0.1"
+zstd = "0.14"
+
+[dev-dependencies]
+rusqlite = { workspace = true, features = ["trace"] }
+
+[lints]
+workspace = true

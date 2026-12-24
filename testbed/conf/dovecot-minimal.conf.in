@@ -1,0 +1,80 @@
+# The same server pretending to be thirty years old: bare IMAP4rev1, passwords in PLAIN or LOGIN
+# only, no quota, no Sieve, and the folder layout of old Courier and cPanel hosts, where every
+# folder lives below INBOX.
+
+!include @RUN@/minimal/common.conf
+
+protocols = imap pop3 lmtp
+
+auth_mechanisms = plain login
+
+passdb {
+  driver = static
+  username_filter = *@minimal.test !unknown*
+  args = password={PLAIN}@PASSWORD@
+}
+# All other names get here. Without this they would cause a server error instead of being unknown.
+passdb {
+  driver = passwd-file
+  args = /dev/null
+}
+
+service imap-login {
+  inet_listener imap {
+    port = @P_IMAP@
+  }
+  inet_listener imaps {
+    port = @P_IMAPS@
+    ssl = yes
+  }
+}
+service pop3-login {
+  inet_listener pop3 {
+    port = @P_POP3@
+  }
+  inet_listener pop3s {
+    port = @P_POP3S@
+    ssl = yes
+  }
+  inet_listener pop3-relay {
+    port = @P_RELAY_POP3@
+    haproxy = yes
+  }
+}
+
+imap_capability = IMAP4rev1
+# Without this the ID command would answer with a name clients could recognise.
+imap_id_send =
+login_greeting = IMAP server ready
+
+protocol imap {
+  rawlog_dir = @RUN@/minimal/rawlog/%n
+}
+protocol pop3 {
+  rawlog_dir = @RUN@/minimal/rawlog/%n
+}
+protocol lmtp {
+  postmaster_address = postmaster@minimal.test
+}
+
+namespace inbox {
+  inbox = yes
+  prefix = INBOX.
+  separator = .
+  # Created, but without a special_use attribute the client has to recognise them by name.
+  mailbox Drafts {
+    auto = subscribe
+  }
+  mailbox Sent {
+    auto = subscribe
+  }
+  mailbox spam {
+    auto = subscribe
+  }
+  mailbox Trash {
+    auto = subscribe
+  }
+  mailbox Archive {
+    auto = subscribe
+  }
+}

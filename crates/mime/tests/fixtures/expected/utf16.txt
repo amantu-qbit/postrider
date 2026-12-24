@@ -1,0 +1,6 @@
+date: 1057049557
+from: ann@example.org
+subject: UTF-16
+part 1 text/plain Body [text html] charset=utf-16 14 bytes
+--- text
+| Grüße

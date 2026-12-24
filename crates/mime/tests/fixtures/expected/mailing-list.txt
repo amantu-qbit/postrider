@@ -1,0 +1,18 @@
+date: 1057049557
+from: Ann Example via Discuss <discuss@lists.example.org>
+reply-to: Discuss <discuss@lists.example.org>
+subject: [discuss] Re: Colours
+list: discuss.lists.example.org
+unsubscribe: mailto:discuss-leave@lists.example.org?subject=unsubscribe https://lists.example.org/u?x=1
+part 1 text/plain Body [text html] charset=utf-8 182 bytes
+--- text
+| On Mon, 30 Jun 2003 at 09:00, Bob <bob@example.com> wrote:
+| > Red or blue?
+| 
+| Blue.
+| 
+| > And why?
+| 
+| Because.
+| _______________________________________________
+| Discuss mailing list

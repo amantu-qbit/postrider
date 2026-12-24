@@ -1,0 +1,4 @@
+# Refused at RCPT TO, in any domain.
+/^rejected[+@]/     550 5.1.1 No such user here
+/^deferred[+@]/     450 4.2.1 Mailbox temporarily unavailable
+/^full[+@]/         552 5.2.2 Mailbox full

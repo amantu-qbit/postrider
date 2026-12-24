@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Creates the test CA and the certificates the servers use: make-certs DIRECTORY
+#
+# A script of its own because `set -e` does not work in a function that is called with `||`.
+set -euo pipefail
+
+dir="$1"
+tmp="$dir.new"
+rm -rf "$tmp"
+mkdir -p "$tmp/newcerts"
+cd "$tmp"
+
+cat >openssl.cnf <<'CNF'
+[ca]
+default_ca = testbed
+[testbed]
+dir = .
+new_certs_dir = newcerts
+database = index.txt
+serial = serial
+certificate = ca.pem
+private_key = ca.key
+default_md = sha256
+policy = any
+copy_extensions = none
+unique_subject = no
+[any]
+commonName = supplied
+[req]
+distinguished_name = dn
+prompt = no
+[dn]
+CN = placeholder
+[ca_cert]
+basicConstraints = critical, CA:TRUE
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
+[localhost]
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature
+extendedKeyUsage = serverAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid
+subjectAltName = DNS:localhost, IP:127.0.0.1, IP:::1, DNS:full.test, DNS:*.full.test, DNS:minimal.test, DNS:*.minimal.test, DNS:stalwart.test, DNS:*.stalwart.test
+[elsewhere]
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature
+extendedKeyUsage = serverAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid
+subjectAltName = DNS:mail.elsewhere.test
+CNF
+: >index.txt
+echo 1000 >serial
+
+newkey=(-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes)
+
+openssl req -x509 "${newkey[@]}" -days 3650 -config openssl.cnf -extensions ca_cert \
+    -subj "/CN=Postrider Testbed CA" -keyout ca.key -out ca.pem
+openssl x509 -in ca.pem -outform DER -out ca.der
+
+# issue NAME EXTENSIONS START END
+issue() {
+    openssl req "${newkey[@]}" -config openssl.cnf -subj "/CN=$2" -keyout "$1.key" -out "$1.csr"
+    openssl ca -batch -notext -config openssl.cnf -extensions "$2" \
+        -startdate "$3" -enddate "$4" -in "$1.csr" -out "$1.crt"
+}
+start="$(date -u -d yesterday +%Y%m%d%H%M%SZ)"
+end="$(date -u -d '+9 years' +%Y%m%d%H%M%SZ)"
+issue server localhost "$start" "$end"
+issue wronghost elsewhere "$start" "$end"
+issue expired localhost 20200101000000Z 20200401000000Z
+
+# What `openssl req -x509` produces with its defaults, because that is what people run at home: a
+# certificate that signed itself and calls itself a CA.
+openssl req -x509 "${newkey[@]}" -days 3650 -subj "/CN=localhost" \
+    -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout selfsigned.key -out selfsigned.crt
+
+openssl verify -CAfile ca.pem server.crt wronghost.crt
+
+# Servers read these as different users, and nobody trusts this CA with anything real.
+chmod 755 . newcerts
+chmod 644 ./*.key ./*.crt ./ca.*
+rm -rf "$dir"
+mv "$tmp" "$dir"

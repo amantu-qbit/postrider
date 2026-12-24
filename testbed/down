@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Stops the servers that `up` started. Mailboxes stay; `reset` removes them.
+source "$(dirname "$(readlink -f "$0")")/lib/common.sh"
+[[ $EUID -eq 0 ]] || die "run this as root (sudo testbed/down)"
+[[ -d "$RUN" ]] || { say "testbed is not running"; exit 0; }
+lock
+# First of all, so that tests starting now skip themselves instead of failing half way.
+rm -f "$RUN/env"
+stop_all
+say "testbed is down"

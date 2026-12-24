@@ -1,0 +1,634 @@
+# What a query means, one per line: the query, two spaces, an arrow, two spaces, and the meaning. Then
+# comes "  ! " with position and message, if there is an error.
+#
+# & all of them, | any of them, ! not, * the last word may go on. It is Thursday, the 24th of December
+# 2026, 15:30 in Berlin. A · at the end stands for a space.
+
+# -- Words
+
+anna  =>  anna
+anna ben  =>  anna & ben
+  anna    ben    =>  anna & ben
+Straße Ærø  =>  Straße & Ærø
+hello, world!  =>  hello & world
+(urgent)  =>  urgent
+Q & A  =>  Q & A
+rock 'n' roll  =>  rock & n & roll
+don't  =>  don't
+foo-bar  =>  foo-bar
+foo_bar/baz.txt  =>  foo_bar/baz.txt
+anna@example.com  =>  anna@example.com
+<anna@example.com>  =>  anna@example.com
+$100 100% #42  =>  100 & 100 & 42
+C++  =>  C
++C++  =>  C
+...foo...  =>  foo
+東京都  =>  東京都
+東京 大阪  =>  東京 & 大阪
+東京　大阪  =>  東京 & 大阪
+会議（東京）  =>  会議（東京
+สวัสดี  =>  สวัสดี
+नमस्ते  =>  नमस्ते
+שלום עולם  =>  שלום & עולם
+and or not  =>  and & or & not
+Not  =>  Not
+DO NOT REPLY  =>  DO & NOT & REPLY
+  =>  
+&  =>    ! 0 Only letters and digits can be searched for
+foo &  =>  foo
+🎉  =>    ! 0 Only letters and digits can be searched for
+foo 🎉  =>  foo
+!!! ???  =>    ! 0 Only letters and digits can be searched for
+
+# -- Phrases
+
+"annual report"  =>  "annual report"
+"annual"  =>  annual
+"annual report" 2026  =>  "annual report" & 2026
+2026 "annual report"  =>  2026 & "annual report"
+“annual report”  =>  "annual report"
+„annual report“  =>  "annual report"
+«annual report»  =>  "annual report"
+＂annual report＂  =>  "annual report"
+"annual report”  =>  "annual report"
+""  =>    ! 0 Only letters and digits can be searched for
+"" foo  =>  foo  ! 0 Only letters and digits can be searched for
+"&" foo  =>  foo  ! 0 Only letters and digits can be searched for
+"annual report  =>  "annual report"  ! 0 A quotation mark is never closed
+foo "annual report  =>  foo & "annual report"  ! 4 A quotation mark is never closed
+foo"bar baz"  =>  foo & "bar baz"
+"foo bar"baz  =>  "foo bar" & baz
+"a OR b"  =>  "a OR b"
+"from:anna"  =>  from:anna
+"(a b)"  =>  "a b"
+"-foo"  =>  foo
+"foo:bar"  =>  foo:bar
+" foo  bar "  =>  "foo bar"
+"don't (ever) do {this}"  =>  "don't (ever) do {this"
+
+# -- OR and AND
+
+a OR b  =>  a | b
+a b OR c  =>  a & (b | c)
+a OR b c  =>  (a | b) & c
+a OR b OR c  =>  a | b | c
+a OR b c OR d  =>  (a | b) & (c | d)
+a|b  =>  a | b
+a | b  =>  a | b
+a || b  =>  a | b
+a b|c d  =>  a & (b | c) & d
+a or b  =>  a & or & b
+a Or b  =>  a & Or & b
+a AND b  =>  a & b
+a AND b OR c  =>  a & (b | c)
+a OR b AND c  =>  (a | b) & c
+a OR -b  =>  a | !b
+-a OR b  =>  !a | b
+a OR "b c"  =>  a | "b c"
+a OR from:anna  =>  a | from=anna
+from:anna OR b  =>  from=anna | b
+from:anna OR from:ben  =>  from=anna | from=ben
+from:anna OR ben  =>  from=anna | ben
+OR  =>    ! 0 Something is missing next to OR
+OR a  =>  a  ! 0 Something is missing next to OR
+a OR  =>  a  ! 2 Something is missing next to OR
+a OR OR b  =>  a | b
+a |  =>  a  ! 2 Something is missing next to OR
+| a  =>  a  ! 0 Something is missing next to OR
+OR OR  =>    ! 0 Something is missing next to OR
+AND  =>  
+AND a  =>  a
+a AND  =>  a
+a OR & b  =>  a & b
+a OR & OR b  =>  a | b
++OR  =>  OR
+-OR  =>  !OR
+"OR"  =>  OR
+ORDER  =>  ORDER
+a ORb  =>  a & ORb
+
+# -- Negation
+
+-a  =>  !a
+-a b  =>  !a & b
+a -b  =>  a & !b
+a - b  =>  a & b
+a -  =>  a
+-  =>  
+--a  =>  !a
+---a b  =>  !a & b
+-"a b"  =>  !"a b"
+-from:anna  =>  !from=anna
+-is:unread  =>  !unread
+-(a b)  =>  !(a & b)
+-(a OR b)  =>  !(a | b)
+-{a b}  =>  !(a | b)
+-(a)  =>  !a
+-(-a)  =>  a
+-(-(-a))  =>  !a
+-(a -b)  =>  !(a & !b)
+-()  =>  
+-&  =>    ! 1 Only letters and digits can be searched for
+a-b  =>  a-b
+a--b  =>  a--b
+(-a)  =>  !a
+(a)-b  =>  a & !b
+"a"-b  =>  a & !b
+–a  =>  a
+-5  =>  !5
++a  =>  a
++a -b  =>  a & !b
++  =>  
+a + b  =>  a & b
++"a b"  =>  "a b"
++from:anna  =>  from=anna
++(a b)  =>  a & b
+-+a  =>  !a
+
+# -- Brackets
+
+(a b)  =>  a & b
+(a b) c  =>  a & b & c
+(a b) OR c  =>  (a & b) | c
+(a OR b) c  =>  (a | b) & c
+a (b OR c)  =>  a & (b | c)
+a (b OR (c d))  =>  a & (b | (c & d))
+((a))  =>  a
+((a b))  =>  a & b
+(a OR b) OR c  =>  a | b | c
+()  =>  
+a () b  =>  a & b
+a OR () b  =>  a & b
+{a b}  =>  a | b
+{a b c}  =>  a | b | c
+{a}  =>  a
+{}  =>  
+{a b} c  =>  (a | b) & c
+{a b} {c d}  =>  (a | b) & (c | d)
+{a (b c)}  =>  a | (b & c)
+{(a b) (c d)}  =>  (a & b) | (c & d)
+{a {b c}}  =>  a | b | c
+{a OR b}  =>  a | b
+{a | b}  =>  a | b
+{a b AND c}  =>  a | (b & c)
+{a AND b c}  =>  (a & b) | c
+{a AND}  =>  a  ! 3 Something is missing next to AND
+{AND a}  =>  a  ! 1 Something is missing next to AND
+{-a b}  =>  !a | b
+{from:anna from:ben}  =>  from=anna | from=ben
+{from:anna is:starred} is:unread  =>  (from=anna | starred) & unread
+(a b  =>  a & b  ! 0 A bracket is never closed
+a (b OR c  =>  a & (b | c)  ! 2 A bracket is never closed
+a ((b) c  =>  a & b & c  ! 2 A bracket is never closed
+{a b  =>  a | b  ! 0 A bracket is never closed
+a) b  =>  a & b  ! 1 A bracket is closed that was never opened
+)  =>    ! 0 A bracket is closed that was never opened
+) a OR b (  =>  a | b  ! 0 A bracket is closed that was never opened
+(a}  =>  a
+{a b)  =>  a | b
+foo(bar)baz  =>  foo & bar & baz
+f(x)  =>  f & x
+[list] foo  =>  list & foo
+
+# -- People
+
+from:anna  =>  from=anna
+FROM:Anna  =>  from=Anna
+From:anna  =>  from=anna
+from: anna  =>  from=anna
+from:   anna ben  =>  from=anna & ben
+from：anna  =>  from=anna
+from:anna ben  =>  from=anna & ben
+from:"Anna Smith"  =>  from="Anna Smith"
+from: "Anna Smith"  =>  from="Anna Smith"
+from:anna@example.com  =>  from=anna@example.com
+from:<anna@example.com>  =>  from=anna@example.com
+from:@example.com  =>  from=@example.com
+from:*@example.com  =>  from=@example.com
+from:anna@  =>  from=anna@
+from:.edu  =>  from=.edu
+from:me  =>  from=me
+from:(anna ben)  =>  from=anna & from=ben
+from:(anna OR ben)  =>  from=anna | from=ben
+from:(anna@example.com OR ben@example.com)  =>  from=anna@example.com | from=ben@example.com
+from: (anna OR ben)  =>  from=anna | from=ben
+from:{anna ben}  =>  from=anna | from=ben
+from:{"Anna Smith" ben}  =>  from="Anna Smith" | from=ben
+from:(anna -smith)  =>  from=anna & !from=smith
+from:(anna (ben OR carl))  =>  from=anna & (from=ben | from=carl)
+from:(anna subject:hello ben)  =>  from=anna & subject=hello & from=ben
+from:(anna to:(ben carl) dora)  =>  from=anna & to=ben & to=carl & from=dora
+-from:(anna OR ben)  =>  !(from=anna | from=ben)
+from:-anna  =>  from=anna
+from:to:anna  =>  from=to:anna
+from:anna,ben  =>  from=anna,ben
+from:"anna"smith  =>  from=anna & smith
+from:  =>  from  ! 0 Nothing after from:
+from:()  =>  from  ! 0 Nothing after from:
+from:""  =>    ! 5 Only letters and digits can be searched for
+from:*  =>    ! 5 Only letters and digits can be searched for
+from:* foo  =>  foo  ! 5 Only letters and digits can be searched for
+from: OR anna  =>  from | anna  ! 0 Nothing after from:
+(from:) anna  =>  from & anna  ! 1 Nothing after from:
+from: to:anna  =>  from & to=anna  ! 0 Nothing after from:
+from:"anna  =>  from=anna  ! 5 A quotation mark is never closed
+from:(anna  =>  from=anna  ! 5 A bracket is never closed
+to:anna  =>  to=anna
+to:me  =>  to=me
+cc:anna  =>  cc=anna
+bcc:anna  =>  bcc=anna
+deliveredto:anna@example.com  =>  deliveredto=anna@example.com
+DeliveredTo:anna  =>  deliveredto=anna
+list:dev@lists.example.org  =>  list=dev@lists.example.org
+list:<dev.lists.example.org>  =>  list=dev.lists.example.org
+shopping list: apples  =>  shopping & list & apples
+cc: ben  =>  cc=ben
+from:ＡＮＮＡ  =>  from=ＡＮＮＡ
+
+# -- Subject, attachments, ids
+
+subject:dinner  =>  subject=dinner
+subject:dinner film  =>  subject=dinner & film
+subject:(dinner film)  =>  subject=dinner & subject=film
+subject:{dinner film}  =>  subject=dinner | subject=film
+subject:"dinner and a film"  =>  subject="dinner and a film"
+subject:("dinner and" film)  =>  subject="dinner and" & subject=film
+subject:(dinner -film)  =>  subject=dinner & !subject=film
+subject:foo:bar  =>  subject=foo:bar
+subject:Re:hello  =>  subject=Re:hello
+subject:(foo:bar)  =>  subject=foo:bar
+subject: hello  =>  subject=hello
+Subject: Re: hello  =>  subject=Re & hello
+subject:OR  =>  subject=OR
+subject:"!!!"  =>    ! 8 Only letters and digits can be searched for
+filename:pdf  =>  file=pdf
+filename:.pdf  =>  file=.pdf
+filename:*.pdf  =>  file=.pdf
+filename:report.pdf  =>  file=report.pdf
+filename:"annual report"  =>  file="annual report"
+filename:report(1).pdf  =>  file=report(1).pdf
+(filename:report(1).pdf)  =>  file=report(1).pdf
+(filename:report.pdf)  =>  file=report.pdf
+filename:(pdf OR docx)  =>  file=pdf | file=docx
+filename:{pdf docx}  =>  file=pdf | file=docx
+has:attachment  =>  attachment
+has:attachments  =>  attachment
+HAS:Attachment  =>  attachment
+rfc822msgid:<abc.123@example.com>  =>  id=abc.123@example.com
+rfc822msgid:abc.123@example.com  =>  id=abc.123@example.com
+rfc822msgid:"<abc.123@example.com>"  =>  id=abc.123@example.com
+rfc822msgid:<a(b|c)d@x> foo  =>  id=a(b|c)d@x & foo
+(rfc822msgid:a(b)c@x)  =>  id=a(b)c@x
+rfc822msgid:(<a@x> OR <b@y>)  =>  id=a@x | id=b@y
+rfc822msgid:<>  =>    ! 12 Only letters and digits can be searched for
+
+# -- Places and states
+
+in:inbox  =>  role=inbox
+in:INBOX  =>  role=inbox
+in:sent  =>  role=sent
+in:draft  =>  role=drafts
+in:drafts  =>  role=drafts
+in:trash  =>  role=trash
+in:bin  =>  role=trash
+in:spam  =>  role=junk
+in:junk  =>  role=junk
+in:archive  =>  role=archive
+in:all  =>  role=all
+in:anywhere  =>  everywhere
+in:starred  =>  starred
+in:snoozed  =>  snoozed
+in:important  =>  important
+in:unread  =>  unread
+in:read  =>  read
+in: inbox  =>  role=inbox
+in:Projects  =>  box=Projects
+in:work/clients  =>  box=work/clients
+in:"To do"  =>  box="To do"
+in:to-do  =>  box=to-do
+in:"inbox"  =>  box=inbox
+in:(inbox OR sent)  =>  role=inbox | role=sent
+in:{inbox work}  =>  role=inbox | box=work
+-in:inbox  =>  !role=inbox
+what is in: that  =>  what & is & in & that
+label:work  =>  box=work
+label: work  =>  box=work
+label:"to do"  =>  box="to do"
+label:to-do  =>  box=to-do
+label:work/clients  =>  box=work/clients
+label:(work urgent)  =>  box=work & box=urgent
+label:{work urgent}  =>  box=work | box=urgent
+label:inbox  =>  role=inbox
+label:starred  =>  starred
+label:unread  =>  unread
+label:read  =>  box=read
+label:all  =>  box=all
+label:"Important"  =>  box=Important
+label:important  =>  important
+label:""  =>    ! 6 Only letters and digits can be searched for
+label:📌  =>  box=📌
+is:unread  =>  unread
+is:read  =>  read
+is:starred  =>  starred
+is:flagged  =>  starred
+is:important  =>  important
+is:snoozed  =>  snoozed
+is:muted  =>  muted
+is:sent  =>  role=sent
+is:spam  =>  role=junk
+is:(unread starred)  =>  unread & starred
+is:{unread starred}  =>  unread | starred
+is:"unread"  =>  unread
+is:" unread "  =>  unread
+Is:Unread  =>  unread
+is: unread  =>  unread
+has:star  =>  starred
+has:stars  =>  starred
+has:yellow-star  =>  starred
+is:chat  =>  is:chat  ! 3 is:chat is not supported
+has:drive  =>  has:drive  ! 4 has:drive is not supported
+has:youtube foo  =>  has:youtube & foo  ! 4 has:youtube is not supported
+has:userlabels  =>  has:userlabels  ! 4 has:userlabels is not supported
+has:red-bang  =>  has:red-bang  ! 4 has:red-bang is not supported
+is:foo  =>  is:foo  ! 3 Unknown value in is:
+is:unr  =>  is:unr  ! 3 Unknown value in is:
+has:foo  =>  has:foo  ! 4 Unknown value in has:
+IS:foo  =>  is:foo  ! 3 Unknown value in is:
+is:(unread foo)  =>  unread & is:foo  ! 11 Unknown value in is:
+what is: that  =>  what & is & that
+is:  =>  is  ! 0 Nothing after is:
+category:primary  =>  category=primary
+category:personal  =>  category=primary
+category:social  =>  category=social
+category:promotions  =>  category=promotions
+category:updates  =>  category=updates
+category:forums  =>  category=forums
+Category:Social  =>  category=social
+category:(social OR promotions)  =>  category=social | category=promotions
+category:purchases  =>  category:purchases  ! 9 category:purchases is not supported
+category:foo  =>  category:foo  ! 9 Unknown category in category:
+
+# -- Sizes
+
+larger:10M  =>  larger=10000000
+larger:10m  =>  larger=10000000
+larger:10MB  =>  larger=10000000
+size:10M  =>  larger=10000000
+larger_than:10M  =>  larger=10000000
+larger:500K  =>  larger=500000
+larger:500kb  =>  larger=500000
+larger:1G  =>  larger=1000000000
+larger:1.5M  =>  larger=1500000
+larger:0.25k  =>  larger=250
+larger:1000  =>  larger=1000
+larger:1000b  =>  larger=1000
+size:1000000  =>  larger=1000000
+smaller:1M  =>  smaller=1000000
+smaller_than:1M  =>  smaller=1000000
+larger: 10M  =>  larger=10000000
+larger:5M smaller:10M  =>  larger=5000000 & smaller=10000000
+larger:99999999999999999999G  =>  larger=18446744073709551615
+larger:0  =>  larger=0
+larger:big  =>  larger:big  ! 7 Unknown size in larger:
+size:10X  =>  size:10X  ! 5 Unknown size in size:
+larger:M  =>  larger:M  ! 7 Unknown size in larger:
+larger:1.  =>  larger:1  ! 7 Unknown size in larger:
+larger:1.2.3M  =>  larger:1.2.3M  ! 7 Unknown size in larger:
+larger:-1  =>  larger:-1  ! 7 Unknown size in larger:
+larger:1,5M  =>  larger:1,5M  ! 7 Unknown size in larger:
+the larger: one  =>  the & larger & one
+
+# -- Dates
+
+after:2026/12/01  =>  since=2026-12-01
+after:2026-12-01  =>  since=2026-12-01
+after:12/01/2026  =>  since=2026-12-01
+after:12-01-2026  =>  since=2026-12-01
+after:2026/12/1  =>  since=2026-12-01
+after:2026/1/2  =>  since=2026-01-02
+after:1/2/2026  =>  since=2026-01-02
+after:20261201  =>  since=2026-12-01
+after:2026/12  =>  since=2026-12-01
+after:2026-6  =>  since=2026-06-01
+after:2026  =>  since=2026-01-01
+after:2026/  =>  since=2026-01-01
+after:1388552400  =>  since=2014-01-01T06:00
+after:0  =>  after:0  ! 6 Unknown date in after:
+newer:2026/12/01  =>  since=2026-12-01
+before:2026/12/01  =>  before=2026-12-01
+older:2026/12/01  =>  before=2026-12-01
+after:2026/11/01 before:2026/12/01  =>  since=2026-11-01 & before=2026-12-01
+-after:2026/12/01  =>  !since=2026-12-01
+after: 2026/12/01  =>  since=2026-12-01
+after:"2026/12/01"  =>  since=2026-12-01
+after:2024/02/29  =>  since=2024-02-29
+after:2026/02/29  =>  after:2026/02/29  ! 6 Unknown date in after:
+after:2026/13/01  =>  after:2026/13/01  ! 6 Unknown date in after:
+after:13/01/2026  =>  after:13/01/2026  ! 6 Unknown date in after:
+after:2026/00/01  =>  after:2026/00/01  ! 6 Unknown date in after:
+after:2026/12/32  =>  after:2026/12/32  ! 6 Unknown date in after:
+after:26/12/01  =>  after:26/12/01  ! 6 Unknown date in after:
+after:12/01  =>  after:12/01  ! 6 Unknown date in after:
+after:202  =>  after:202  ! 6 Unknown date in after:
+after:0001/01/01  =>  after:0001/01/01  ! 6 Unknown date in after:
+after:2026//01  =>  after:2026//01  ! 6 Unknown date in after:
+after:2026/12/01/02  =>  after:2026/12/01/02  ! 6 Unknown date in after:
+after:99999999999999  =>  after:99999999999999  ! 6 Unknown date in after:
+after:yesterday  =>  after:yesterday  ! 6 Unknown date in after:
+before:3d  =>  before:3d  ! 7 Unknown date in before:
+Newer:foo  =>  newer:foo  ! 6 Unknown date in newer:
+the day after: tomorrow  =>  the & day & after & tomorrow
+newer_than:2d  =>  since=2026-12-22T15:30
+newer_than:2D  =>  since=2026-12-22T15:30
+newer_than:3h  =>  since=2026-12-24T12:30
+newer_than:1w  =>  since=2026-12-17T15:30
+newer_than:1m  =>  since=2026-11-24T15:30
+newer_than:1y  =>  since=2025-12-24T15:30
+older_than:1y  =>  before=2025-12-24T15:30
+older_than:10m newer_than:1y  =>  before=2026-02-24T15:30 & since=2025-12-24T15:30
+older_than:0d  =>  before=2026-12-24T15:30
+older_than:5  =>  older_than:5  ! 11 Unknown time span in older_than:
+older_than:d  =>  older_than:d  ! 11 Unknown time span in older_than:
+older_than:5x  =>  older_than:5x  ! 11 Unknown time span in older_than:
+older_than:2days  =>  older_than:2days  ! 11 Unknown time span in older_than:
+older_than:-1d  =>  older_than:-1d  ! 11 Unknown time span in older_than:
+
+# -- Colons in ordinary text
+
+Re: hello  =>  Re & hello
+RE:hello  =>  RE:hello
+Re:"hello there"  =>  Re & "hello there"
+AW:Termin  =>  AW:Termin
+Re:你好  =>  Re:你好
+12:30  =>  12:30
+at 12:30:15  =>  at & 12:30:15
+https://example.com/a?b=c:d  =>  https://example.com/a?b=c:d
+http://localhost:8080  =>  http://localhost:8080
+localhost:8080  =>  localhost:8080
+mailto:anna@example.com  =>  mailto:anna@example.com
+C:\Users\anna  =>  C:\Users\anna
+c:  =>  c
+std::vec  =>  std::vec
+00:1a:2b:3c  =>  00:1a:2b:3c
+ab:cd:ef:01  =>  ab:cd:ef:01
+note: this  =>  note & this
+note:  =>  note
+:)  =>    ! 0 Only letters and digits can be searched for
+:foo  =>  foo
+prix:10€  =>  prix:10  ! 0 “prix:” is no operator. In quotation marks it is looked for as text
+größe:10  =>  größe:10
+foo:bar  =>  foo:bar  ! 0 “foo:” is no operator. In quotation marks it is looked for as text
+a foo:bar b  =>  a & foo:bar & b  ! 2 “foo:” is no operator. In quotation marks it is looked for as text
+-foo:bar  =>  !foo:bar  ! 1 “foo:” is no operator. In quotation marks it is looked for as text
+Sender:anna  =>  Sender:anna  ! 0 “sender:” is no operator. In quotation marks it is looked for as text
+reply-to:anna  =>  reply-to:anna  ! 0 “reply-to:” is no operator. In quotation marks it is looked for as text
+foo:"bar baz"  =>  foo & "bar baz"  ! 0 “foo:” is no operator. In quotation marks it is looked for as text
+foo:(bar baz)  =>  foo & bar & baz  ! 0 “foo:” is no operator. In quotation marks it is looked for as text
+old_than:3d  =>  old_than:3d  ! 0 “old_than:” is no operator. In quotation marks it is looked for as text
+holiday AROUND 10 vacation  =>  holiday & vacation  ! 8 AROUND is not supported
+"holiday AROUND 10 vacation"  =>  "holiday AROUND 10 vacation"
+AROUND 10  =>  AROUND & 10
+AROUND the world  =>  AROUND & the & world
+walk AROUND 10  =>  walk & AROUND & 10
+
+# -- Together
+
+from:anna subject:(dinner OR lunch) has:attachment newer_than:1y -label:work  =>  from=anna & (subject=dinner | subject=lunch) & attachment & since=2025-12-24T15:30 & !box=work
+(from:anna OR to:anna) in:anywhere "annual report" larger:1M  =>  (from=anna | to=anna) & everywhere & "annual report" & larger=1000000
+{from:(anna ben) subject:"foo bar" -is:read}  =>  (from=anna & from=ben) | subject="foo bar" | !read
+is:foo after:bar  =>  is:foo & after:bar  ! 3 Unknown value in is:
+a ) is:foo  =>  a & is:foo  ! 2 A bracket is closed that was never opened
+
+# ==== While the user is typing ====
+
+rust  =>  rust*
+r  =>  r*
+rust pos  =>  rust & pos*
+rust ·  =>  rust
+rust pos ·  =>  rust & pos
+rust-pos  =>  rust-pos*
+rust,  =>  rust
++pos  =>  pos
+rust +pos  =>  rust & pos
+-pos  =>  !pos
+rust -pos  =>  rust & !pos
+rust -  =>  rust
+a OR pos  =>  a | pos*
+a OR  =>  a
+a OR ·  =>  a
+OR  =>  
+OR a  =>  a*  ! 0 Something is missing next to OR
+a |  =>  a
+(  =>  
+(rust pos  =>  rust & pos*
+(rust pos)  =>  rust & pos
+a (b OR  =>  a & b
+{a pos  =>  a | pos*
+-(a pos  =>  !(a & pos)
+{a -(b {c pos  =>  a | !(b & (c | pos))
+"  =>  
+"annual rep  =>  "annual rep*"
+"annual rep ·  =>  "annual rep"
+"annual report"  =>  "annual report"
+-"annual rep  =>  !"annual rep"
+""  =>    ! 0 Only letters and digits can be searched for
+"!  =>  
+"!"  =>    ! 0 Only letters and digits can be searched for
+#  =>    ! 0 Only letters and digits can be searched for
+foo #  =>  foo
+東京  =>  東京*
+from:  =>  
+from: ·  =>  
+rust from:  =>  rust
+-from:  =>  
+(from:  =>  
+(from:)  =>  from  ! 1 Nothing after from:
+from: rust  =>  from=rust*
+from:ann  =>  from=ann*
+from:ann ·  =>  from=ann
+from:ann@  =>  from=ann@
+from:ann@ex  =>  from=ann@ex*
+from:me  =>  from=me
+-from:ann  =>  !from=ann
+from:"Anna Sm  =>  from="Anna Sm*"
+from:"  =>  
+from:"Anna"  =>  from=Anna
+from:(  =>  
+from:(ann  =>  from=ann*
+from:(ann ben  =>  from=ann & from=ben*
+from:{ann -ben  =>  from=ann | !from=ben
+from:()  =>  
+from:*  =>  
+from:* ·  =>    ! 5 Only letters and digits can be searched for
+to:ann  =>  to=ann*
+list:de  =>  list=de*
+filename:rep  =>  file=rep*
+filename:rep(  =>  file=rep
+deliveredto:ann  =>  deliveredto=ann*
+rfc822msgid:abc  =>  id=abc
+rfc822msgid:<  =>  
+subject:din  =>  subject=din*
+subject:din ·  =>  subject=din
+subject:"dinner an  =>  subject="dinner an*"
+subject:(dinner fil  =>  subject=dinner & subject=fil*
+label:wor  =>  box=wor*
+label:"to d  =>  box="to d*"
+label:"to do"  =>  box="to do"
+in:inb  =>  box=inb*
+in:inbox  =>  role=inbox
+in:  =>  
+is:  =>  
+is:u  =>  unread
+is:unr  =>  unread
+is:unr ·  =>  is:unr  ! 3 Unknown value in is:
+is:s  =>  
+is:st  =>  starred
+is:x  =>  is:x  ! 3 Unknown value in is:
+-is:unr  =>  !unread
+is:"unr  =>  unread
+has:  =>  
+has:a  =>  attachment
+has:att  =>  attachment
+has:dr  =>  
+has:drive  =>  has:drive  ! 4 has:drive is not supported
+has:x  =>  has:x  ! 4 Unknown value in has:
+category:p  =>  
+category:pro  =>  category=promotions
+category:purch  =>  
+larger:  =>  
+larger:1  =>  larger=1
+larger:1.  =>  
+larger:1.5  =>  larger=1
+larger:1.5M  =>  larger=1500000
+larger:x  =>  larger:x  ! 7 Unknown size in larger:
+after:  =>  
+after:2  =>  
+after:20  =>  
+after:2026  =>  since=2026-01-01
+after:2026/  =>  since=2026-01-01
+after:2026/0  =>  
+after:2026/1  =>  since=2026-01-01
+after:2026/12  =>  since=2026-12-01
+after:2026/12/  =>  since=2026-12-01
+after:2026/12/0  =>  
+after:2026/12/01  =>  since=2026-12-01
+after:2026/13  =>  after:2026/13  ! 6 Unknown date in after:
+after:20261  =>  
+after:12  =>  
+after:12/  =>  
+after:12/01  =>  
+after:12/01/  =>  
+after:12/01/20  =>  
+after:12/01/2026  =>  since=2026-12-01
+after:13/01  =>  after:13/01  ! 6 Unknown date in after:
+after:12/01/20 ·  =>  after:12/01/20  ! 6 Unknown date in after:
+after:foo  =>  after:foo  ! 6 Unknown date in after:
+older_than:1  =>  
+older_than:1y  =>  before=2025-12-24T15:30
+older_than:1x  =>  older_than:1x  ! 11 Unknown time span in older_than:
+foo:b  =>  foo:b*  ! 0 “foo:” is no operator. In quotation marks it is looked for as text
+foo:  =>  foo
+what is:  =>  what
+Re: hel  =>  Re & hel*
+)  =>    ! 0 A bracket is closed that was never opened
+a AROUND 10 b  =>  a & b*  ! 2 AROUND is not supported

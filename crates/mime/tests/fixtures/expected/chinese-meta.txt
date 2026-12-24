@@ -1,0 +1,6 @@
+date: 1057027957
+from: a@example.cn
+subject: meta
+part 1 text/html Body [text html] 119 bytes
+--- html
+| <html><head><meta http-equiv="Content-Type" content="text/html; charset=gb18030"></head><body>你好,世界</body></html>
