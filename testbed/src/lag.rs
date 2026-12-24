@@ -510,6 +510,10 @@ fn accept(shared: &Arc<Shared>, listener: TcpListener) {
         let start = Instant::now();
         let _ = client.set_nodelay(true);
         let _ = client.set_write_timeout(Some(TICK));
+        if cfg!(windows) {
+            // There, shutting down a socket for reading does not wake whoever reads from it.
+            let _ = client.set_read_timeout(Some(Duration::from_millis(10)));
+        }
         let wires = Arc::new(Wires {
             client,
             server: OnceLock::new(),

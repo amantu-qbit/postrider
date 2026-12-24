@@ -406,6 +406,9 @@ async fn check_tokens(world: &World, truth: &Truth, c: &Candidate) -> bool {
     true
 }
 
+/// The user waits for it.
+const LONGEST: Duration = Duration::from_secs(9);
+
 /// How much there was to check.
 #[derive(Debug, Default)]
 struct Seen {
@@ -463,7 +466,18 @@ async fn visit(seeds: Range<u64>, at_once: usize, seen: &mut Seen) {
         .buffer_unordered(at_once);
     while let Some((seed, world, truth, found, by_browser, took)) = results.next().await {
         seen.worlds += 1;
-        assert!(took < Duration::from_secs(9), "world {seed} took {took:?}");
+        if took >= LONGEST {
+            // Many at a time can be too much for this computer. What counts is how long it takes by itself.
+            let (world, _) = any_world(seed);
+            let net = world.net().await;
+            let begin = Instant::now();
+            discover(&net, &world, JO, &[]).await.unwrap();
+            let alone = begin.elapsed();
+            assert!(
+                alone < LONGEST,
+                "world {seed} took {took:?}, and {alone:?} alone"
+            );
+        }
         assert!(
             !world
                 .heard_outside("example.com")

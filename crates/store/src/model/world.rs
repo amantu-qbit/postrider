@@ -3242,6 +3242,10 @@ pub fn copy(from: &PathBuf, to: &PathBuf) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for e in std::fs::read_dir(from)? {
         let e = e?;
+        if cfg!(windows) && e.file_name().to_string_lossy().ends_with("-shm") {
+            // Locked there while the database is at work. It is made anew from the other files.
+            continue;
+        }
         let target = to.join(e.file_name());
         if e.file_type()?.is_dir() {
             copy(&e.path(), &target)?;

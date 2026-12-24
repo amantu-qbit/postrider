@@ -91,14 +91,20 @@ async fn not_every_word_is_uploaded() {
     let mut b = bench(Style::Folders).await;
     let mut d = empty(&b).await;
     let before = b.server.count(Call::Apply);
+    let started = Instant::now();
     for n in 0..20 {
         write(&b, &mut d, &format!("word {n}")).await;
     }
+    // On a slow machine, the words are so far apart that some of them do count as a pause.
+    let pauses = started.elapsed().as_millis() / b.session.pace(QUIET).as_millis().max(1);
     let raw = uploaded(&mut b, d.id).await;
     assert!(raw_of(&b.server, &raw).contains("word 19"));
     quiet(&b).await;
     let uploads = b.server.count(Call::Apply) - before;
-    assert!(uploads <= 5, "{uploads} for one sentence");
+    assert!(
+        uploads as u128 <= 5 + pauses,
+        "{uploads} for one sentence with {pauses} pauses"
+    );
 }
 
 #[tokio::test]

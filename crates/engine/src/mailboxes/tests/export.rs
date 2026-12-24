@@ -61,6 +61,8 @@ fn files(dir: &Path) -> Vec<String> {
 fn read_back(path: &Path) -> Vec<(String, i64, Vec<u8>)> {
     const SCRIPT: &str = r"
 import calendar, mailbox, re, sys, time
+# On Windows it would take every line end for a simple one.
+mailbox.linesep = b'\n'
 box = mailbox.mbox(sys.argv[1], create=False)
 for key in box.iterkeys():
     _, sender, date = box.get_bytes(key, from_=True).split(b'\n', 1)[0].decode().split(' ', 2)
@@ -190,13 +192,8 @@ async fn every_byte_of_every_message_can_be_read_back() {
         assert_eq!(there.len(), expected.len());
         for (there, expected) in there.iter().zip(&expected) {
             assert_eq!((&there.0, there.1), (&expected.0, expected.1), "{style:?}");
-            // On Windows, Python reads every line end as a simple one.
-            let text = |raw: &[u8]| match String::from_utf8_lossy(raw) {
-                text if cfg!(windows) => text.replace("\r\n", "\n").into_bytes(),
-                _ => raw.to_vec(),
-            };
             assert!(
-                text(&there.2) == text(&expected.2),
+                there.2 == expected.2,
                 "{style:?}: the letter of {} is another one",
                 there.0
             );
