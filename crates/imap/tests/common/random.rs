@@ -161,6 +161,7 @@ impl<'a> Shaky<'a> {
             return;
         };
         let store = self.client.store.clone();
+        let mut own_problems = 0;
         for round in 0..50 {
             let context = store.context(id);
             let call = self.client.provider.sync(&scope, &context);
@@ -169,6 +170,12 @@ impl<'a> Shaky<'a> {
                 Ok(_) => {}
                 Err(e) if e.kind == ErrorKind::StateExpired => store.reset(id),
                 Err(e) if e.kind == ErrorKind::NotFound => return,
+                // Now and then Dovecot stumbles over what others do at the same moment. The program tries again later.
+                Err(e) if own_problems < 3 && says_server_bug(&e) => {
+                    own_problems += 1;
+                    eprintln!("sync of {id}: {e} {:?}", e.detail);
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                }
                 Err(e) => panic!("sync of {id}: {e} {:?}", e.detail),
             }
             assert!(round < 49, "sync of {id} does not end");
@@ -238,4 +245,12 @@ impl<'a> Shaky<'a> {
             assert_eq!(ids, [first.unwrap_or(ids[0])], "the row of message {n}");
         }
     }
+}
+
+/// The server has an error of its own, and refers to its log.
+fn says_server_bug(e: &Error) -> bool {
+    e.kind == ErrorKind::Protocol
+        && e.detail
+            .as_deref()
+            .is_some_and(|d| d.starts_with("Internal error occurred"))
 }

@@ -53,11 +53,27 @@ impl Drop for Moments {
             self.late,
             self.micros / 1000.0
         );
-        // On a busy computer, and always outside of Linux, the shortest sleep can take longer than all of the work.
-        // That is no fault of what is tested here.
-        if self.early < 2 || self.late < 2 {
-            println!("this has not tried much");
-        }
+        assert!(
+            // Elsewhere a sleep takes longer than all of the work.
+            std::thread::panicking()
+                || self.early > 1 && self.late > 1
+                || !cfg!(target_os = "linux"),
+            "this has not tried much"
+        );
+    }
+}
+
+/// Goes on this long after the check of the last server. All of the work after it can be done in less than a
+/// millisecond, and no timer is that exact.
+async fn after_the_check(d: &Desk, last: &str, moment: Duration) {
+    let start = Instant::now();
+    while d.internet.seen(last).is_empty() {
+        assert!(start.elapsed() < LIMIT, "the check is not over");
+        tokio::task::yield_now().await;
+    }
+    let over = Instant::now();
+    while over.elapsed() < moment {
+        tokio::task::yield_now().await;
     }
 }
 
@@ -148,11 +164,7 @@ async fn a_crash_at_any_moment_leaves_either_an_account_that_works_or_nothing() 
             req.smtp_password = Some("right".into());
             add(&s, req).await
         });
-        d.until("the check is over", async || {
-            !d.internet.seen("smtp.example.org:465").is_empty()
-        })
-        .await;
-        tokio::time::sleep(moments.next()).await;
+        after_the_check(&d, "smtp.example.org:465", moments.next()).await;
         d.session.store.close().await.unwrap();
         let answer = adding.await.unwrap();
         let _ = d.session.end().await;
@@ -264,11 +276,7 @@ async fn a_crash_during_a_change_never_pairs_a_password_with_the_wrong_server() 
             ..change(id)
         };
         let changing = tokio::spawn(async move { update(&s, req).await });
-        d.until("the check is over", async || {
-            !d.internet.seen("smtp.new.example:465").is_empty()
-        })
-        .await;
-        tokio::time::sleep(moments.next()).await;
+        after_the_check(&d, "smtp.new.example:465", moments.next()).await;
         d.session.store.close().await.unwrap();
         let _ = changing.await.unwrap();
         let _ = d.session.end().await;
