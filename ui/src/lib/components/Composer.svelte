@@ -44,7 +44,9 @@
   let editor = $state.raw<Editor | null>(null);
   let formats = $state.raw<Formats>(NO_FORMATS);
   let linking = $state(false);
-  let coloring = $state.raw<{ kind: 'color' | 'highlight'; anchor: Anchor } | null>(null);
+  let coloring = $state.raw<{ kind: 'color' | 'highlight'; anchor: Anchor; value: string } | null>(null);
+  /** `formats` follows a moment after a change, and the picker begins with the colour that is there. */
+  const pickColor = (kind: 'color' | 'highlight', anchor: Anchor) => { if (editor) coloring = { kind, anchor, value: editor.formats()[kind] }; };
   let emoji = $state.raw<Element | null>(null);
   let dropping = $state<'text' | 'files' | null>(null);
   /** Where the keyboard was, for when the window gets it back. */
@@ -74,7 +76,7 @@
     entry.handle = {
       focus, attach: () => attempt(attach()), editor: () => editor, field: (name) => void fields.focus(name),
       link: () => (linking = editor !== null),
-      color: (kind) => { const at = editor?.getCursorPosition(); if (at) coloring = { kind, anchor: { x: at.left, y: at.bottom } }; },
+      color: (kind) => { const at = editor?.getCursorPosition(); if (at) pickColor(kind, { x: at.left, y: at.bottom }); },
       emoji: () => (emoji = root.querySelector('[data-emoji]')), later: () => sender.schedule(), lock: () => lock.show(),
       drop: (paths, point) => body.takePaths(paths, zone(document.elementFromPoint(point.x, point.y)) === 'text' ? point : undefined, zone(document.elementFromPoint(point.x, point.y)) === 'text'),
     };
@@ -179,7 +181,7 @@
     </div>
     <div bind:this={below} class="below" {@attach toasts.keepOff(3)}>
       <div class="notices"><Notices {entry} /></div>
-      {#if editor && prefs.value.formats}<FormatBar {editor} {formats} coloring={coloring?.kind} oncolor={(kind, anchor) => (coloring = { kind, anchor })} />{/if}
+      {#if editor && prefs.value.formats}<FormatBar {editor} {formats} coloring={coloring?.kind} oncolor={pickColor} />{/if}
       <div class="foot">
         <SendButton bind:this={sender} {entry} />
         <span class="icons">
@@ -202,7 +204,7 @@
 <input bind:this={chooser} type="file" multiple hidden onchange={(e) => { const files = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; body.take(files, undefined, false); }} />
 
 {#if linking && editor}<LinkDialog {editor} onclose={() => (linking = false)} />{/if}
-{#if coloring && editor}<ColorMenu {...coloring} value={formats[coloring.kind]} onclose={() => (coloring = null)} onpick={(kind, color) => { editor?.[kind](color); editor?.focus(); }} />{/if}
+{#if coloring && editor}<ColorMenu {...coloring} onclose={() => (coloring = null)} onpick={(kind, color) => { editor?.[kind](color); editor?.focus(); }} />{/if}
 {#if emoji}{#await import('./compose/EmojiPicker.svelte') then { default: EmojiPicker }}{#if emoji}<EmojiPicker anchor={emoji} onclose={() => (emoji = null)} onpick={insertEmoji} />{/if}{/await}{/if}
 
 <style>

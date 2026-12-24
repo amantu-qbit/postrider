@@ -668,6 +668,8 @@ test.describe('the text', () => {
     await expect(colours.getByRole('button', { name: 'Red' })).toBeFocused();
     for (const key of ['ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowUp']) await mail.keyboard.press(key);
     await expect(colours.getByRole('button', { name: 'Brown' })).toBeFocused();
+    // The toolbar follows with the next picture, and that can take a while. The menu does not wait for it.
+    await mail.evaluate(() => { const next = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => next(() => setTimeout(() => f(performance.now()), 300)); });
     await mail.keyboard.press('Enter');
     await expect(colours).toHaveCount(0);
     await expect(text(w)).toBeFocused();
