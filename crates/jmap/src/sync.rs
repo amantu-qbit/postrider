@@ -345,13 +345,18 @@ impl JmapProvider {
         scope: &SyncScope,
         ctx: &dyn SyncContext,
     ) -> Result<SyncReport> {
-        let result = self.try_first_sync(scope, ctx).await;
-        self.stamina.learn(&result);
-        if result.is_err() {
-            // The id of the inbox comes from here, and perhaps it is not right any more.
-            self.mailboxes.set(None);
+        let began = Instant::now();
+        loop {
+            let result = self.try_first_sync(scope, ctx).await;
+            if result.is_err() {
+                // The id of the inbox comes from here, and perhaps it is not right any more.
+                self.mailboxes.set(None);
+            }
+            if !self.stamina.is_worth_another_try(&result, began) {
+                return result;
+            }
+            check_cancelled(ctx)?;
         }
-        result
     }
 
     async fn try_first_sync(&self, scope: &SyncScope, ctx: &dyn SyncContext) -> Result<SyncReport> {

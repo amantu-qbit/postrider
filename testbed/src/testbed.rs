@@ -1,9 +1,9 @@
+use crate::owner::MetadataExt;
 use crate::servers::{BadTls, Jmap, OAuth, Ports, Server, Submission};
 use crate::{Imap, base64};
 use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -480,7 +480,7 @@ impl Testbed {
             // The server writes there as the owner of the mail, which may not be us.
             let owner = std::fs::metadata(server.join("users"))?;
             if std::fs::metadata(&dir)?.uid() != owner.uid() {
-                std::os::unix::fs::chown(&dir, Some(owner.uid()), Some(owner.gid()))?;
+                crate::owner::chown(&dir, Some(owner.uid()), Some(owner.gid()))?;
             }
             Ok(())
         };

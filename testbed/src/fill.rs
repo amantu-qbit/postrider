@@ -2,12 +2,12 @@
 
 use crate::generate::{Kind, Mail, Mailbox};
 use crate::imap::encode_name;
+use crate::owner::{MetadataExt, chown, fchown};
 use crate::{Server, Testbed, User};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs::{self, File, FileTimes};
 use std::io::{ErrorKind, Write as _};
-use std::os::unix::fs::{MetadataExt, chown, fchown};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};

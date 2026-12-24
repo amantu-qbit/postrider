@@ -51,12 +51,23 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - run: npm ci && npm run build
         working-directory: ui
+      # Not in bash, which has a Perl of its own on Windows that OpenSSL cannot be built with.
       - name: Build
+        if: runner.os != 'macOS'
         working-directory: apps/desktop
-        shell: bash
-        # An empty certificate counts as a broken one, so what is not set must not be there at all. Without any, the
-        # program for macOS is signed for nobody in particular, because Apple's processors start nothing that is not
-        # signed. Only this step sees the certificate.
+        run: npx --yes @tauri-apps/cli@2.13.1 build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+        env:
+          # Client ids for signing in with Google and Microsoft. See docs/ACCOUNTS.md. They are no secrets, but
+          # each belongs to whoever publishes the program.
+          POSTRIDER_GOOGLE_CLIENT_ID: ${{ vars.POSTRIDER_GOOGLE_CLIENT_ID }}
+          POSTRIDER_GOOGLE_CLIENT_SECRET: ${{ secrets.POSTRIDER_GOOGLE_CLIENT_SECRET }}
+          POSTRIDER_MICROSOFT_CLIENT_ID: ${{ vars.POSTRIDER_MICROSOFT_CLIENT_ID }}
+      # An empty certificate counts as a broken one, so what is not set must not be there at all. Without any, the
+      # program is signed for nobody in particular, because Apple's processors start nothing that is not signed. Only
+      # this step sees the certificate.
+      - name: Build for macOS
+        if: runner.os == 'macOS'
+        working-directory: apps/desktop
         run: |
           if [ -z "$APPLE_CERTIFICATE" ]; then
             unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
@@ -66,17 +77,15 @@ jobs:
           fi
           npx --yes @tauri-apps/cli@2.13.1 build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
         env:
-          # Client ids for signing in with Google and Microsoft. See README.md. They are no secrets, but
-          # each belongs to whoever publishes the program.
           POSTRIDER_GOOGLE_CLIENT_ID: ${{ vars.POSTRIDER_GOOGLE_CLIENT_ID }}
           POSTRIDER_GOOGLE_CLIENT_SECRET: ${{ secrets.POSTRIDER_GOOGLE_CLIENT_SECRET }}
           POSTRIDER_MICROSOFT_CLIENT_ID: ${{ vars.POSTRIDER_MICROSOFT_CLIENT_ID }}
-          APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
-          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && secrets.APPLE_SIGNING_IDENTITY || '' }}
-          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
-          APPLE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: postrider-${{ runner.os }}

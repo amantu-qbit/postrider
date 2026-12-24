@@ -38,6 +38,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang mold
       - name: The generated types are those of the Rust code
         run: cargo run -q -p pr-types --features ts --example export_ts -- --check
         working-directory: .

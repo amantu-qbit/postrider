@@ -3,9 +3,13 @@
 
 use pr_types::{ErrorKind, Result};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 /// Then a page of 250 messages has become one of 7.
 const LEAST: u32 = 5;
+
+/// Smaller amounts are tried at once for no longer than this. After that it is not about the amount.
+const TRIES_WITHIN: Duration = Duration::from_secs(10);
 
 /// How often the usual amount is halved at the moment.
 #[derive(Default)]
@@ -23,6 +27,15 @@ impl Stamina {
             Err(_) => level,
         };
         self.0.store(level, Ordering::Relaxed);
+    }
+
+    /// Learns, and says whether the same should be tried at once with less. Otherwise it would be tried after a pause, and
+    /// as the pauses grow, it could take many minutes until the amount is right.
+    pub fn is_worth_another_try<T>(&self, result: &Result<T>, began: Instant) -> bool {
+        let could_ask_for_less = self.0.load(Ordering::Relaxed) < LEAST;
+        self.learn(result);
+        let is_lost = matches!(result, Err(e) if e.kind == ErrorKind::Network);
+        is_lost && could_ask_for_less && began.elapsed() < TRIES_WITHIN
     }
 
     /// As much of `usual` as can be expected to come through.
@@ -54,9 +67,13 @@ mod tests {
             (s.part_of(250), s.part_of(50), s.part_of(3), s.is_good()),
             (7, 1, 1, false)
         );
+        let lost = Err::<(), _>(Error::network("gone"));
+        assert!(!s.is_worth_another_try(&lost, Instant::now()));
         for _ in 0..5 {
             s.learn(&Ok(()));
         }
         assert_eq!((s.part_of(250), s.is_good()), (250, true));
+        assert!(s.is_worth_another_try(&lost, Instant::now()));
+        assert!(!s.is_worth_another_try(&Ok(()), Instant::now()));
     }
 }

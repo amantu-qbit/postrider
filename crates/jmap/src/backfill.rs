@@ -309,16 +309,25 @@ impl JmapProvider {
         scope: &SyncScope,
         ctx: &dyn SyncContext,
     ) -> Result<BackfillReport> {
-        let Some(stored) = ctx.state() else {
+        if ctx.state().is_none() {
             let first = self.first_sync(scope, ctx).await?;
             return Ok(BackfillReport {
                 added: first.added,
                 done: false,
             });
-        };
-        let result = self.go_on(&stored, scope, ctx).await;
-        self.stamina.learn(&result);
-        result
+        }
+        let began = Instant::now();
+        loop {
+            // It goes on behind the last page that has come through.
+            let stored = ctx
+                .state()
+                .ok_or_else(|| Error::cancelled("The sync has to begin again"))?;
+            let result = self.go_on(&stored, scope, ctx).await;
+            if !self.stamina.is_worth_another_try(&result, began) {
+                return result;
+            }
+            check_cancelled(ctx)?;
+        }
     }
 
     async fn go_on(
