@@ -525,3 +525,90 @@ fn a_zone_that_only_the_file_knows() {
     );
     assert_eq!(f.data().start.time, "2026-03-01T09:00:00");
 }
+
+#[test]
+fn single_dates_count_in_whatever_order_they_are() {
+    let f = file(
+        "BEGIN:VEVENT\nUID:1\nDTSTART:20260105T100000Z\n\
+         RDATE:20270101T100000Z,20260107T100000Z\nRDATE:20260106T100000Z\nEND:VEVENT",
+    );
+    let all = starts(&f, "2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z");
+    assert_eq!(all.len(), 3, "{all:?}");
+}
+
+#[test]
+fn a_zone_with_far_too_many_rules_costs_little() {
+    let days: Vec<String> = (0..2_000)
+        .map(|n| format!("{}0101T000000", 1000 + n))
+        .collect();
+    let part = format!(
+        "BEGIN:STANDARD\nDTSTART:19700101T000000\nTZOFFSETFROM:+0100\nTZOFFSETTO:+0100\n\
+         RDATE:{}\nEND:STANDARD\n",
+        days.join(",")
+    );
+    let f = file(&format!(
+        "BEGIN:VTIMEZONE\nTZID:Nowhere\n{}END:VTIMEZONE\nBEGIN:VEVENT\nUID:1\n\
+         DTSTART;TZID=Nowhere:20000101T000000\nRRULE:FREQ=SECONDLY;COUNT=4000000000\nEND:VEVENT",
+        part.repeat(30)
+    ));
+    let begin = std::time::Instant::now();
+    f.span();
+    let (from, until) = (at("2026-01-01T00:00:00Z"), at("2026-02-01T00:00:00Z"));
+    f.between(from, until, &[], &mut Budget::new());
+    assert!(begin.elapsed().as_secs() < 20, "{:?}", begin.elapsed());
+}
+
+/// An invitation to a meeting on this day, in this version.
+fn invited(day: &str, sequence: u32, organizer: &str, more: &str) -> CalendarFile {
+    let text = format!(
+        "BEGIN:VCALENDAR\nMETHOD:REQUEST\nBEGIN:VEVENT\nUID:1\nDTSTAMP:20260201T000000Z\nDTSTART:{day}\n\
+         SEQUENCE:{sequence}\nORGANIZER:mailto:{organizer}\nATTENDEE:mailto:me@example.org\n{more}END:VEVENT\n\
+         END:VCALENDAR"
+    );
+    CalendarFile::from_invitation(&text, here()).unwrap()
+}
+
+#[test]
+fn a_newer_invitation_takes_the_place_of_the_old_one() {
+    let alarm = "BEGIN:VALARM\nACTION:DISPLAY\nTRIGGER:-PT7M\nEND:VALARM\n";
+    let own = invited("20260303T100000Z", 1, "bo@example.org", alarm);
+    let begins = |other: &CalendarFile| {
+        let mut f = own.clone();
+        f.take_over(other);
+        assert_eq!(f.details(None, &[]).unwrap().fields.reminders, [7]);
+        starts(&f, "2026-03-01T00:00:00Z", "2026-04-01T00:00:00Z")
+    };
+    let new = begins(&invited("20260304T100000Z", 2, "Bo@example.org", ""));
+    assert!(new.len() == 1 && new[0].contains("03-04"), "{new:?}");
+    // One from before, and one from somebody who has nothing to say here.
+    for other in [
+        invited("20260304T100000Z", 0, "bo@example.org", ""),
+        invited("20260304T100000Z", 2, "eve@example.org", ""),
+    ] {
+        let still = begins(&other);
+        assert!(still.len() == 1 && still[0].contains("03-03"), "{still:?}");
+    }
+}
+
+#[test]
+fn an_older_invitation_to_one_of_a_series_changes_nothing() {
+    let one = |hour: u32, sequence: u32| {
+        let id = "RECURRENCE-ID:20260310T100000Z\n";
+        invited(
+            &format!("20260310T{hour}0000Z"),
+            sequence,
+            "bo@example.org",
+            id,
+        )
+    };
+    let mut f = invited(
+        "20260303T100000Z",
+        1,
+        "bo@example.org",
+        "RRULE:FREQ=WEEKLY;COUNT=2\n",
+    );
+    f.take_over(&one(14, 3));
+    f.take_over(&one(12, 2));
+    let all = starts(&f, "2026-03-09T00:00:00Z", "2026-03-12T00:00:00Z");
+    assert!(all.len() == 1 && all[0].contains("14:00"), "{all:?}");
+}

@@ -374,16 +374,28 @@ impl CalendarFile {
         Some(file)
     }
 
-    /// The single events in `other` take their places in this series. For an invitation to one of a series
-    /// that is in the calendar already.
+    /// What an invitation says about an event that is in the calendar already: single events take their
+    /// places in the series, and a newer version of the whole takes that of the old one. An older one, and
+    /// one from somebody else than the organizer, changes nothing.
     pub fn take_over(&mut self, other: &Self) {
         let zones = self.zones();
         let theirs = other.zones();
+        if !is_of_same_organizer(self.first(), other.first()) {
+            return;
+        }
+        self.take_over_series(other);
         for block in other.root.blocks("VEVENT") {
             let Some(id) = block.line("RECURRENCE-ID").and_then(Moment::parse) else {
                 continue;
             };
             let at = theirs.resolve(&id);
+            let is_old = self.events().any(|own| {
+                let id = own.line("RECURRENCE-ID").and_then(Moment::parse);
+                id.is_some_and(|id| zones.resolve(&id) == at) && sequence(own) > sequence(block)
+            });
+            if is_old {
+                continue;
+            }
             self.root.items.retain(|i| match i {
                 Item::Block(b) if b.name == "VEVENT" => b
                     .line("RECURRENCE-ID")
@@ -399,6 +411,41 @@ impl CalendarFile {
                 self.root.items.insert(0, Item::Block(zone.clone()));
             }
         }
+    }
+
+    fn take_over_series(&mut self, other: &Self) {
+        let is_whole = |b: &&Block| b.line("RECURRENCE-ID").is_none();
+        let Some(new) = other.events().find(is_whole) else {
+            return;
+        };
+        let own = self.events().find(is_whole);
+        if own.is_some_and(|own| sequence(own) >= sequence(new)) {
+            return;
+        }
+        let mut new = new.clone();
+        if let Some(own) = own {
+            // When to be reminded is for the user to say.
+            new.items
+                .retain(|i| !matches!(i, Item::Block(b) if b.name == "VALARM"));
+            let alarms = own.blocks("VALARM").cloned().map(Item::Block);
+            new.items.extend(alarms);
+        }
+        // With other dates, what was different on one of the old ones has no place any more.
+        let dates = |b: &Block| {
+            ["DTSTART", "RRULE", "RDATE"].map(|n| b.all(n).cloned().collect::<Vec<_>>())
+        };
+        let same_dates = own.is_none_or(|own| dates(own) == dates(&new));
+        self.root.items.retain(|i| match i {
+            Item::Block(b) if b.name == "VEVENT" => same_dates && b.line("RECURRENCE-ID").is_some(),
+            _ => true,
+        });
+        let at = self
+            .root
+            .items
+            .iter()
+            .position(|i| matches!(i, Item::Block(b) if b.name == "VEVENT"))
+            .unwrap_or(self.root.items.len());
+        self.root.items.insert(at, Item::Block(new));
     }
 
     /// Gives the event another name, for a copy that is to be independent of the original.
@@ -702,11 +749,20 @@ fn stamp(block: &mut Block, now: Timestamp) {
 
 /// Tells guests that the time is another one.
 fn bump(block: &mut Block) {
-    let n: u32 = block
-        .value("SEQUENCE")
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
-    block.set(Line::new("SEQUENCE", n.saturating_add(1).to_string()));
+    let n = sequence(block).saturating_add(1);
+    block.set(Line::new("SEQUENCE", n.to_string()));
+}
+
+/// Goes up with every version that guests are told of.
+fn sequence(block: &Block) -> u32 {
+    let n = block.value("SEQUENCE").and_then(|s| s.parse().ok());
+    n.unwrap_or(0)
+}
+
+/// Whoever knows the name of an event can send an invitation to it.
+fn is_of_same_organizer(own: Option<&Block>, other: Option<&Block>) -> bool {
+    let who = |b: Option<&Block>| Some(person(b?.line("ORGANIZER")?)?.email.to_lowercase());
+    who(own) == who(other)
 }
 
 /// An `RRULE` for a series that begins at `start`.

@@ -118,7 +118,10 @@ fn a_picture_that_many_ask_for_is_fetched_once() {
                 .map(|_| (b.clone(), address.clone()))
                 .map(|(b, a)| tokio::spawn(async move { picture(&b, &a).await }))
                 .collect();
-            tokio::time::sleep(Duration::from_millis(20)).await;
+            while b.server.count(Call::Part) == before {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
             // One of them goes away. The others get it all the same.
             tasks[0].abort();
             gate.notify_one();

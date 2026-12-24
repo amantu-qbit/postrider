@@ -11,7 +11,7 @@ use windows_timezones::WindowsTimezone;
 
 /// Rules in one `VTIMEZONE`. Apple lists every change since 1893.
 const MAX_OBSERVANCES: usize = 500;
-/// Dates in one of them.
+/// Dates in all of them.
 const MAX_ONSETS: usize = 2000;
 
 /// The value of `DTSTART` and its relatives.
@@ -278,10 +278,11 @@ impl Custom {
             .iter()
             .filter(|l| l.name == "RDATE")
             .flat_map(|l| l.value.split(','));
+        let so_far: usize = self.observances.iter().map(|o| o.more.len()).sum();
         let more = dates
             .filter_map(|d| Moment::parse(&Line::new("RDATE", d)))
             .map(|m| m.local)
-            .take(MAX_ONSETS)
+            .take(MAX_ONSETS.saturating_sub(so_far))
             .collect();
         if self.observances.len() < MAX_OBSERVANCES {
             self.observances.push(Observance {
@@ -381,6 +382,15 @@ pub(crate) enum Place<'a> {
 }
 
 impl Place<'_> {
+    /// How much longer it takes to use this one than one that is known.
+    pub(crate) fn cost(&self) -> u32 {
+        let Self::Custom(custom) = self else { return 1 };
+        let all: usize = custom.observances.iter().map(|o| o.more.len() + 4).sum();
+        u32::try_from(all / 50)
+            .unwrap_or(u32::MAX)
+            .saturating_add(1)
+    }
+
     pub(crate) fn at(&self, local: DateTime) -> Timestamp {
         let known = match self {
             Self::Utc => None,

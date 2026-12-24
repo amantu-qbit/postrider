@@ -479,6 +479,18 @@ impl Store {
         .await
     }
 
+    /// Those of a calendar that are not on the server as they are shown, also if they have to wait.
+    pub async fn unsent_events(&self, calendar: CalendarId) -> Result<Vec<StoredEvent>> {
+        self.read(Lane::Normal, move |c| {
+            let mut s = c.prepare_cached(&format!(
+                "SELECT {EVENT} FROM event WHERE calendar_id = ?1 AND pending IN (1, 3) ORDER BY id"
+            ))?;
+            let all = s.query_map([calendar.0], event)?;
+            Ok(all.collect::<rusqlite::Result<_>>()?)
+        })
+        .await
+    }
+
     /// Whether some change has not arrived yet, for whatever reason.
     pub async fn has_events_to_send(&self, source: CalendarSourceId) -> Result<bool> {
         self.read(Lane::Normal, move |c| {
@@ -853,6 +865,7 @@ fn reconcile(c: &Connection, source: CalendarSourceId, now: &[RemoteCalendar]) -
         .collect::<rusqlite::Result<Vec<_>>>()?;
     for (id, remote_id) in &known {
         if !now.iter().any(|n| n.remote_id == *remote_id) {
+            come_back(c, "calendar_id = ?1", *id)?;
             c.execute("DELETE FROM event WHERE calendar_id = ?1", [id])?;
             c.execute("DELETE FROM calendar WHERE id = ?1", [id])?;
             changed = true;
@@ -946,8 +959,24 @@ fn delete(c: &Connection, id: EventId, after: Option<EventId>) -> Res<()> {
     Ok(())
 }
 
+/// Those that were to move into one of `events` stay where they are, since that one will never arrive.
+/// Without this they would be deleted there, and be nowhere.
+fn come_back(c: &Connection, events: &str, id: i64) -> Res<()> {
+    c.execute(
+        &format!(
+            "UPDATE event SET pending = mine IS NOT NULL, base = iif(mine IS NULL, NULL, base),
+               changed = changed + 1, attempts = 0, next_try = 0, error = NULL, after_id = NULL
+             WHERE pending = 2 AND after_id IN
+               (SELECT id FROM event WHERE {events} AND theirs IS NULL AND pending <> 2)"
+        ),
+        [id],
+    )?;
+    Ok(())
+}
+
 /// Back to what the server has.
 fn give_up(c: &Connection, id: EventId, time: Option<EventTime>) -> Res<()> {
+    come_back(c, "id = ?1", id.0)?;
     c.execute("DELETE FROM event WHERE id = ?1 AND theirs IS NULL", [id.0])?;
     c.execute(
         "UPDATE event SET mine = NULL, base = NULL, pending = 0, attempts = 0, error = NULL, next_try = 0,
@@ -1042,6 +1071,8 @@ fn lose(c: &Connection, calendar: CalendarId, remote_id: &str, news: &mut EventN
 }
 
 fn remove_source(c: &Connection, id: i64) -> Res<()> {
+    let own = "calendar_id IN (SELECT id FROM calendar WHERE source_id = ?1)";
+    come_back(c, own, id)?;
     for sql in [
         "DELETE FROM event WHERE calendar_id IN (SELECT id FROM calendar WHERE source_id = ?1)",
         "DELETE FROM calendar WHERE source_id = ?1",

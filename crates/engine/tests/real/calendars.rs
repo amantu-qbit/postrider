@@ -17,6 +17,14 @@ fn address(tb: &Testbed) -> String {
     session.split("/jmap").next().unwrap().to_owned()
 }
 
+fn network(tb: &Testbed) -> pr_net::NetContext {
+    pr_net::NetContext::new(pr_net::NetOptions {
+        extra_roots: vec![tb.ca_der().to_vec().into()],
+        ..Default::default()
+    })
+    .unwrap()
+}
+
 /// Another device of the same user.
 struct Other {
     p: CalDav,
@@ -25,11 +33,7 @@ struct Other {
 
 impl Other {
     async fn new(tb: &Testbed, user: &User) -> Self {
-        let net = pr_net::NetContext::new(pr_net::NetOptions {
-            extra_roots: vec![tb.ca_der().to_vec().into()],
-            ..Default::default()
-        })
-        .unwrap();
+        let net = network(tb);
         let password = Credential::Password(user.password.as_str().to_owned().into());
         let keys = Arc::new(StaticCredential(password));
         let p = CalDav::new(net, &address(tb), user.name.clone(), keys);
@@ -586,6 +590,48 @@ async fn a_server_by_itself_works_offline_and_after_a_restart() {
     d.engine.calendars_disconnect(req).await.unwrap();
     assert!(d.page("").await.is_empty());
     assert_eq!(other.all().await.len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_does_not_vanish_at_once_with_its_calendar() {
+    let Some(tb) = testbed() else { return };
+    let user = tb.user_on(Server::Stalwart, "engine-gone");
+    let other = Other::new(&tb, &user).await;
+    // The first one cannot be deleted there, so there has to be another one.
+    let base = url::Url::parse(&address(&tb)).unwrap();
+    let shed = base
+        .join(&other.calendar)
+        .unwrap()
+        .join("../shed/")
+        .unwrap();
+    let ask = async |method: &str| {
+        let http = network(&tb).http_account();
+        let request = http.request(method.parse().unwrap(), shed.clone());
+        let request = request.basic_auth(&user.name, Some(&user.password));
+        let status = request.send().await.unwrap().status();
+        assert!(status.is_success(), "{method} {shed}: {status}");
+    };
+    ask("MKCALENDAR").await;
+    let (d, first) = connected(&tb, &user, Over::CalDav).await;
+    let list = d.engine.calendars_list(Empty {}).await.unwrap();
+    let calendar = list.calendars.iter().find(|c| c.id != first).unwrap().id;
+    d.settled().await;
+    ask("DELETE").await;
+    let f = fields("Mend the fence", MONDAY);
+    d.write(None, calendar, f, EventScope::All).await;
+    let state = async || d.engine.calendars_list(Empty {}).await.unwrap();
+    for _ in 0..2 {
+        let before = state().await.sources[0].last_sync;
+        // It is told in seconds.
+        tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+        d.sync().await;
+        d.until("the calendars were read again", async || {
+            state().await.sources[0].last_sync > before
+        })
+        .await;
+        assert_eq!(d.page("fence").await.len(), 1);
+        assert_eq!(state().await.calendars.len(), 2);
+    }
 }
 
 /// Passes everything on as long as `open` says so. The certificate of the server is good for every port.

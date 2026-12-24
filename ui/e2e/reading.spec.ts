@@ -204,7 +204,7 @@ test.describe('the text of a message', () => {
     await mail.getByRole('tab', { name: 'Promotions' }).click();
     await read(mail, 'On patience, and a pot of beans');
     await expect(text(mail)).toContainText('Good beans ask for very little.');
-    await mail.evaluate((e) => window.demo.fail('messages.body', e), network);
+    await mail.evaluate((e) => window.demo.fail('messages.body', e, 99), network);
     await mail.getByRole('button', { name: 'Show pictures' }).click();
     await expect(mail.getByText('The server cannot be reached.')).toBeVisible();
     await expect(text(mail)).toContainText('Good beans ask for very little.');
@@ -535,10 +535,12 @@ test.describe('an attached message', () => {
   test('says why it cannot be shown, and shows it later', async ({ mail }) => {
     await open(mail, page);
     await read(mail, 'Notes from the shore walk');
-    await mail.evaluate((e) => window.demo.fail('messages.body', e), network);
+    // Not only the next one: that can be a text which is loaded in advance.
+    await mail.evaluate((e) => window.demo.fail('messages.body', e, 99), network);
     await mail.getByRole('button', { name: 'Open What we found.eml' }).click();
     const letter = opened(mail, 'What we found');
     await expect(letter).toContainText('The text could not be loaded. The server cannot be reached.');
+    await mail.evaluate((e) => window.demo.fail('messages.body', e, 0), network);
     await letter.getByRole('button', { name: 'Try again' }).click();
     await expect(letter.locator('iframe').contentFrame().locator('body')).toContainText('the slipway is gone');
   });

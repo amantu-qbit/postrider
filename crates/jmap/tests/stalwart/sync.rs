@@ -298,6 +298,16 @@ async fn conversations_are_joined_during_a_sync() {
             ids = importing => assert_eq!(ids.len(), 12),
             () = keep_syncing => {}
         }
+        // Under load, Stalwart has been seen to show joined messages before it mentioned them as changes.
+        // It has to mention them in the end.
+        for _ in 0..30 {
+            let truth = arrive(&p, &store, &scope, &raw).await;
+            let ours: BTreeSet<_> = store.lock().rows.keys().cloned().collect();
+            if truth.keys().eq(&ours) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
         let truth = arrive(&p, &store, &scope, &raw).await;
         assert_same(&store, &truth);
         assert_eq!(truth.len(), 12 * (round + 1), "none is missing");

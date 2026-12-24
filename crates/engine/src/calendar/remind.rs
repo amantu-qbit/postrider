@@ -18,8 +18,8 @@ use tokio::time::sleep;
 const MINUTE: Duration = Duration::from_secs(60);
 const HOUR: i64 = 60 * 60;
 const DAY: i64 = 24 * HOUR;
-/// Reminders are found this long before their events, in days.
-const AHEAD: i64 = 35;
+/// Reminders are found this long before their events, in days. None is set earlier (`MAX_BEFORE`).
+const AHEAD: i64 = 61;
 /// Whoever comes back after a holiday does not want to hear about all of it.
 const MISSED: i64 = DAY;
 const MAX_AT_ONCE: usize = 5;

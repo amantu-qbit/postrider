@@ -112,6 +112,8 @@ English and fifteen others, from Arabic to Turkish. [Help to improve them](docs/
 <div align="center">
 <br>
 <img src="docs/pictures/reading.png" width="880" alt="Reading a conversation in dark mode while writing a new message">
+<br><br>
+<img src="docs/pictures/calendar.png" width="880" alt="A week in the calendar, with several calendars side by side">
 </div>
 
 ## Private by design

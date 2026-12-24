@@ -442,3 +442,28 @@ fn nothing_remains_of_a_source_that_was_removed() {
         assert!(b.s.events_with_uid("1").await.unwrap().is_empty());
     });
 }
+
+#[test]
+fn an_event_that_could_not_move_stays_where_it_was() {
+    block_on(async {
+        for refused in [true, false] {
+            let b = bench().await;
+            b.hear(sent("1.ics", "1", "old")).await;
+            let id = b.only("1").await.id;
+            let new =
+                b.s.move_event(id, wanted(None, b.other, "2", "moved"))
+                    .await
+                    .unwrap();
+            if refused {
+                let changed = b.s.event(new).await.unwrap().changed;
+                assert!(b.s.event_refused(new, changed, None).await.unwrap());
+            } else {
+                // The other calendar is gone before the event has arrived there.
+                let left = vec![remote("a")];
+                b.s.reconcile_calendars(b.source, left).await.unwrap();
+            }
+            assert!(b.s.events_to_send(b.source).await.unwrap().is_empty());
+            assert_eq!(b.shown().await, ["old"]);
+        }
+    });
+}

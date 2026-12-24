@@ -431,17 +431,26 @@ impl<'a> Series<'a> {
         }
         // A day earlier, since clocks may have been changed in between.
         let first = place.wall(from.saturating_sub(DAY)).unwrap_or(start.local);
+        // Every date has to be found in the rules of the time zone, and a file can have a lot of them.
+        let cost = place.cost();
+        let mut rest = recur::Budget(budget.0 / cost);
         for rule in &rules {
             rule.run(
                 start.local,
                 first,
-                budget,
+                &mut rest,
                 |d| place.at(d),
                 |d| found(place.at(d)),
             );
         }
-        for date in moments(master, "RDATE") {
-            if found(self.zones.resolve(&date)).is_break() {
+        budget.0 = rest.0 * cost;
+        // Nobody has to write them in order, but `found` stops at the first that is too late.
+        let mut single: Vec<_> = moments(master, "RDATE")
+            .map(|date| self.zones.resolve(&date))
+            .collect();
+        single.sort_unstable();
+        for date in single {
+            if found(date).is_break() {
                 break;
             }
         }

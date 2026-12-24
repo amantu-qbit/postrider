@@ -74,6 +74,8 @@ struct State {
     next: Option<Instant>,
     /// When it was read last.
     last: Option<Instant>,
+    /// Calendars that the server did not mention, and since when. See `sync::doubted`.
+    missing: HashMap<String, Instant>,
 }
 
 impl Memory {

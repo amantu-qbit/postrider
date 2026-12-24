@@ -18,6 +18,8 @@ struct Asked {
     path: String,
     body: String,
     signed_in: bool,
+    /// The answer may be compressed.
+    gzip: bool,
 }
 type Answers = Arc<dyn Fn(&Asked) -> (u16, Vec<(&'static str, String)>, String) + Send + Sync>;
 
@@ -43,6 +45,10 @@ impl Fake {
                                 method: r.method().to_string(),
                                 path: r.uri().path().to_owned(),
                                 signed_in: r.headers().contains_key("authorization"),
+                                gzip: r
+                                    .headers()
+                                    .get("accept-encoding")
+                                    .is_some_and(|v| v.to_str().is_ok_and(|v| v.contains("gzip"))),
                                 body: String::from_utf8(
                                     r.into_body().collect().await.unwrap().to_bytes().to_vec(),
                                 )
@@ -275,4 +281,17 @@ async fn a_state_that_the_server_has_forgotten_leads_to_a_list() {
         .unwrap();
     assert!(news.changed.is_empty());
     assert_eq!(news.all.unwrap(), ["/cal/work/a.ics"]);
+}
+
+/// Apache writes `"1-gzip"`, and nginx `W/"1"`. No server takes either of them for its own `"1"`.
+#[tokio::test]
+async fn the_version_of_an_event_is_not_that_of_a_compressed_answer() {
+    let fake = Fake::start(Arc::new(|asked| {
+        let etag = if asked.gzip { "\"1-gzip\"" } else { "\"1\"" };
+        (200, vec![("etag", etag.into())], "BEGIN:VCALENDAR".into())
+    }))
+    .await;
+    let calendar = fake.calendar();
+    let event = fake.client().event(&calendar, "1.ics").await.unwrap();
+    assert_eq!(event.version.as_deref(), Some("\"1\""));
 }

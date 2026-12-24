@@ -620,7 +620,13 @@ impl CalendarProvider for CalDav {
             .as_str())?;
         let answer = self
             .client
-            .send("GET", &url, &[("accept", "text/calendar")], None)
+            // Web servers that compress an answer change its version, and refuse that one afterwards.
+            .send(
+                "GET",
+                &url,
+                &[("accept", "text/calendar"), ("accept-encoding", "identity")],
+                None,
+            )
             .await?
             .check()?;
         if answer.body.len() > MAX_EVENT {

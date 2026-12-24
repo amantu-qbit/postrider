@@ -12,7 +12,8 @@ use pr_mime::calendar::{CalendarFile, Merged};
 use pr_store::{Pending, ServerEvent, StoredCalendar, StoredEvent, StoredSource};
 use pr_types::api::AppEvent;
 use pr_types::{
-    ApiError, CalendarProvider, Error, ErrorKind, EventBody, EventChange, RemoteEvent, Result,
+    ApiError, CalendarProvider, Error, ErrorKind, EventBody, EventChange, RemoteCalendar,
+    RemoteEvent, Result,
 };
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -25,6 +26,8 @@ pub(super) const OLD: Duration = Duration::from_secs(60);
 /// After an error; doubled each time.
 const RETRY: Duration = Duration::from_secs(60);
 const RETRY_LONGEST: Duration = Duration::from_secs(60 * 60);
+/// How long a server has to go on not mentioning a calendar, if a lot would be lost with it.
+const DOUBT: Duration = Duration::from_secs(9 * 60);
 /// The same for a single event, in seconds.
 const WAIT: i64 = 30;
 const WAIT_LONGEST: i64 = 60 * 60;
@@ -111,6 +114,20 @@ async fn one(s: &Arc<Session>, source: StoredSource) {
     s.send(AppEvent::CalendarsChanged);
 }
 
+/// Leaves in `doubted` what has been missing for less than `long`.
+fn doubt(
+    missing: &mut HashMap<String, Instant>,
+    doubted: &mut Vec<RemoteCalendar>,
+    now: Instant,
+    long: Duration,
+) {
+    missing.retain(|id, _| doubted.iter().any(|c| c.remote_id == *id));
+    doubted.retain(|c| {
+        let since = *missing.entry(c.remote_id.clone()).or_insert(now);
+        now.duration_since(since) < long
+    });
+}
+
 fn finish(
     state: &mut State,
     error: Option<Error>,
@@ -155,17 +172,27 @@ async fn pass(s: &Arc<Session>, source: &StoredSource) -> Result<()> {
         here: here(),
     };
     work.send(false).await?;
-    let calendars = provider.calendars().await?;
+    let mut calendars = provider.calendars().await?;
     // What the server says about each of them as a whole, before anything is read.
     let seen: HashMap<_, _> = calendars
         .iter()
         .filter_map(|c| Some((c.remote_id.clone(), c.version.clone()?)))
         .collect();
+    let doubted = work.doubted(&calendars).await?;
+    let kept: HashSet<_> = doubted.iter().map(|c| c.remote_id.clone()).collect();
+    calendars.extend(doubted);
+    let lost = work.lost_with(&calendars).await?;
     if s.store.reconcile_calendars(source.id, calendars).await? {
         s.send(AppEvent::CalendarsChanged);
         s.send(AppEvent::EventsChanged);
     }
-    work.read(&seen).await?;
+    for title in lost {
+        s.send(AppEvent::EventFailed {
+            title,
+            error: Error::not_found("This calendar no longer exists").into(),
+        });
+    }
+    work.read(&seen, &kept).await?;
     work.send(true).await?;
     s.store.calendar_source_synced(source.id).await
 }
@@ -280,6 +307,55 @@ impl Work<'_> {
             self.changed();
         }
         Ok(())
+    }
+
+    /// Calendars that stay for now although the server did not mention them. A single answer with something
+    /// missing must not take unsent changes away, nor everything at once.
+    async fn doubted(&self, now: &[RemoteCalendar]) -> Result<Vec<RemoteCalendar>> {
+        let mut missing = self.s.store.calendars().await?;
+        missing.retain(|c| {
+            c.source_id == self.source.id && !now.iter().any(|n| n.remote_id == c.remote_id)
+        });
+        let mut doubted = Vec::new();
+        for c in missing {
+            if now.is_empty() || !self.s.store.unsent_events(c.id).await?.is_empty() {
+                doubted.push(RemoteCalendar {
+                    remote_id: c.remote_id,
+                    name: c.name,
+                    color: c.color,
+                    writable: c.writable,
+                    version: None,
+                    is_default: c.is_default,
+                    schedules: c.schedules,
+                });
+            }
+        }
+        let mut all = self.s.calendar.states();
+        if let Some(state) = all.get_mut(&self.source.id) {
+            let (at, long) = (Instant::now(), self.s.pace(DOUBT));
+            doubt(&mut state.missing, &mut doubted, at, long);
+        }
+        Ok(doubted)
+    }
+
+    /// The titles of changes that can never be sent, because the server does not have their calendars any
+    /// more (K4).
+    async fn lost_with(&self, now: &[RemoteCalendar]) -> Result<Vec<String>> {
+        let all = self.s.store.calendars().await?;
+        let own = all.iter().filter(|c| c.source_id == self.source.id);
+        let mut waiting = Vec::new();
+        for calendar in own.filter(|c| !now.iter().any(|n| n.remote_id == c.remote_id)) {
+            waiting.extend(self.s.store.unsent_events(calendar.id).await?);
+        }
+        if waiting.is_empty() {
+            return Ok(Vec::new());
+        }
+        let here = self.here.clone();
+        compute(move || {
+            let titles = waiting.iter().map(|e| title_of(e.text(), here.clone()));
+            titles.collect()
+        })
+        .await
     }
 
     fn changed(&self) {
@@ -432,7 +508,8 @@ impl Work<'_> {
 
     // ── Reading ──
 
-    async fn read(&self, seen: &HashMap<String, String>) -> Result<()> {
+    /// `kept`: what the server did not mention, so there is nothing to be asked about it.
+    async fn read(&self, seen: &HashMap<String, String>, kept: &HashSet<String>) -> Result<()> {
         let waiting = self.s.store.events_to_send(self.source.id).await?;
         let calendars = self.s.store.calendars().await?;
         let mut first_error = None;
@@ -444,7 +521,7 @@ impl Work<'_> {
             let seen = seen.get(&calendar.remote_id);
             let is_same =
                 calendar.state.is_some() && seen.is_some() && calendar.version.as_ref() == seen;
-            if !is_wanted || is_same {
+            if !is_wanted || is_same || kept.contains(&calendar.remote_id) {
                 continue;
             }
             match self.read_calendar(calendar, seen).await {
@@ -666,5 +743,31 @@ mod tests {
         };
         finish(&mut state, None, None, |d| d);
         assert!(state.next.is_none() && !state.again);
+    }
+
+    #[test]
+    fn a_calendar_has_to_be_missing_for_a_while() {
+        let named = |id: &str| RemoteCalendar {
+            remote_id: id.into(),
+            name: id.into(),
+            color: None,
+            writable: true,
+            version: None,
+            is_default: false,
+            schedules: false,
+        };
+        let (mut missing, start) = (HashMap::new(), Instant::now());
+        let mut left = |minutes: u64, ids: &[&str]| {
+            let mut all: Vec<_> = ids.iter().map(|id| named(id)).collect();
+            let now = start + Duration::from_secs(minutes * 60);
+            doubt(&mut missing, &mut all, now, DOUBT);
+            all.into_iter().map(|c| c.remote_id).collect::<Vec<_>>()
+        };
+        assert_eq!(left(0, &["a"]), ["a"]);
+        assert_eq!(left(5, &["a", "b"]), ["a", "b"]);
+        assert_eq!(left(10, &["a", "b"]), ["b"]);
+        // Mentioned again, it begins anew.
+        assert!(left(11, &[]).is_empty());
+        assert_eq!(left(20, &["b"]), ["b"]);
     }
 }

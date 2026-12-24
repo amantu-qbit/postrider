@@ -5,7 +5,7 @@ use super::{here, own_addresses, time_of};
 use crate::compute::compute;
 use crate::session::Session;
 use jiff::tz::TimeZone;
-use pr_mime::calendar::{Budget, CalendarFile, Happening};
+use pr_mime::calendar::{Budget, CalendarFile, Happening, Merged};
 use pr_store::{Pending, ShownEvent, StoredEvent, WantedEvent};
 use pr_types::api::{
     AppEvent, DeleteEventReq, EventDetail, EventFields, EventListReq, EventPage, EventRef,
@@ -42,8 +42,11 @@ pub(super) struct Undo {
 enum Step {
     /// It did not exist before.
     Created(EventId),
-    /// It was like this before.
-    Changed(WantedEvent),
+    /// It was like this before. `made`: what the change has made of it, unless it was deleted.
+    Changed {
+        was: WantedEvent,
+        made: Option<String>,
+    },
     /// It was in another calendar, where it was like this.
     Moved { was: WantedEvent, is: EventId },
 }
@@ -420,8 +423,9 @@ async fn change(
             let id = s.store.move_event(at.event_id, wanted).await?;
             (id, Step::Moved { was, is: id })
         } else {
+            let made = Some(wanted.text.clone());
             let id = s.store.save_event(wanted).await?;
-            (id, Step::Changed(was))
+            (id, Step::Changed { was, made })
         };
         let undo = remember(s, step);
         tell(s, &[target.source_id, calendar.source_id]);
@@ -457,13 +461,14 @@ pub(crate) async fn delete(s: &Arc<Session>, req: DeleteEventReq) -> Result<Even
             Ok::<_, Error>((rest, was))
         });
         let (rest, was) = made.await??;
+        let made = rest.as_ref().map(|r| r.text.clone());
         match rest {
             Some(rest) => {
                 s.store.save_event(rest).await?;
             }
             None => s.store.delete_event(id).await?,
         }
-        let undo = remember(s, Step::Changed(was));
+        let undo = remember(s, Step::Changed { was, made });
         tell(s, &[calendar.source_id]);
         Ok(EventSaved {
             event: req.event,
@@ -483,7 +488,7 @@ pub(crate) async fn undo(s: &Arc<Session>, req: UndoEventReq) -> Result<()> {
             let all = s.calendar.undo.lock();
             all.unwrap_or_else(PoisonError::into_inner).take(req.undo)
         };
-        let step = step.ok_or_else(|| Error::not_found("This can no longer be undone"))?;
+        let step = step.ok_or_else(no_way_back)?;
         let mut sources = Vec::new();
         let mut touches = Vec::new();
         match step {
@@ -491,7 +496,18 @@ pub(crate) async fn undo(s: &Arc<Session>, req: UndoEventReq) -> Result<()> {
                 touches.push(s.store.event(id).await?.calendar_id);
                 s.store.delete_event(id).await?;
             }
-            Step::Changed(was) => {
+            Step::Changed { was, made } => {
+                let now = match was.id {
+                    Some(id) => s.store.event(id).await.ok(),
+                    None => None,
+                };
+                let now = now.filter(|e| e.pending != Pending::Delete);
+                let was = match (made, now) {
+                    (Some(made), Some(now)) => {
+                        compute(move || back(was, &made, now.text(), &here())).await??
+                    }
+                    _ => was,
+                };
                 touches.push(was.calendar_id);
                 s.store.save_event(was).await?;
             }
@@ -508,6 +524,28 @@ pub(crate) async fn undo(s: &Arc<Session>, req: UndoEventReq) -> Result<()> {
         Ok(())
     })
     .await
+}
+
+/// What an event has to be for the user's change to be undone. Others may have changed it since, and that
+/// stays. `made`: what the change had made of `was`. `is`: what it is now.
+fn back(was: WantedEvent, made: &str, is: &str, here: &TimeZone) -> Result<WantedEvent> {
+    if made == is {
+        return Ok(was);
+    }
+    let parse = |text: &str| CalendarFile::parse(text, here.clone());
+    let (Some(old), Some(made), Some(is)) = (parse(&was.text), parse(made), parse(is)) else {
+        return Ok(was);
+    };
+    match CalendarFile::merge(&made, &old, &is) {
+        Merged::Both(file) => Ok(new_wanted(was.id, was.calendar_id, &file)),
+        // Only written in another way by the server.
+        Merged::Clash if made.data() == is.data() => Ok(was),
+        Merged::Clash => Err(no_way_back()),
+    }
+}
+
+fn no_way_back() -> Error {
+    Error::not_found("This can no longer be undone")
 }
 
 /// `events.settle`
@@ -546,6 +584,27 @@ mod tests {
             undo.add(Step::Created(EventId(n)));
         }
         assert!(undo.take(old).is_none() && undo.steps.len() == MAX_UNDO);
+    }
+
+    #[test]
+    fn undoing_a_change_leaves_what_others_have_done_since() {
+        let text = |title: &str, place: &str| {
+            format!(
+                "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:1\r\n\
+                 DTSTART:20260105T100000Z\r\nSUMMARY:{title}\r\nLOCATION:{place}\r\n\
+                 END:VEVENT\r\nEND:VCALENDAR\r\n"
+            )
+        };
+        let undone = |is: &str| {
+            let file = CalendarFile::parse(&text("A", "x"), TimeZone::UTC).unwrap();
+            let was = new_wanted(Some(EventId(1)), CalendarId(1), &file);
+            back(was, &text("B", "x"), is, &TimeZone::UTC).map(|w| w.text)
+        };
+        assert_eq!(undone(&text("B", "x")).unwrap(), text("A", "x"));
+        let both = undone(&text("B", "y")).unwrap();
+        assert!(both.contains("SUMMARY:A") && both.contains("LOCATION:y"));
+        // Now it is somebody else's title.
+        assert!(undone(&text("C", "x")).is_err());
     }
 
     #[test]
