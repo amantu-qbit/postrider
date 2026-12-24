@@ -89,6 +89,9 @@ jobs:
         working-directory: ui
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: sudo testbed/up && testbed/check
+      - name: What the mail servers say
+        if: failure()
+        run: sudo tail -n 40 testbed/run/log/*.log || true
       # Without these two, a test whose server or tool is missing is skipped instead of failing.
       - run: cargo test --workspace --locked --no-fail-fast
         env:

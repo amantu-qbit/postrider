@@ -71,11 +71,18 @@ def user(store):
 
 
 def eventually(what, seconds=10):
-    """Calls `what` until it returns something true."""
+    """Calls `what` until it returns something true. A connection may break: the servers have only just started."""
     end = time.monotonic() + seconds
-    while not (result := what()) and time.monotonic() < end:
+    while True:
+        try:
+            result = what()
+        except (imaplib.IMAP4.abort, OSError):
+            if time.monotonic() >= end:
+                raise
+            result = None
+        if result or time.monotonic() >= end:
+            return result
         time.sleep(0.02)
-    return result
 
 
 def b64(data):
