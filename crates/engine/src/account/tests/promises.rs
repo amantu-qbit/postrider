@@ -170,11 +170,12 @@ fn what_is_handed_over_again_is_there_once_and_new_once() {
             let syncs = b.server.count(Call::Sync);
             b.server.offline(false);
             b.account().wake();
+            // After the third time all the mail is there, but not yet the state that covers it.
+            b.until("it has been tried again", async || {
+                b.server.count(Call::Sync) >= syncs + 4
+            })
+            .await;
             b.settled().await;
-            assert!(
-                b.server.count(Call::Sync) >= syncs + 4,
-                "{style:?}: it was not tried again"
-            );
             assert_eq!(b.inbox().await.len(), 9, "{style:?}");
             let mailboxes = b.session.store.mailboxes().await.unwrap();
             let inbox = mailboxes

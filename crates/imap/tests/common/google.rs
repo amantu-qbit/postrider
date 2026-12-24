@@ -269,6 +269,23 @@ impl World {
         }
     }
 
+    /// Whether it is marked as deleted in this folder.
+    pub fn is_marked(&self, folder: &str, id: u64) -> bool {
+        let uid = self.uid(folder, id);
+        uid.is_some_and(|uid| self.folders[folder].deleted.contains(&uid))
+    }
+
+    pub fn mark(&mut self, folder: &str, id: u64, on: bool) {
+        let uid = self.uid(folder, id).unwrap();
+        let deleted = &mut self.folders.get_mut(folder).unwrap().deleted;
+        if on {
+            deleted.insert(uid);
+        } else {
+            deleted.remove(&uid);
+        }
+        self.settle(id);
+    }
+
     pub fn delete(&mut self, id: u64) {
         self.mails.remove(&id);
         self.settle(id);

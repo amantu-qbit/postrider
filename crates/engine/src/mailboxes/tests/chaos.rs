@@ -290,19 +290,18 @@ async fn wild(style: Style, seed: u64, steps: usize) {
     }
     // Nothing goes on that should have ended.
     for m in b.session.store.mailboxes().await.unwrap() {
-        let view = View::Mailbox { mailbox_id: m.id };
-        let page = crate::lists::list(
-            &b.session,
-            ListReq {
-                view,
+        // The last piece may just be on its way.
+        b.until(&format!("{} is complete", m.name), async || {
+            let req = ListReq {
+                view: View::Mailbox { mailbox_id: m.id },
                 offset: 0,
                 limit: 1,
                 preview: true,
-            },
-        )
-        .await
-        .unwrap();
-        assert_eq!(page.coverage, Coverage::Complete, "{}", m.name);
+            };
+            let page = crate::lists::list(&b.session, req).await.unwrap();
+            page.coverage == Coverage::Complete
+        })
+        .await;
     }
 }
 

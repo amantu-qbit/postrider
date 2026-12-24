@@ -809,6 +809,13 @@ impl FakeServer {
                 }
             }
             RemoteOp::SetLabels { refs, add, remove } => {
+                // Nobody puts mail where nothing is, for example under a name that has changed in the meantime.
+                if add
+                    .iter()
+                    .any(|l| !l.starts_with("kw:") && !w.boxes.contains_key(l))
+                {
+                    return Err(broken(ErrorKind::NotFound));
+                }
                 for (_, id) in on(w, refs)? {
                     let seq = w.seq;
                     if let Some(m) = w.messages.get_mut(&id) {

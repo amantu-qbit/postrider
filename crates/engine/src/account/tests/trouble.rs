@@ -218,6 +218,39 @@ fn a_refusal_that_looks_like_a_wrong_password_concerns_one_mailbox() {
     });
 }
 
+/// The two together once kept mail away for two hours: each lost connection was counted as a wrong password.
+#[test]
+fn a_refusal_after_a_long_time_offline_is_the_first_one() {
+    run(async {
+        let mut b = with_letters(Style::Folders, 1).await;
+        b.server.offline(true);
+        b.account().sync_now();
+        let failures = b.server.count(Call::Verify) + 8;
+        b.until("it has tried often", async || {
+            b.server.count(Call::Verify) >= failures
+        })
+        .await;
+        b.server.fault(Call::Verify, Fault::Before(ErrorKind::Auth));
+        b.server.offline(false);
+        b.server.deliver("INBOX", letter(2));
+        b.until("the user is asked", async || {
+            b.account()
+                .status()
+                .error
+                .is_some_and(|e| e.kind == ErrorKind::Auth)
+        })
+        .await;
+        let refused = std::time::Instant::now();
+        b.settled().await;
+        // An hour is 18 s here.
+        assert!(
+            refused.elapsed() < std::time::Duration::from_secs(6),
+            "{:?}",
+            refused.elapsed()
+        );
+    });
+}
+
 #[test]
 fn an_inbox_that_cannot_be_read_is_reported_and_the_rest_goes_on() {
     run(async {

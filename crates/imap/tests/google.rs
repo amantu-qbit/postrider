@@ -8,6 +8,7 @@ use common::{
     google::{ENGLISH, GERMAN, Google, Names, Place, World},
     id_of, in_time, mail,
 };
+use pr_testbed::lag::{Fault, Lag, Side};
 use pr_types::*;
 use std::collections::BTreeSet;
 
@@ -711,6 +712,57 @@ async fn drafts() {
             client.catch_up().await;
             compare(&client, &google.world());
         }
+    })
+    .await;
+}
+
+/// The connection is lost when messages in Spam are marked as deleted and not removed yet. The next sync takes them for
+/// deleted, so nobody asks for it again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_deletion_that_was_interrupted_is_finished() {
+    in_time(async {
+        let google = Google::new(ENGLISH);
+        let lag = Lag::to(("127.0.0.1", google.port));
+        let client = client(lag.port());
+        let ids = fill(&mut google.world(), 0..5, &[], &[]);
+        let spam = google.world().spam_folder();
+        for id in &ids {
+            google.world().move_to(*id, Place::Spam);
+        }
+        client.everything().await;
+        // Another program deletes in its own time.
+        google.world().mark(&spam, ids[4], true);
+
+        lag.inject(Fault::after_text(
+            Side::Client,
+            "+FLAGS.SILENT (\\Deleted)\r\n",
+        ));
+        let op = RemoteOp::Delete {
+            refs: refs(&client, 0..4),
+        };
+        let e = client.provider.apply(op, false).await.unwrap_err();
+        assert_eq!(e.kind, ErrorKind::Network);
+        assert_eq!(lag.fired(), 1);
+        // The server may still be reading.
+        while !google.world().is_marked(&spam, ids[3]) {
+            tokio::time::sleep(std::time::Duration::from_millis(2)).await;
+        }
+        assert_eq!(google.world().mails.len(), 5);
+        // On the web somebody changes their mind about one of them.
+        google.world().mark(&spam, ids[3], false);
+
+        client.catch_up().await;
+        let there: Vec<u64> = google.world().mails.keys().copied().collect();
+        assert_eq!(there, [ids[3], ids[4]]);
+        let known = (0..5).filter(|n| {
+            client
+                .store
+                .find(&id_of(*n))
+                .iter()
+                .any(|(_, r)| r.at.is_some())
+        });
+        assert_eq!(known.collect::<Vec<_>>(), [3]);
+        assert_eq!(google.world().complaints, Vec::<String>::new());
     })
     .await;
 }

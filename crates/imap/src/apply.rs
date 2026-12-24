@@ -19,7 +19,7 @@ mod moves;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use moves::purge;
+pub(crate) use moves::{finish, purge};
 
 use crate::{
     facts::Facts,

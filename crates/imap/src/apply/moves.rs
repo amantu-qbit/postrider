@@ -220,6 +220,44 @@ async fn present(s: &mut Session, uids: &UidSet) -> Result<UidSet> {
 
 /// Removes messages from the open mailbox for good. Returns those that existed.
 pub(crate) async fn purge(s: &mut Session, facts: &Facts, uids: &UidSet) -> Result<UidSet> {
+    let removal = facts.removal(here(s), uids);
+    let result = mark_and_remove(s, facts, uids).await;
+    if s.is_clean() {
+        removal.answered();
+    }
+    result
+}
+
+/// Removes what we had marked in this mailbox when the connection was lost. Only what still bears the mark: the server may
+/// not have got it, or somebody may have taken it back. To be done after a sync, never before: what was marked too late for the
+/// sync to see is still there for the store, which asks for it again.
+pub(crate) async fn finish(s: &mut Session, facts: &Facts, mailbox: &str) -> Result<()> {
+    let Some((place, uids)) = facts.unfinished(mailbox) else {
+        return Ok(());
+    };
+    let result = remove_marked(s, facts, &place, &uids).await;
+    if s.is_clean() {
+        facts.finished(&place, &uids);
+    }
+    result
+}
+
+async fn remove_marked(s: &mut Session, facts: &Facts, place: &Place, uids: &UidSet) -> Result<()> {
+    enter(s, place).await?;
+    if s.caps.has_or_rev2("UIDPLUS") {
+        let commands: Vec<Command> = parts(uids, TOGETHER)
+            .map(|(_, some)| Command::new(format!("UID EXPUNGE {some}")))
+            .collect();
+        let outcomes = s.run(&commands, LONG, &mut |_, _| {}).await?;
+        if !outcomes.iter().any(|o| matches!(o, Err(r) if r.bad)) {
+            return Ok(());
+        }
+        s.give_up("UIDPLUS");
+    }
+    expunge_ours(s, facts, uids).await
+}
+
+async fn mark_and_remove(s: &mut Session, facts: &Facts, uids: &UidSet) -> Result<UidSet> {
     let by_uid = s.caps.has_or_rev2("UIDPLUS");
     if !by_uid {
         remember(s, facts, uids);
@@ -370,6 +408,15 @@ pub(super) async fn empty(
 
 /// Removes many messages, without a word about each.
 async fn wipe(s: &mut Session, facts: &Facts, uids: &UidSet) -> Result<()> {
+    let removal = facts.removal(here(s), uids);
+    let result = mark_and_remove_many(s, facts, uids).await;
+    if s.is_clean() {
+        removal.answered();
+    }
+    result
+}
+
+async fn mark_and_remove_many(s: &mut Session, facts: &Facts, uids: &UidSet) -> Result<()> {
     let by_uid = s.caps.has_or_rev2("UIDPLUS");
     if !by_uid {
         remember(s, facts, uids);

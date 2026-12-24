@@ -39,6 +39,8 @@ struct Inner {
     doomed: HashMap<(Place, u32), String>,
     /// Messages that we have marked as deleted on a server that cannot remove them by name.
     marked: HashMap<Place, UidSet>,
+    /// Messages that were being removed when the connection was lost.
+    unfinished: HashMap<Place, Unfinished>,
     /// Messages whose flags we have changed in mailboxes without mod-sequences, since these were compared.
     own: HashMap<Place, UidSet>,
 }
@@ -47,8 +49,44 @@ struct Inner {
 const MOST_DOOMED: usize = 2000;
 /// Mailboxes in which something was marked and not removed at once.
 const MOST_MARKED: usize = 100;
+/// Mailboxes in which removing messages was interrupted.
+const MOST_UNFINISHED: usize = 100;
+/// A server that ends the connection over them so often will not remove them.
+const MOST_TRIES: u32 = 3;
 /// Mailboxes in which flags were changed and not compared since.
 const MOST_OWN: usize = 1000;
+
+#[derive(Debug, Default)]
+struct Unfinished {
+    uids: UidSet,
+    /// Attempts to finish.
+    tries: u32,
+}
+
+/// Messages that are being removed. Unless it hears that the server has answered, it remembers them when it is
+/// dropped, also if nobody waits for the end any more.
+pub(crate) struct Removal<'a> {
+    facts: &'a Facts,
+    place: Option<Place>,
+    uids: &'a UidSet,
+}
+
+impl Removal<'_> {
+    /// The server has said what became of them.
+    pub fn answered(mut self) {
+        if let Some(place) = self.place.take() {
+            self.facts.finished(&place, self.uids);
+        }
+    }
+}
+
+impl Drop for Removal<'_> {
+    fn drop(&mut self) {
+        if let Some(place) = self.place.take() {
+            self.facts.interrupted(place, self.uids);
+        }
+    }
+}
 
 /// The connection was lost while messages were fetched. When that happens again and again at the
 /// same place, one of them may be the reason.
@@ -292,6 +330,49 @@ impl Facts {
         self.lock().marked.remove(place);
     }
 
+    /// These messages are about to be marked and removed. If only the first happens, the next sync takes them for
+    /// deleted. Then nobody asks for it a second time, and they would stay on the server for ever.
+    pub fn removal<'a>(&'a self, place: Option<Place>, uids: &'a UidSet) -> Removal<'a> {
+        Removal {
+            facts: self,
+            place,
+            uids,
+        }
+    }
+
+    fn interrupted(&self, place: Place, uids: &UidSet) {
+        let unfinished = &mut self.lock().unfinished;
+        if unfinished.len() >= MOST_UNFINISHED && !unfinished.contains_key(&place) {
+            unfinished.clear();
+        }
+        let u = unfinished.entry(place).or_default();
+        u.uids = union(std::mem::take(&mut u.uids), uids);
+    }
+
+    /// There is nothing left to do for these.
+    pub fn finished(&self, place: &Place, uids: &UidSet) {
+        let unfinished = &mut self.lock().unfinished;
+        if let Some(u) = unfinished.get_mut(place) {
+            u.uids = u.uids.difference(uids);
+            if u.uids.is_empty() {
+                unfinished.remove(place);
+            }
+        }
+    }
+
+    /// What was not finished in this mailbox, for another try. After some there is none.
+    pub fn unfinished(&self, mailbox: &str) -> Option<(Place, UidSet)> {
+        let unfinished = &mut self.lock().unfinished;
+        let place = unfinished.keys().find(|p| p.mailbox == mailbox)?.clone();
+        let u = unfinished.get_mut(&place)?;
+        u.tries = u.tries.saturating_add(1);
+        let uids = u.uids.clone();
+        if u.tries >= MOST_TRIES {
+            unfinished.remove(&place);
+        }
+        Some((place, uids))
+    }
+
     /// We have changed the flags of these messages. The store knows what they are now, but the numbers in the state of
     /// the mailbox, which stand for the flags, do not. If another device takes the change back, the numbers are
     /// right again, and nobody would notice. A mailbox with such messages is compared when it is asked about next, so
@@ -383,5 +464,26 @@ mod tests {
         assert_eq!(f.status("a"), Some(s(Some(2), Some(9), None)));
         f.retain(&HashSet::from(["b"]));
         assert_eq!(f.status("a"), None);
+    }
+
+    #[test]
+    fn removals_are_remembered_until_the_server_has_answered() {
+        let f = Facts::default();
+        let place = |mailbox: &str| Place {
+            mailbox: mailbox.into(),
+            uidvalidity: 5,
+        };
+        let set = |uids: &[u32]| uids.iter().copied().collect::<UidSet>();
+        let left = |mailbox| f.unfinished(mailbox).map(|(_, uids)| uids);
+        f.removal(Some(place("a")), &set(&[1, 2])).answered();
+        assert_eq!(left("a"), None);
+        drop(f.removal(Some(place("a")), &set(&[1, 2])));
+        drop(f.removal(Some(place("a")), &set(&[2, 3])));
+        assert_eq!((left("a"), left("b")), (Some(set(&[1, 2, 3])), None));
+        // The second attempt of the operation has worked for some.
+        f.removal(Some(place("a")), &set(&[1, 3])).answered();
+        assert_eq!(left("a"), Some(set(&[2])));
+        // The last try.
+        assert_eq!((left("a"), left("a")), (Some(set(&[2])), None));
     }
 }

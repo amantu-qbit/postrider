@@ -133,9 +133,8 @@ impl Worker {
         if self.account.was_woken() {
             self.account.trim().await;
         }
-        let refused = std::mem::take(&mut self.refused);
         self.connect().await?;
-        self.lets_us_in |= refused;
+        self.lets_us_in |= std::mem::take(&mut self.refused);
         self.busy_since = Some(Instant::now());
         self.account.status.phase(SyncPhase::Syncing);
         self.load_scopes().await?;
@@ -176,7 +175,8 @@ impl Worker {
             self.account.coverage_changed(&self.session, Some(&error));
         }
         self.busy_since = None;
-        self.refused = refuses_us(error.kind);
+        // If the line is lost before the next connection, it is not forgotten.
+        self.refused |= refuses_us(error.kind);
         if error.kind == ErrorKind::RateLimited {
             self.plan.ask_less();
         }

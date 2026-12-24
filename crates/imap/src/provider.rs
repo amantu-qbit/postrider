@@ -90,7 +90,14 @@ impl ImapProvider {
         if backwards {
             Ok((SyncReport::default(), sync::backfill(job).await?))
         } else {
-            Ok((sync::sync(job).await?, BackfillReport::default()))
+            let report = sync::sync(job).await?;
+            // The store may just have been told that messages are gone which are only marked.
+            if !report.more
+                && let Err(e) = apply::finish(lease.session(), &self.facts, &mailbox).await
+            {
+                tracing::debug!(kind = ?e.kind, "messages that are marked as deleted could not be removed");
+            }
+            Ok((report, BackfillReport::default()))
         }
     }
 }

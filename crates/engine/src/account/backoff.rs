@@ -81,21 +81,34 @@ pub(super) fn refuses_us(kind: ErrorKind) -> bool {
 
 /// Counts failures in a row.
 #[derive(Debug, Default, Clone)]
-pub(crate) struct Backoff(u32);
+pub(crate) struct Backoff {
+    /// Those that say nothing about whether we are let in.
+    others: u32,
+    /// Refusals count on their own: a line that was lost ten times has not refused a password ten times, and one
+    /// refusal after that must not keep mail away for hours.
+    refusals: u32,
+}
 
 impl Backoff {
     /// It worked. The next failure is the first one again.
     pub fn reset(&mut self) {
-        self.0 = 0;
+        *self = Self::default();
     }
     /// So many in a row.
     pub fn times(&self) -> u32 {
-        self.0
+        self.others.saturating_add(self.refusals)
     }
 
     /// How long to wait after this failure.
     pub fn failed(&mut self, error: &Error, patience: Patience) -> Duration {
-        let wait = self.in_vain(patience);
+        let wait = Self::next(
+            if refuses_us(error.kind) {
+                &mut self.refusals
+            } else {
+                &mut self.others
+            },
+            patience,
+        );
         error
             .retry_after
             .map_or(wait, |r| wait.max(r.min(LONGEST_RETRY_AFTER)))
@@ -103,8 +116,12 @@ impl Backoff {
 
     /// The same after an attempt that has not led anywhere, though nothing went wrong.
     pub fn in_vain(&mut self, patience: Patience) -> Duration {
-        let wait = patience.wait(self.0);
-        self.0 = self.0.saturating_add(1);
+        Self::next(&mut self.others, patience)
+    }
+
+    fn next(times: &mut u32, patience: Patience) -> Duration {
+        let wait = patience.wait(*times);
+        *times = times.saturating_add(1);
         // Spread, so that not everybody comes back in the same second after a server has restarted.
         Duration::from_secs(wait).mul_f64(rand::random_range(0.75..1.25))
     }
@@ -127,6 +144,23 @@ mod tests {
         assert!(w[0] <= 1 && w[1] <= 3 && w[2] <= 5, "{w:?}");
         assert!(w[9..].iter().all(|s| (225..=375).contains(s)), "{w:?}");
         assert!(waits(ErrorKind::Network, 80).iter().all(|s| *s <= 375));
+    }
+
+    #[test]
+    fn a_bad_line_does_not_count_as_a_wrong_password() {
+        let mut b = Backoff::default();
+        let mut wait = |kind: ErrorKind| {
+            let e = Error::new(kind, "x");
+            b.failed(&e, Patience::with(&e)).as_secs()
+        };
+        for _ in 0..10 {
+            wait(ErrorKind::Network);
+        }
+        assert!(wait(ErrorKind::Auth) <= 375);
+        // A password that stays wrong is not tried more often because the line is bad, too.
+        assert!(wait(ErrorKind::Network) >= 225);
+        assert!(wait(ErrorKind::Auth) >= 1350);
+        assert_eq!(b.times(), 13);
     }
 
     #[test]

@@ -238,6 +238,40 @@ async fn marks_of_an_interrupted_attempt() {
     );
 }
 
+/// After a sync there may be nobody left who asks for it a second time.
+#[tokio::test]
+async fn what_was_interrupted_is_finished() {
+    let find = "C: %a UID SEARCH DELETED\nS: * SEARCH 3 4\nS: %a OK\nC: %a EXPUNGE\nS: %a OK";
+    let unknown = format!("C: %a UID EXPUNGE 3:4\nS: %a BAD what?\n{find}");
+    for (caps, rest) in [
+        (
+            "UIDPLUS",
+            "C: %a UID EXPUNGE 3:4\nS: * 3 EXPUNGE\nS: * 3 EXPUNGE\nS: %a OK",
+        ),
+        ("UIDPLUS", "C: %a UID EXPUNGE 3:4\nS: %a NO not now"),
+        ("UIDPLUS", unknown.as_str()),
+        ("", find),
+    ] {
+        let facts = Facts::default();
+        let cut = format!("{WORK}C: %a UID STORE 3:4 +FLAGS.SILENT (\\Deleted)\nS: %a OK");
+        let op = RemoteOp::Delete { refs: work([3, 4]) };
+        assert!(run_with(&facts, caps, &[cut], op, false).await.0.is_err());
+
+        let hello = format!("S: * PREAUTH [CAPABILITY IMAP4rev1 {caps}] ready\n");
+        let server = Scripted::new(&[&format!("{hello}{WORK}{rest}")]);
+        let mut s = connector(server.port, password("secret"))
+            .open()
+            .await
+            .unwrap();
+        // Nothing is said to the server about other mailboxes, or a second time.
+        for mailbox in ["Old", "Work", "Work"] {
+            moves::finish(&mut s, &facts, mailbox).await.unwrap();
+        }
+        drop(s);
+        server.finish();
+    }
+}
+
 /// The program itself was ended before what was marked could be removed, so all it knows is that there was an
 /// attempt. One of the copies is where it was to go. Somebody has moved the other one on, and would not want to
 /// see it twice.
