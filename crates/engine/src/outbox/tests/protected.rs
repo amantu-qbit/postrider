@@ -165,9 +165,17 @@ fn a_secret_goes_to_everybody_or_nobody_and_no_copy_says_who_is_hidden() {
             let raw = b.server.raw(filed[0].id).unwrap();
             assert_eq!(pr_mime::parse_headers(&raw).bcc[0].email, BOB);
             let store = &b.session.store;
-            let all = store.messages_after(Some(b.id), None, MessageId(0), 10);
-            let own = all.await.unwrap();
-            assert_eq!(own.len(), 1);
+            let own = || async {
+                let all = store.messages_after(Some(b.id), None, MessageId(0), 10);
+                all.await.unwrap()
+            };
+            // On a slow computer the draft was uploaded in the meantime, and goes away a little later.
+            b.until("only what was sent is left", || async {
+                own().await.len() == 1
+            })
+            .await;
+            assert!(b.server.messages("Drafts").is_empty());
+            let own = own().await;
             let body = opened(&b.session, own[0]).await;
             assert!(body.html.contains(SECRET) && body.security.decrypted);
         }
