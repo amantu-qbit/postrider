@@ -59,6 +59,11 @@ it, and nothing was sent twice.
 40 MB for the core at rest, 5 ms for a page of the list, 100 ms from the server's announcement of a message to the
 screen. `testbed/bench` measures it.
 
+Measured for 0.2.0 on Linux, with mail servers on the same computer and 200 messages in each account: 45 MB at rest with
+one account, 51 MB with five. From adding an account to a full first page of mail: 0.08 s over JMAP, 0.22 s over IMAP. The
+window is not part of that. `cargo test --profile bench-fast -p pr-engine --test real measuring:: -- --ignored
+--nocapture --test-threads 1` repeats it.
+
 ## Known gaps
 
 * **Tried with real servers, not yet with the big providers.** The tests run against Dovecot, Postfix, Stalwart and

@@ -4,7 +4,7 @@
 
 use crate::testing::Bench;
 use crate::testing::server::{Call, FakeServer, Fault, Style};
-use crate::writing::testing::{blank, raw_of, shared, up_to_date};
+use crate::writing::testing::{blank, raw_if_there, shared, up_to_date};
 use crate::writing::{draft_discard, draft_get, draft_save, drafts};
 use pr_types::api::{ComposeFrom, ComposeReq, Draft, DraftRef, SaveDraftReq};
 use pr_types::{ErrorKind, Flags, MailboxRole, MessageId, Result};
@@ -103,12 +103,11 @@ async fn shown(b: &Bench) -> Vec<Shown> {
     let drafts = drafts.map(|m| m.id);
     let mut all = Vec::new();
     for row in b.list(b.role(MailboxRole::Drafts)).await {
-        if let Some(id) = row.draft_id {
-            all.push(Shown::Own(id));
-        }
         let Ok(t) = store.thread(row.id).await else {
             continue;
         };
+        // A row names one draft, but two that go on with the same one are in the same conversation.
+        all.extend(t.detail.drafts.iter().map(|d| Shown::Own(d.id)));
         for m in t.detail.messages {
             // The same conversation can have some in the trash.
             let is_there = drafts.is_some_and(|d| m.mailbox_ids.contains(&d));
@@ -325,7 +324,10 @@ impl World {
             return;
         }
         let m = &all[self.dice.below(all.len())];
-        let raw = raw_of(&self.server, m).replace("=\r\n", "");
+        let Some(raw) = raw_if_there(&self.server, m) else {
+            return;
+        };
+        let raw = raw.replace("=\r\n", "");
         let n = version(&raw);
         // If a device has not heard yet that its copy has arrived, it may put it there once more.
         self.live.remove(&n);
@@ -347,9 +349,17 @@ impl World {
             what => {
                 let next = self.next;
                 self.next += 1;
-                // Without another name, only the size tells that this is another message.
+                // Without another name, only the size and the date tell that this is another message. Every program
+                // writes a new date; without one, nothing could tell if we never heard where our copy is.
                 let longer = format!("Version {next}. {}", ".".repeat(next));
                 let mut new = raw.replace(&format!("Version {n}."), &longer);
+                let date = new.lines().find(|l| l.starts_with("Date: ")).unwrap();
+                let hour = format!(
+                    "Date: Mon, 4 Jan 2027 {:02}:{:02}:00 +0000",
+                    next / 60,
+                    next % 60
+                );
+                new = new.replacen(&date.to_owned(), &hour, 1);
                 if what == 3 {
                     let id = m.message_id.as_deref().unwrap();
                     new = new.replace(id, &format!("{next}@phone.example"));
@@ -421,7 +431,8 @@ impl World {
         let all = self.server.messages("Drafts");
         let mut all: Vec<usize> = all
             .iter()
-            .map(|m| version(&raw_of(&self.server, m).replace("=\r\n", "")))
+            .filter_map(|m| raw_if_there(&self.server, m))
+            .map(|raw| version(&raw.replace("=\r\n", "")))
             .collect();
         all.sort_unstable();
         all

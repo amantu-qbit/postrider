@@ -227,7 +227,11 @@ pub async fn uploaded(b: &mut Bench, id: DraftId) -> Seen {
 
 /// The message with this number as the server has it.
 pub fn raw_of(server: &FakeServer, m: &Seen) -> String {
-    String::from_utf8(server.raw(m.id).unwrap().to_vec()).unwrap()
+    raw_if_there(server, m).unwrap()
+}
+/// The same, if it was not deleted in this moment.
+pub fn raw_if_there(server: &FakeServer, m: &Seen) -> Option<String> {
+    Some(String::from_utf8(server.raw(m.id)?.to_vec()).unwrap())
 }
 
 /// Waits until every draft was looked at and nothing is on its way to the server, and then long enough for
