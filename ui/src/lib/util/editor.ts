@@ -150,6 +150,9 @@ export class Editor extends Squire {
       sanitizeToDOMFragment: prepare, didError: (e: unknown) => console.error(e),
     });
     for (const k of KEYS) this.setKeyHandler(`Ctrl-${k}`, null).setKeyHandler(`Meta-${k}`, null);
+    // What is selected is remembered when the browser gets round to telling of it. Whoever goes to a button at once
+    // means what is selected now.
+    root.addEventListener('blur', () => { this.getSelection(); }, true);
     // These would jump to the start and end of the text instead of scrolling a page.
     this.setKeyHandler('PageUp', null).setKeyHandler('PageDown', null);
     this.addEventListener('willPaste', (e) => {

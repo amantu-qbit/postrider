@@ -18,6 +18,18 @@ test('says which account is offline if the others are not', () => {
   expect(text(status('offline', 'rate_limited'))).toBe('The server of Home is busy. Changes are sent later.');
 });
 
+test('names the program on this computer that is not running', () => {
+  const program = 'Proton Mail Bridge';
+  const [on, off] = [status('idle'), status('offline', 'network')];
+  const line = (...all: [string, SyncStatus, string | null][]) => lineOf(all.map(([name, s, p]) => ({ name, status: s, program: p }))).text;
+  expect(line(['Proton', off, program])).toBe('Proton Mail Bridge is not running. Changes are sent later.');
+  expect(line(['Home', on, null], ['Proton', off, program])).toBe('Proton Mail Bridge is not running. Changes are sent later.');
+  expect(line(['Proton', status('connecting', 'network'), program])).toBe('Proton Mail Bridge is not running. Changes are sent later.');
+  // The network is gone, and that is what matters.
+  expect(line(['Home', off, null], ['Proton', off, program])).toBe('Offline. Changes are sent later.');
+  expect(line(['Proton', status('offline', 'timeout'), program])).toBe('Offline. Changes are sent later.');
+});
+
 test('trying again does not make it flicker', () => {
   expect(text(status('connecting', 'timeout'))).toBe(text(status('offline', 'timeout')));
   expect(text(status('connecting', 'auth'))).toBe('Sign in to Home again');

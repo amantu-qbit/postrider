@@ -26,9 +26,9 @@ use crate::session::Session;
 use pr_discover::SystemDns;
 use pr_types::Result;
 use pr_types::api::{
-    Account, AccountRef, AddAccountReq, DiscoverReq, Discovery, OAuthClient, OAuthFlowRef,
-    OAuthProviderInfo, OAuthStartReq, OAuthStartRes, ProxySettings, TrustCertificateReq,
-    UpdateAccountReq,
+    Account, AccountRef, AddAccountReq, BridgeSearch, DiscoverReq, Discovery, FindBridgeReq,
+    OAuthClient, OAuthFlowRef, OAuthProviderInfo, OAuthStartReq, OAuthStartRes, ProxySettings,
+    TrustCertificateReq, UpdateAccountReq,
 };
 use std::sync::Arc;
 use tokio::sync::{Mutex, RwLock};
@@ -94,6 +94,20 @@ pub(crate) async fn discover(s: &Arc<Session>, req: DiscoverReq) -> Result<Disco
     check
         .run(pr_discover::discover(&s.net(), &dns, &email, &clients(s)))
         .await
+}
+
+/// `accounts.find_bridge`
+pub(crate) async fn find_bridge(s: &Arc<Session>, req: FindBridgeReq) -> Result<BridgeSearch> {
+    let net = s.net();
+    let found = pr_discover::find_bridge(&net, req.imap_port, req.smtp_port).await;
+    let mut search = found.search;
+    if let Some((error, imap)) = found.untrusted.zip(search.imap.as_ref()) {
+        // From here on `accounts.trust_certificate` knows it.
+        let server = servers::Endpoint::new("127.0.0.1", imap.port);
+        let judged = certificates::judge(s, &net, server.as_ref(), error).await;
+        search.certificate = judged.certificate.map(|c| *c);
+    }
+    Ok(search)
 }
 
 /// `accounts.add`

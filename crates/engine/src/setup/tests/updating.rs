@@ -222,7 +222,7 @@ async fn a_new_password_is_stored_only_if_it_works() {
 
 #[tokio::test]
 async fn only_what_has_just_been_typed_is_corrected() {
-    let (mut d, account) = desk_with_account().await;
+    let (d, account) = desk_with_account().await;
     let id = account.id;
     d.internet.world().typed.clear();
     d.internet

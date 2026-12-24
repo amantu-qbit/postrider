@@ -26,9 +26,10 @@ pub(crate) use intake::take_in;
 pub(crate) use link::{Connect, Entered, GRANT, Keys, Link, PASSWORD, Register, Servers, Tokens};
 
 use crate::session::Session;
+use crate::setup::servers;
 use crate::tasks::Tasks;
 use crate::{arrivals, filters};
-use backoff::refuses_us;
+use backoff::{Patience, refuses_us};
 use due::Due;
 use pr_mime::AuthServer;
 use pr_store::AccountSettings;
@@ -51,6 +52,8 @@ pub(crate) struct Account {
     pub id: AccountId,
     /// Its own address, for deciding which copy of a message was meant for the user.
     pub email: String,
+    /// Its server is a program on this computer.
+    is_nearby: bool,
     /// For drop boxes: days to leave a message there after it was downloaded.
     pub keep_days: Option<u32>,
     pub link: Link,
@@ -102,6 +105,7 @@ impl Account {
         Ok(Arc::new(Self {
             id: row.id,
             email: row.email.clone(),
+            is_nearby: servers::incoming(&row.config).is_some_and(|e| e.is_here()),
             keep_days: match row.config.incoming {
                 Incoming::Pop3 { keep_days, .. } => keep_days,
                 _ => None,
@@ -169,6 +173,15 @@ impl Account {
             .await;
         self.heard(result.as_ref().err());
         result
+    }
+
+    /// How long to wait after a connection has failed.
+    fn patience(&self, error: &Error) -> Patience {
+        if self.is_nearby {
+            Patience::nearby(error)
+        } else {
+            Patience::with(error)
+        }
     }
 
     fn pace(&self, d: Duration) -> Duration {

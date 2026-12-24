@@ -235,8 +235,9 @@ async fn sign_in(
             attempts.push((server.username.clone(), AuthMethod::Plain));
         }
         let provider = providers::known_host(&server.host);
+        // Bridge knows whole addresses only, and it counts wrong attempts.
         let other = other_name(who, &server.username)
-            .filter(|name| provider.is_none_or(|p| p.may_take(name)));
+            .filter(|name| !session.is_bridge && provider.is_none_or(|p| p.may_take(name)));
         attempts.extend(other.map(|name| (name, server.auth)));
     }
     let service = session.service();

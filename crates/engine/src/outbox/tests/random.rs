@@ -481,8 +481,11 @@ impl World {
                 }
                 Some(OutboxState::Uncertain) => assert!(knows, "{what}"),
                 Some(OutboxState::Sent) => {
-                    // Who has a message in doubt is what the user says.
-                    let others = others || w.settled;
+                    // Who has a message in doubt is what the user says. Who was refused is said.
+                    let refused =
+                        |who: &str| item.is_some_and(|i| i.rejected.iter().any(|r| r.email == who));
+                    let mut missing = w.to.iter().filter(|who| !got.contains_key(**who));
+                    let others = others || w.settled || missing.all(|who| refused(who));
                     assert!(knows && others && !got.contains_key(CAT), "{what}");
                 }
                 other => panic!("{other:?}: {what}"),

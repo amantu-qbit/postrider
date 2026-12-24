@@ -18,8 +18,19 @@ export interface Judgement {
   accept: string | null;
 }
 
-/** `known`: the same certificate, accepted before for another server or port. `secret`: what has not been sent yet. */
-export function judge(c: CertificateProblem, known: CertificateProblem | null, secret: string): Judgement {
+/**
+ * `known`: the same certificate, accepted before for another server or port. `secret`: what has not been sent yet.
+ * `before`: another one that was accepted for the same program on this computer (`replaced`).
+ */
+export function judge(c: CertificateProblem, known: CertificateProblem | null, secret: string, before: CertificateProblem | null = null): Judgement {
+  // The engine has seen a proper one there. Bridge can put its own among those that the computer trusts.
+  if (!c.can_trust && isLoopback(c.host)) {
+    return {
+      title: 'The program on this computer has another certificate', compare: false, accept: null,
+      lead: `This computer trusted the one it had before, and does not trust this one. Your ${secret} has not been sent there.`,
+      advice: 'There is no exception in this case. If you have installed Proton Mail Bridge again or reset it, open its settings and install the Bridge certificate once more. If you have not, look at which program is running.',
+    };
+  }
   if (!c.can_trust) {
     return {
       title: `${c.host} cannot prove its identity`, lead: between(secret), compare: false, accept: null,
@@ -31,6 +42,15 @@ export function judge(c: CertificateProblem, known: CertificateProblem | null, s
     return { title: `${c.host} uses the same certificate again`, lead: `It is the one you have accepted for ${before}, so there is nothing new to compare. It has to be accepted for ${now} as well.`, advice: '', compare: false, accept: 'Accept it here as well' };
   }
   // A program on this computer. Nobody is in between, and what it shows can hardly be compared with anything.
+  if (isLoopback(c.host) && before) {
+    const proton = /\bProton\b/.test(before.subject);
+    const program = proton ? 'Proton Mail Bridge' : 'the program on this computer';
+    return {
+      title: `${proton ? 'Proton Mail Bridge' : 'The program on this computer'} has a new certificate`, compare: false, accept: 'Accept the new certificate',
+      lead: `It is not the one that you accepted before, so Postrider does not know whether this is still ${program}. Your ${secret} has not been sent there.`,
+      advice: `This is normal after you have installed ${program} again or reset it. If you have done neither, go back and look at which program is running: whatever answers here would get your password.`,
+    };
+  }
   if (isLoopback(c.host)) {
     return {
       title: 'Do you know this program?', compare: false, accept: 'Accept its certificate',

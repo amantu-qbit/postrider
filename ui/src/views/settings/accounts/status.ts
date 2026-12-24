@@ -1,6 +1,7 @@
 // How an account is doing, in one line, and what helps if something is wrong.
 import type { IconName } from '$lib/components/icons.gen';
 import type { Account, ApiError, SyncStatus } from '$lib/ipc/client';
+import { isDown, programOf } from '$lib/util/bridge';
 import { ago, count } from '$lib/util/format';
 import { secrets } from '$lib/util/signin';
 import { passing } from '$lib/util/syncline';
@@ -28,7 +29,11 @@ export function stateOf(account: Account, status: SyncStatus | undefined, now = 
   const state = status.state === 'connecting' && status.error ? (passing(status.error) ? 'offline' : 'error') : status.state;
   if (sending && state !== 'offline' && state !== 'error') return { icon: 'warning', text: 'Mail cannot be sent', tone: 'danger', problem: { error: sending, fixes: fixes(account, sending, proxy) } };
   switch (state) {
-    case 'offline': return { icon: 'offline', text: 'Offline. Continues when there is a connection.' };
+    case 'offline': {
+      const program = isDown(status.error) ? programOf(account) : null;
+      if (program) return { icon: 'offline', text: `${program} is not running. New mail comes as soon as you start it.` };
+      return { icon: 'offline', text: 'Offline. Continues when there is a connection.' };
+    }
     case 'connecting': return { icon: 'refresh', text: 'Connecting…', spin: true };
     case 'syncing': return { icon: 'refresh', text: 'Checking for new mail…', spin: true };
     case 'backfilling': {

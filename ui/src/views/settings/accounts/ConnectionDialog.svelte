@@ -14,6 +14,7 @@
   import type { Account, OAuthProvider } from '$lib/ipc/client';
   import { Connection, type Mode } from '$lib/state/connection.svelte';
   import { toasts } from '$lib/state/ui.svelte';
+  import { replaced } from '$lib/util/bridge';
   import { judge } from '$lib/util/certificate';
   import { checkClient, entryOf, introduce, toClient } from '$lib/util/clients';
   import { reveal } from '$lib/util/focus';
@@ -55,7 +56,7 @@
 
   const dirty = $derived(c.changed || c.separate !== stored || Object.values(secrets).some(Boolean) || (stage.name === 'client' && JSON.stringify(entry) !== JSON.stringify(before)));
 
-  const judged = $derived(stage.name === 'certificate' ? judge(stage.certificate, stage.known, names[c.signIn.type]) : null);
+  const judged = $derived(stage.name === 'certificate' ? judge(stage.certificate, stage.known, names[c.signIn.type], replaced(stage.certificate, account.certificate_exceptions)) : null);
   const about = $derived(stage.name === 'client' ? introduce(stage.provider, registered !== null) : null);
   const title = $derived(judged?.title ?? about?.title ?? (stage.name === 'browser' ? (c.busy ? 'You are signed in' : 'Go on in your browser') : stage.name === 'ask' ? `Sign in to ${name}` : mode === 'servers' ? `Servers of ${name}` : `${secretLabel(c.signIn)} for ${name}`));
 

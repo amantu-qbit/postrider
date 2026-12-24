@@ -40,6 +40,7 @@ pub(crate) struct Memory {
     doomed: delete::Doomed,
     export: long::Slot,
     import: long::Slot,
+    uploaded: import::Uploaded,
 }
 
 /// Mailboxes that are being deleted at this moment. Nothing new should go in there.

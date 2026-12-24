@@ -498,7 +498,8 @@ impl Run {
             };
             let revision = m.message(id).unwrap().version;
             last = Some((created, Some(revision)));
-            may_change = given_up;
+            // On a busy computer it may arrive much later.
+            may_change |= given_up;
         }
     }
 

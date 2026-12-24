@@ -18,6 +18,7 @@
   import { noSecrets, type Secrets } from '$lib/util/signin';
   import { tick } from 'svelte';
   import Address from './setup/Address.svelte';
+  import Bridge from './setup/Bridge.svelte';
   import Browser from './setup/Browser.svelte';
   import Certificate from './setup/Certificate.svelte';
   import Client from './setup/Client.svelte';
@@ -96,6 +97,7 @@
     {#if step.name === 'address' || step.name === 'looking' || step.name === 'lost'}<Address {setup} />
     {:else if step.name === 'signin'}{#key setup.candidate}<SignIn {setup} bind:secrets />{/key}
     {:else if step.name === 'manual'}<Manual {setup} bind:secrets />
+    {:else if step.name === 'bridge'}<Bridge {setup} bind:secrets />
     {:else if step.name === 'client'}<Client {setup} {secrets} provider={step.provider} />
     {:else if step.name === 'browser'}<Browser {setup} />
     {:else if step.name === 'hosts'}<Hosts {setup} hosts={step.hosts} onconfirm={() => setup.confirmHosts(secrets)} />

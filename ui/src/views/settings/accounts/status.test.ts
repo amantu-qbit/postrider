@@ -26,6 +26,17 @@ describe('stateOf', () => {
   it('is not worried about an account that is off', () => {
     expect(stateOf(account(undefined, 'imap', false), status('error', { error: { kind: 'auth', message: '' } }), NOW).problem).toBeUndefined();
   });
+  it('names the program on this computer that is not running', () => {
+    const local = (port: number, tls: string, more: object = {}) => ({ ...account(), email: 'robin@okafor.example', certificate_exceptions: [], config: { incoming: { protocol: 'imap', server: { host: '127.0.0.1', port, tls } }, sign_in: { type: 'password' } }, ...more }) as unknown as Account;
+    const off = status('offline', { error: { kind: 'network', message: '127.0.0.1 refused the connection on port 1143' } });
+    const proton = 'Proton Mail Bridge is not running. New mail comes as soon as you start it.';
+    expect(stateOf(local(1143, 'start_tls'), off, NOW).text).toBe(proton);
+    expect(stateOf(local(2143, 'implicit', { certificate_exceptions: [{ host: '127.0.0.1', subject: 'CN=127.0.0.1,O=Proton AG' }] }), off, NOW).text).toBe(proton);
+    expect(stateOf(local(2143, 'implicit', { email: 'robin@pm.me' }), off, NOW).text).toBe(proton);
+    // DavMail, for example.
+    expect(stateOf(local(1143, 'none'), off, NOW).text).toBe('The program on this computer that your mail goes through is not running. New mail comes as soon as you start it.');
+    expect(stateOf(account(), off, NOW).text).toBe('Offline. Continues when there is a connection.');
+  });
   it('offers what helps first', () => {
     expect(broken('auth').problem!.fixes).toEqual(['password', 'servers']);
     expect(broken('auth', {}, account({ type: 'oauth', provider: { type: 'microsoft' } }, 'graph')).problem!.fixes).toEqual(['browser']);

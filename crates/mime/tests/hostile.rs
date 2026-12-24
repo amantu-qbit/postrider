@@ -214,6 +214,9 @@ fn known_payloads_are_harmless() {
 #[test]
 #[ignore = "needs a browser"]
 fn browsers_run_nothing_and_see_the_same_tree() {
+    if !cfg!(target_os = "linux") {
+        return eprintln!("skipped: only on Linux");
+    }
     let mut inputs: Vec<String> = payloads().flat_map(|p| placed(&p)).collect();
     inputs.push(NEWSLETTER.to_owned());
     // Style sheets that would hide what the app adds: the button that unfolds a quote.

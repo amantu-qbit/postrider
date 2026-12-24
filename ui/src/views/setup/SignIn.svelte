@@ -14,6 +14,7 @@
   import { fieldFor, secretLabel, type Secrets } from '$lib/util/signin';
   import { tick } from 'svelte';
   import Step from './Step.svelte';
+  import Way from './Way.svelte';
 
   let { setup, secrets = $bindable() }: { setup: Setup; secrets: Secrets } = $props();
 
@@ -102,17 +103,10 @@
     <h2 id="others">Other ways to sign in</h2>
     {#each others as c (c)}
       {const { sign_in } = $derived(c.config)}
-      <button type="button" class="way" disabled={setup.busy} onclick={() => setup.choose(c)}>
-        <span class="text">
-          <span>{c.label}</span>
-          {#if c.needs_client_id && sign_in.type === 'oauth'}<small>{providerName(sign_in.provider)} allows this only to programs that are registered there, and this build of Postrider is not. You can register it yourself.</small>{/if}
-        </span>
-        <Icon name="right" size={16} />
-      </button>
+      <Way title={c.label} disabled={setup.busy} onclick={() => setup.choose(c)}
+        note={c.needs_client_id && sign_in.type === 'oauth' ? `${providerName(sign_in.provider)} allows this only to programs that are registered there, and this build of Postrider is not. You can register it yourself.` : null} />
     {/each}
-    <button type="button" class="way" disabled={setup.busy} onclick={() => setup.byHand()}>
-      <span class="text"><span>Set up by hand</span><small>Choose protocol and servers yourself.</small></span><Icon name="right" size={16} />
-    </button>
+    <Way title="Set up by hand" note="Choose protocol and servers yourself." disabled={setup.busy} onclick={() => setup.byHand()} />
   </section>
 </Step>
 
@@ -124,10 +118,4 @@
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
   section { display: grid; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
   h2 { margin-bottom: 4px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
-  .way { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 -10px; padding: 6px 10px; border-radius: 9px; text-align: left; overflow-wrap: anywhere; }
-  .way:hover:not(:disabled) { background: var(--hover); }
-  .way:disabled { opacity: 0.5; }
-  .way > :global(svg) { color: var(--text-3); }
-  .text { flex: 1; min-width: 0; display: grid; gap: 1px; }
-  small { font-size: 12.5px; line-height: 1.4; color: var(--text-3); }
 </style>

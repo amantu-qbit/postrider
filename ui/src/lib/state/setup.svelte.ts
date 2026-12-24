@@ -3,6 +3,7 @@
 //   address ── looking ─┬─ signin ─┬── hosts, browser, certificate ── details ── choices
 //                       ├─ client ─┤   (if there is something to ask)          (first start)
 //                       ├─ lost    │
+//                       ├─ bridge ─┤   (for Proton; also from the address at once)
 //                       └─ manual ─┘   from every step before the account exists
 //
 // Passwords only pass through, as arguments. They are in the field and in the request, nowhere else, and
@@ -13,9 +14,10 @@
 // sent or shown.
 import {
   RpcError,
-  type Account, type AccountConfig, type Candidate, type CertificateProblem, type OAuthClient, type OAuthProvider, type SignIn,
+  type Account, type AccountConfig, type BridgeSearch, type Candidate, type CertificateProblem, type OAuthClient, type OAuthProvider, type SignIn,
 } from '$lib/ipc/client';
 import { domainOf, isShort, meantDomain, nameFrom, readAddress, sameAddress } from '$lib/util/address';
+import { PROTON, configFor, isOwn, leadsToBridge, replaced, serversFor } from '$lib/util/bridge';
 import { sameProvider } from '$lib/util/provider';
 import { blank, canonicalHost, check, configWithUsername, fromConfigs, hostOf, nameWithAddress, serversOf, settle, signInOf, toConfig, withAddress, withOneUsername, withUsername, type Errors, type Servers } from '$lib/util/servers';
 import { cleanSecret, cleanSending, explain, explainOAuth, fieldFor, secrets as names, sentence, wantsClient, type Problem, type Secrets } from '$lib/util/signin';
@@ -31,6 +33,8 @@ export type Step =
   | { name: 'lost'; error: RpcError | null }
   | { name: 'signin' }
   | { name: 'manual' }
+  /** Proton Mail, through the program on this computer. */
+  | { name: 'bridge' }
   /** The provider wants a registration that this build does not have. */
   | { name: 'client'; provider: OAuthProvider }
   | { name: 'hosts'; hosts: readonly string[] }
@@ -91,7 +95,7 @@ export interface Options {
   finish: (account: Account | null) => void;
 }
 
-type Form = 'signin' | 'manual';
+type Form = 'signin' | 'manual' | 'bridge';
 
 export class Setup {
   step = $state.raw<Step>({ name: 'address' });
@@ -118,6 +122,16 @@ export class Setup {
   servers = $state.raw<Servers>(blank());
   /** It was sent once, so what is missing may be pointed out. */
   tried = $state(false);
+
+  /** What was found where Proton Mail Bridge listens. `null` until there is an answer. */
+  bridge = $state.raw<BridgeSearch | null>(null);
+  /** Why nobody could look. */
+  bridgeError = $state.raw<RpcError | null>(null);
+  /** Ports that were typed, because Bridge has others than usual. */
+  ports = $state.raw<{ imap: string; smtp: string }>({ imap: '', smtp: '' });
+  readonly badPorts = $derived({ imap: !isPort(this.ports.imap), smtp: !isPort(this.ports.smtp) });
+  /** It answers for receiving and for sending, so only the password is missing. */
+  readonly bridged = $derived(this.bridge?.imap && this.bridge.smtp ? { imap: this.bridge.imap, smtp: this.bridge.smtp } : null);
 
   problem = $state.raw<Problem | null>(null);
   /** Goes up whenever something was refused: the focus has to go there, even if it is the same thing again. */
@@ -165,6 +179,9 @@ export class Setup {
   #hosts: Hosts = new Map();
   /** Certificates the user has accepted, by fingerprint. */
   #accepted = new Map<string, CertificateProblem>();
+  /** The latest search for Bridge, and whether it is still running. */
+  #search = 0;
+  searching = $state(false);
   /** `false` once the user has gone on without them. */
   #filters = true;
 
@@ -221,6 +238,7 @@ export class Setup {
     this.note = null;
     // What was not found was another address.
     if (this.step.name === 'lost') this.step = { name: 'address' };
+    if (this.step.name === 'bridge' && this.problem?.at === 'password') this.problem = null;
     if (this.step.name !== 'manual') return;
     this.#about = this.email ?? text.trim();
     this.servers = withAddress(this.servers, before, this.#about);
@@ -313,9 +331,57 @@ export class Setup {
 
   choose(candidate: Candidate): void {
     const { sign_in } = candidate.config;
+    if (leadsToBridge(this.provider, candidate)) {
+      this.toBridge();
+      this.#chosen = this.candidates.indexOf(candidate);
+      return;
+    }
     this.#go(candidate.needs_client_id && sign_in.type === 'oauth' ? { name: 'client', provider: sign_in.provider } : { name: 'signin' });
     this.#chosen = this.candidates.indexOf(candidate);
     this.#form = 'signin';
+  }
+
+  // ── Proton Mail Bridge ──
+
+  /** Proton Mail, whether an address was entered or not. */
+  toBridge(): void {
+    if (this.step.name === 'bridge') return;
+    this.#turnTo(this.email ?? this.typed.trim());
+    this.#go({ name: 'bridge' });
+    this.#form = 'bridge';
+    this.note = null;
+    this.bridge = null;
+    void this.look();
+  }
+  /** Looks whether Bridge is there. The page does so again and again until it is. */
+  async look(): Promise<void> {
+    if (this.searching || this.busy || this.step.name !== 'bridge' || this.badPorts.imap || this.badPorts.smtp) return;
+    const search = ++this.#search;
+    const port = (text: string) => (text.trim() ? Number(text) : null);
+    this.searching = true;
+    let [found, error]: [BridgeSearch | null, RpcError | null] = [null, null];
+    try { found = await this.#b.call('accounts.find_bridge', { imap_port: port(this.ports.imap), smtp_port: port(this.ports.smtp) }); } catch (e) { error = RpcError.from(e); }
+    if (search !== this.#search) return;
+    this.searching = false;
+    this.bridge = found ?? { imap: null, smtp: null, certificate: null, other: null };
+    this.bridgeError = error;
+    // It was about a program that is gone. What stands there now says more.
+    if (!this.bridged && this.step.name === 'bridge') this.problem = null;
+  }
+  setPorts(ports: { imap: string; smtp: string }): void {
+    this.ports = ports;
+    // An answer about others is of no use any more.
+    this.#search++;
+    this.searching = false;
+  }
+  /** The certificate that was accepted before for the program that shows this one now. */
+  replaced(c: CertificateProblem): CertificateProblem | null {
+    return replaced(c, this.#b.accounts().flatMap((a) => a.certificate_exceptions));
+  }
+  /** Accepting it is a part of this step: Bridge has made it itself, and nothing else was accepted there before. */
+  get acceptsBridge(): boolean {
+    const c = this.bridge?.certificate;
+    return c != null && isOwn(c) && this.replaced(c) === null;
   }
 
   /** What is typed as the user name counts for every way to sign in. An empty line means the one that was found. */
@@ -328,7 +394,8 @@ export class Setup {
     if (this.step.name === 'manual') return;
     const { problem } = this;
     this.#turnTo(this.email ?? this.typed.trim());
-    if (!this.#edited) {
+    if (!this.#edited && this.step.name === 'bridge') this.servers = serversFor(this.#about, this.bridge);
+    else if (!this.#edited) {
       const first = this.candidate ?? this.#best;
       const all = first ? [first, ...this.candidates.filter((c) => c !== first)] : [];
       this.servers = fromConfigs(all.map((c) => c.config), this.#about);
@@ -386,6 +453,7 @@ export class Setup {
   async submit(secrets: Secrets): Promise<void> {
     if (this.busy) return;
     const manual = this.#form === 'manual';
+    const bridge = this.#form === 'bridge';
     this.problem = null;
     if (manual) {
       this.servers = settle(this.servers);
@@ -396,16 +464,28 @@ export class Setup {
     const missing = config.sign_in.type !== 'oauth' && !secrets[fieldFor(config.sign_in)];
     if (missing) this.#refuse(plain(`Enter the ${names[config.sign_in.type]}.`, 'password'));
     // Everything that is missing is pointed out at once.
-    const known = !manual || this.#address() !== null;
+    const known = !(manual || bridge) || this.#address() !== null;
     if (manual && Object.keys(check(this.servers)).length > 0) return void this.refused++;
     if (missing || !known || !this.email) return;
     this.#domain = this.#domainNow;
+    if (bridge) return this.#throughBridge(config, secrets);
     const hosts = this.#doubtful(config);
     if (hosts.length > 0) {
       this.step = { name: 'hosts', hosts };
       return;
     }
     await this.#signIn(config, secrets);
+  }
+
+  async #throughBridge(config: AccountConfig, secrets: Secrets): Promise<void> {
+    const certificate = this.bridge?.certificate;
+    if (certificate && !this.acceptsBridge) {
+      this.step = { name: 'certificate', certificate, known: this.#accepted.get(certificate.sha256) ?? null };
+      return;
+    }
+    if (certificate && !(await this.#accept(certificate))) return;
+    // It is copied, and nothing that Bridge makes begins or ends with a space.
+    await this.#signIn(config, { ...secrets, password: secrets.password.trim() });
   }
 
   async confirmHosts(secrets: Secrets): Promise<void> {
@@ -419,19 +499,26 @@ export class Setup {
   async trust(secrets: Secrets): Promise<void> {
     const config = this.#config();
     if (this.busy || this.step.name !== 'certificate' || !this.step.certificate.can_trust || !config) return;
-    const { certificate } = this.step;
+    if (await this.#accept(this.step.certificate)) await this.#signIn(config, secrets);
+  }
+  /** Whether it is accepted now, and still wanted. */
+  async #accept(certificate: CertificateProblem): Promise<boolean> {
     const exception = { host: certificate.host, port: certificate.port, sha256: certificate.sha256 };
     const run = this.#wait();
     try {
       await this.#b.call('accounts.trust_certificate', { ...exception, trusted: true });
     } catch (e) {
       if (run === this.#run) this.#refuse(plain(RpcError.from(e).message));
-      return;
+      return false;
     }
     // Whoever has gone back does not want it any more.
-    if (run !== this.#run) return void this.#b.call('accounts.trust_certificate', { ...exception, trusted: false }).catch(() => {});
+    if (run !== this.#run) {
+      this.#b.call('accounts.trust_certificate', { ...exception, trusted: false }).catch(() => {});
+      return false;
+    }
     this.#accepted.set(certificate.sha256, certificate);
-    await this.#signIn(config, secrets);
+    if (this.bridge?.certificate?.sha256 === certificate.sha256) this.bridge = { ...this.bridge, certificate: null };
+    return true;
   }
 
   /** Go on without filters on the server, if that is the one that refuses. */
@@ -443,6 +530,7 @@ export class Setup {
 
   #config(): AccountConfig | null {
     if (this.#form === 'manual') return toConfig(this.servers);
+    if (this.#form === 'bridge') return this.bridged && configFor(this.email ?? '', this.bridged.imap, this.bridged.smtp);
     let config = this.candidate?.config ?? null;
     if (config && this.username?.trim()) config = configWithUsername(config, this.username.trim());
     return config && !this.#filters ? { ...config, sieve: null } : config;
@@ -548,11 +636,26 @@ export class Setup {
       return;
     }
     this.step = { name: this.#form };
+    if (this.#form === 'bridge') return this.#failedAtBridge(error, config);
     const problem = explain(error, config, separate);
     if (problem.at === 'smtp_password') this.separate = true;
     // It may be the name that is wrong. An app password is only ever used with the address.
     if (problem.at === 'password' && config.sign_in.type === 'password') this.named = true;
     this.#refuse(problem);
+  }
+
+  #failedAtBridge(error: RpcError, config: AccountConfig): void {
+    const problem = explain(error, config);
+    if (error.kind === 'auth') {
+      return this.#refuse({
+        ...problem, at: 'password', text: `${PROTON} did not accept this password.`,
+        reasons: ['It is not the password of your Proton account. Copy the one that Bridge shows for this address, under “Mailbox details”.'],
+      });
+    }
+    // There are no fields here for a port or a kind of encryption.
+    this.#refuse({ ...problem, at: null });
+    // It may have been closed, or have other ports now.
+    if (error.kind === 'network' || error.kind === 'timeout' || error.kind === 'protocol' || error.kind === 'tls_required') void this.look();
   }
 
   // ── After the account exists ──
@@ -614,15 +717,15 @@ export class Setup {
       this.step = { name: this.#form };
       return;
     }
-    if (name === 'manual') {
-      // The ways to sign in were found for another address than the form has now.
-      if (!this.#valid) this.#trail = [];
+    if (name === 'manual' || name === 'bridge') {
+      // The ways to sign in were found for another address than the form has now. Bridge serves any.
+      if (!this.#valid) this.#trail = this.#trail.filter((x) => x.step.name === 'address' || x.step.name === 'bridge');
       this.#checkDomain();
     }
     const before = this.#trail.pop() ?? { step: { name: 'address' }, chosen: -1 };
     this.#chosen = before.chosen;
     this.step = before.step;
-    if (before.step.name === 'signin' || before.step.name === 'manual') this.#form = before.step.name;
+    if (before.step.name === 'signin' || before.step.name === 'manual' || before.step.name === 'bridge') this.#form = before.step.name;
   }
 
   /** Stop waiting, and stay at the form. It may be too late for the engine; then the account is shown. */
@@ -677,6 +780,9 @@ export class Setup {
     this.refused++;
   }
 }
+
+/** An empty line means the usual one. */
+const isPort = (text: string): boolean => /^\s*$/.test(text) || (/^\s*\d{1,5}\s*$/.test(text) && Number(text) >= 1 && Number(text) <= 65535);
 
 const plain = (text: string, at: Problem['at'] = null): Problem => ({ kind: 'invalid', part: 'incoming', at, text: sentence(text), reasons: [], detail: null });
 

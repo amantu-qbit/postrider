@@ -90,9 +90,15 @@ async fn put(
     if let (None, Some(message)) = (&before, begun.and_then(|b| b.continues)) {
         match s.store.adopt_draft(id, message).await {
             Ok(c) => changes.merge(c),
-            // It goes on as a draft of its own.
-            Err(e) if force && matches!(e.kind, ErrorKind::NotFound | ErrorKind::Conflict) => {}
-            Err(e) if e.kind == ErrorKind::NotFound => {
+            // It goes on as a draft of its own. It was a draft when it was opened, so if it is none any more
+            // (`Invalid`), it has been sent or thrown away elsewhere.
+            Err(e)
+                if force
+                    && matches!(
+                        e.kind,
+                        ErrorKind::NotFound | ErrorKind::Conflict | ErrorKind::Invalid
+                    ) => {}
+            Err(e) if matches!(e.kind, ErrorKind::NotFound | ErrorKind::Invalid) => {
                 return Err(Error::conflict(
                     "This draft was changed or deleted in the meantime",
                 ));

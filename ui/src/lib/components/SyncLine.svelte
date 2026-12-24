@@ -4,6 +4,7 @@
   import { explainDamage } from '$lib/state/damage';
   import { router } from '$lib/state/router.svelte';
   import { toasts } from '$lib/state/ui.svelte';
+  import { programOf } from '$lib/util/bridge';
   import { damaged, lineOf } from '$lib/util/syncline';
   import Icon from './Icon.svelte';
 
@@ -15,7 +16,7 @@
     try { await rpc('accounts.sync_now', { account_id: null }); } catch (e) { toasts.error(e); }
     setTimeout(() => (busy = false), 500);
   }
-  const line = $derived(app.damaged ? damaged : lineOf(app.active.map((a) => ({ name: a.name, status: app.sync.get(a.id), announces: a.caps.push })), busy));
+  const line = $derived(app.damaged ? damaged : lineOf(app.active.map((a) => ({ name: a.name, status: app.sync.get(a.id), announces: a.caps.push, program: programOf(a) })), busy));
   function run(): void {
     const to = line.action;
     if (to?.account !== undefined) router.putRight(to.account);

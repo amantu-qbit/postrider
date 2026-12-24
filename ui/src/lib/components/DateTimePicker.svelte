@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fmt } from '$lib/util/format';
   import { fieldTime, firstWeekday, monthGrid, parseTime } from '$lib/util/time';
-  import { onMount, untrack } from 'svelte';
+  import { flushSync, onMount, untrack } from 'svelte';
   import IconButton from './IconButton.svelte';
 
   /** `at`: what is preselected, in seconds. Only times in the future can be chosen. */
@@ -37,7 +37,9 @@
     if (next < today) return;
     day = next;
     month = { y: next.getFullYear(), m: next.getMonth() };
-    requestAnimationFrame(() => grid.querySelector<HTMLElement>('[aria-pressed=true]')?.focus());
+    // At once and not with the next frame, or a quick Tab would be undone.
+    flushSync();
+    grid.querySelector<HTMLElement>('[aria-pressed=true]')?.focus();
   }
 </script>
 

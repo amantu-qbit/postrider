@@ -8,7 +8,7 @@ use crate::{
     AccountConfig, AccountId, ActionId, Address, ApiError, Category, CertificateProblem, ContactId,
     DraftId, ErrorKind, IdentityId, MailboxId, MailboxKind, MailboxRole, MessageId, OAuthProvider,
     OutboxId, ProviderCaps, Quota, RejectedRecipient, RuleId, Secret, TemplateId, ThreadId,
-    Timestamp, Vacation,
+    Timestamp, TlsMode, Vacation,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
@@ -349,6 +349,29 @@ dto! {
         /// Hosts outside the domain of the address that nothing authenticated vouches for. The UI
         /// names them and asks before a password goes there. Usually empty.
         pub unverified_hosts: Vec<String>,
+    }
+
+    /// Ports that the user has typed. Without one, the usual ones are tried.
+    pub struct FindBridgeReq { pub imap_port: Option<u16>, pub smtp_port: Option<u16> }
+
+    /// What answers on this computer where Proton Mail Bridge usually does.
+    pub struct BridgeSearch {
+        /// Where Bridge hands out mail. `None` if it was not found.
+        pub imap: Option<BridgePort>,
+        /// Where the same Bridge takes mail for sending.
+        pub smtp: Option<BridgePort>,
+        /// Its certificate, unless something vouches for it or it was accepted before. Bridge makes one itself.
+        pub certificate: Option<CertificateProblem>,
+        /// Another program is where Bridge was expected. Only if Bridge was not found.
+        pub other: Option<LocalProgram>,
+    }
+
+    pub struct BridgePort { pub port: u16, pub tls: TlsMode }
+
+    pub struct LocalProgram {
+        pub port: u16,
+        /// Only for programs we know.
+        pub name: Option<String>,
     }
 
     /// A provider that signs its users in through the browser.
@@ -1759,6 +1782,9 @@ rpc_api! {
     /// Find out how to connect, from the address alone. `Invalid` if this is not an address,
     /// `Unsupported` if the provider lets no mail program in.
     "accounts.discover" => accounts_discover(DiscoverReq) -> Discovery;
+    /// Look for Proton Mail Bridge on this computer. Takes a few seconds at most, asks nobody else, and sends
+    /// nothing that is secret. That nothing was found is an answer and not an error.
+    "accounts.find_bridge" => accounts_find_bridge(FindBridgeReq) -> BridgeSearch;
     /// Sign in to check the configuration, then save the account and start syncing. What was typed is tidied up
     /// first, so the account that comes back may have other settings than those that were asked for.
     "accounts.add" => accounts_add(AddAccountReq) -> Account;

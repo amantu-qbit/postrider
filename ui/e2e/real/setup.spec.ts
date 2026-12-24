@@ -10,7 +10,7 @@ const part = (page: Page, name: 'Receiving mail' | 'Sending mail' | 'Filters on 
 async function byHand(page: Page, user: User): Promise<void> {
   await page.getByLabel('Email address').fill(user.name);
   await page.keyboard.press('Enter');
-  await button(page, 'Set up by hand').click({ timeout: 40_000 });
+  await page.getByRole('button', { name: /^(Set up by hand$|Choose the servers yourself)/ }).click({ timeout: 40_000 });
 }
 async function connection(page: Page, user: User): Promise<void> {
   const incoming = part(page, 'Receiving mail'), outgoing = part(page, 'Sending mail');

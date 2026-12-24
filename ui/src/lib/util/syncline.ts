@@ -2,6 +2,7 @@
 // something needs the user.
 import type { IconName } from '$lib/components/icons.gen';
 import type { ApiError, SyncStatus } from '$lib/ipc/client';
+import { isDown } from './bridge';
 import { ago, count } from './format';
 
 export interface Line {
@@ -14,8 +15,11 @@ export interface Line {
   /** What a click does: put this account right, ask the servers at once, or say what damage means. */
   action?: { label: string; to: 'accounts' | 'sync' | 'damage'; account?: number };
 }
-/** `announces`: the server says so when something is new. How long ago it was asked means nothing then. */
-export interface Connected { name: string; status: SyncStatus | undefined; announces?: boolean }
+/**
+ * `announces`: the server says so when something is new. How long ago it was asked means nothing then.
+ * `program`: what stands between here and the server, on this computer (`programOf`).
+ */
+export interface Connected { name: string; status: SyncStatus | undefined; announces?: boolean; program?: string | null }
 
 /** Passes by itself, as the engine sees it. */
 export const passing = (e: ApiError): boolean => e.kind === 'network' || e.kind === 'timeout' || e.kind === 'rate_limited';
@@ -60,7 +64,8 @@ export function lineOf(all: readonly Connected[], busy = false, now = Date.now()
   const off = all.filter((x) => trouble(x.status) !== null);
   if (off.length > 0) {
     const [first] = off;
-    const who = off.length === all.length && (all.length > 1 || trouble(first!.status) === 'offline') ? 'Offline'
+    const program = off.every((x) => x.program === first!.program && isDown(x.status?.error)) ? first!.program : null;
+    const who = program ? `${program} is not running` : off.length === all.length && (all.length > 1 || trouble(first!.status) === 'offline') ? 'Offline'
       : off.length > 1 ? `${off.length} of ${all.length} accounts are offline`
         : trouble(first!.status) === 'busy' ? `The server of ${first!.name} is busy` : `${first!.name} is offline`;
     return { icon: 'offline', tone: 'warn', text: `${who}. Changes are sent later.`, action: retry };

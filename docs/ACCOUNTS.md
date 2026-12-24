@@ -17,6 +17,30 @@ enter its client id in *Settings → Accounts*.
 
 An Exchange server in your company needs none of this.
 
+## Proton Mail
+
+Proton encrypts mail in a way of its own. Other programs get it through
+[Proton Mail Bridge](https://proton.me/mail/bridge), a program from Proton that comes with the paid plans.
+
+1. Install Bridge, start it and sign in there.
+2. In Postrider, enter your address, or choose *Proton Mail (with Bridge)*. Postrider finds Bridge by itself.
+3. Enter the password that Bridge shows: choose your account there and look under *Mailbox details*. It is not the
+   password of your Proton account.
+
+Bridge has to run whenever Postrider gets or sends mail. If it does not, the account says so, and goes on within
+seconds of its start. New folders are made inside *Folders*, because Proton allows them nowhere else.
+
+Bridge makes its certificate itself. Postrider accepts exactly that one, only on this computer, and asks you if it
+changes. If Bridge uses other ports than 1143 and 1025, choose *Bridge uses other ports*.
+
+## Choosing the servers yourself
+
+*Choose the servers yourself* in the first step leads to a form without any search. It takes IMAP, POP3, JMAP, Exchange
+and Microsoft Graph. Ports follow the encryption, and the server for sending and the user name follow what you enter,
+until you change them. Your provider lists the settings, usually under "IMAP" or "mail programs".
+
+A password is sent without encryption only to a program on this computer.
+
 ## Why your own client id?
 
 Both companies register programs by their publisher. A program that comes as source code has nobody to do that for

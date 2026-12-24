@@ -212,7 +212,14 @@ async fn every_problem_is_named() {
             trusting(&[])
         };
         let e = fails(&net, "localhost", port, TlsMode::Implicit).await;
-        assert_eq!(problem(&e).reason, reason);
+        // macOS refuses some for more reasons than one.
+        let found = problem(&e).reason.clone();
+        let found = if cfg!(target_os = "linux") {
+            found.as_str()
+        } else {
+            found.trim_end_matches("; the certificate chain is not valid")
+        };
+        assert_eq!(found, reason);
     }
 }
 

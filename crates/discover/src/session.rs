@@ -4,6 +4,7 @@
 //! as it takes to tell whether settings are right. Servers here may be anything that answers on a
 //! port, so everything they send is limited.
 
+use crate::bridge;
 use pr_net::{Conn, NetContext, Sasl, SaslOptions};
 use pr_types::{AuthMethod, Credential, Error, Result, TlsMode};
 use secrecy::ExposeSecret;
@@ -88,6 +89,8 @@ pub(crate) struct Session {
     conn: Conn,
     service: Service,
     pub offer: Offer,
+    /// It is Proton Mail Bridge.
+    pub is_bridge: bool,
 }
 
 impl Session {
@@ -106,6 +109,7 @@ impl Session {
             conn,
             service,
             offer: Offer::default(),
+            is_bridge: false,
         };
         match service {
             Service::Imap => session.greet_imap(host).await?,
@@ -167,6 +171,7 @@ impl Session {
 
     async fn greet_imap(&mut self, host: &str) -> Result<()> {
         let greeting = self.line().await?;
+        self.is_bridge = bridge::is_greeting(&greeting);
         let said = greeting.strip_prefix("* ").ok_or_else(|| self.strange())?;
         let (word, rest) = said.split_once(' ').unwrap_or((said, ""));
         match word.to_ascii_uppercase().as_str() {

@@ -11,6 +11,8 @@ The first version. It works, but it is young: keep another way to your mail for 
 
 - All your mailboxes in one inbox: IMAP, POP3, JMAP, Microsoft 365 and Exchange. Postrider finds the servers by your
   address.
+- Proton Mail works through Proton Mail Bridge: Postrider finds it on your computer and asks only for the password that
+  Bridge shows. Or choose every server yourself.
 - Every click works at once, also offline. New mail is pushed to you where the server can do that.
 - Conversations, labels, stars, snooze, mute, tabs, filters, and search as you type.
 - Undo send, send later, templates, signatures, and drafts that are the same on all devices.

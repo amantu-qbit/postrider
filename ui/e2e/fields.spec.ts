@@ -49,7 +49,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await see(3);
     await open(mail, '?still#/add-account');
     await see(1);
-    await button(mail, 'Set up by hand').click();
+    await mail.getByRole('button', { name: /^Choose the servers yourself/ }).click();
     await see(5);
     await open(mail, '?still#/inbox');
     await button(mail, 'Search options').click();

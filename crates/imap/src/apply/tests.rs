@@ -1,7 +1,7 @@
 use super::*;
 use crate::testing::{Scripted, connector, password};
 use bytes::Bytes;
-use pr_types::Flags;
+use pr_types::{Flags, MailboxKind};
 
 const WORK: &str = "C: %a SELECT \"Work\"
      S: * 9 EXISTS
@@ -592,4 +592,89 @@ async fn no_room() {
         .0
         .unwrap_err();
     assert_eq!(e.kind, ErrorKind::Quota);
+}
+
+/// Runs an operation at Proton Mail Bridge, which refuses mailboxes at the top.
+async fn at_bridge(script: &str, op: RemoteOp<'_>) -> OpOutcome {
+    let script = format!(
+        r#"S: * PREAUTH [CAPABILITY IMAP4rev1 ID IDLE MOVE UIDPLUS UNSELECT] Proton Mail Bridge 3.21.2 - gluon session ID 1
+        C: %a LIST "" "*"
+        C: %b LSUB "" "*"
+        S: * LIST (\Noinferiors \Unmarked) "/" "INBOX"
+        S: * LIST (\Noselect \Unmarked) "/" "Folders"
+        S: * LIST (\Unmarked) "/" "Folders/Club"
+        S: * LIST (\Noselect \Unmarked) "/" "Labels"
+        S: %a OK LIST
+        S: %b OK LSUB
+        C: %a STATUS "INBOX" *
+        C: %b STATUS "Folders/Club" *
+        S: %a OK
+        S: %b OK
+        {script}
+        C: %a LOGOUT
+        S: %a OK"#
+    );
+    let server = Scripted::new(&[&script]);
+    let pool = Pool::new(connector(server.port, password("secret")));
+    let out = run(&pool, &Facts::default(), &op, false).await;
+    pool.trim().await;
+    server.finish();
+    out.unwrap()
+}
+
+#[tokio::test]
+async fn folders_at_proton_are_made_where_folders_belong() {
+    let out = at_bridge(
+        r#"C: %a CREATE "Folders/Choir"
+        S: %a OK CREATE
+        C: %a SUBSCRIBE "Folders/Choir"
+        S: %a NO already subscribed to this mailbox
+        C: %a LIST "" "Folders/Choir"
+        C: %b LSUB "" "Folders/Choir"
+        C: %c STATUS "Folders/Choir" *
+        S: * LIST (\Unmarked) "/" "Folders/Choir"
+        S: %a OK
+        S: * LSUB (\Unmarked) "/" "Folders/Choir"
+        S: %b OK
+        S: %c OK"#,
+        RemoteOp::CreateMailbox {
+            name: "Choir".into(),
+            parent: None,
+            kind: MailboxKind::Folder,
+        },
+    )
+    .await;
+    assert_eq!(out.mailbox.unwrap().remote_id, "Folders/Choir");
+}
+
+#[tokio::test]
+async fn folders_at_proton_stay_there_when_they_are_moved_to_the_top() {
+    let out = at_bridge(
+        r#"C: %a LIST "" "Folders/Club/2026"
+        C: %b LIST "" "Folders/Club/2026/*"
+        S: * LIST (\Unmarked) "/" "Folders/Club/2026"
+        S: %a OK
+        S: %b OK
+        C: %a LSUB "" "Folders/Club/2026"
+        C: %b LSUB "" "Folders/Club/2026/*"
+        S: %a OK
+        S: %b OK
+        C: %a RENAME "Folders/Club/2026" "Folders/2026"
+        S: %a OK RENAME
+        C: %a LIST "" "Folders/2026"
+        C: %b LSUB "" "Folders/2026"
+        C: %c STATUS "Folders/2026" *
+        S: * LIST (\Unmarked) "/" "Folders/2026"
+        S: %a OK
+        S: * LSUB (\Unmarked) "/" "Folders/2026"
+        S: %b OK
+        S: %c OK"#,
+        RemoteOp::RenameMailbox {
+            mailbox: "Folders/Club/2026".into(),
+            name: "2026".into(),
+            parent: Some(None),
+        },
+    )
+    .await;
+    assert_eq!(out.mailbox.unwrap().remote_id, "Folders/2026");
 }

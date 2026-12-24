@@ -1035,7 +1035,13 @@ mod tests {
         });
         let good = good.leaf().to_vec();
         let roots = vec![ca.root.clone()];
-        let verifier = Verifier::new(By::System, provider(), HashSet::new(), roots).unwrap();
+        // macOS forgives damage outside of what was signed. The handshake does not, which reads the key by itself.
+        let by = if cfg!(target_os = "linux") {
+            By::System
+        } else {
+            By::Us
+        };
+        let verifier = Verifier::new(by, provider(), HashSet::new(), roots).unwrap();
         let verify = |der: Vec<u8>| {
             let expected = Expected {
                 endpoint: Endpoint {
@@ -1125,7 +1131,13 @@ mod tests {
             ]);
             assert!(verifier.has_authorities());
         }
-        assert_eq!(checks[0], checks[1]);
+        if cfg!(target_os = "linux") {
+            assert_eq!(checks[0], checks[1]);
+        } else {
+            // Windows and macOS have reasons of their own. We say what is wrong by looking ourselves.
+            let accepted = |all: &[String; 5]| all.each_ref().map(|c| c == "accepted");
+            assert_eq!(accepted(&checks[0]), accepted(&checks[1]));
+        }
         // The other authority has the same name, so only the signature tells them apart.
         let expected = [
             "accepted",

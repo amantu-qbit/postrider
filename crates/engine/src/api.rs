@@ -49,6 +49,9 @@ impl Api for Engine {
     async fn accounts_discover(&self, req: DiscoverReq) -> ApiResult<Discovery> {
         Ok(setup::discover(&self.0.session()?, req).await?)
     }
+    async fn accounts_find_bridge(&self, req: FindBridgeReq) -> ApiResult<BridgeSearch> {
+        Ok(setup::find_bridge(&self.0.session()?, req).await?)
+    }
     async fn accounts_add(&self, req: AddAccountReq) -> ApiResult<Account> {
         Ok(setup::add(&self.0.session()?, req).await?)
     }

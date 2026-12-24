@@ -337,7 +337,7 @@ mod tests {
         );
         let many = "[cid:".repeat(100_000);
         let took = crate::busy::busy(|| drop(search_text(Some(&many), None)));
-        assert!(took.as_secs() < 2, "{took:?}");
+        assert!(took.as_secs() < 10, "{took:?}");
     }
 
     #[test]

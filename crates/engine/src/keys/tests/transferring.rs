@@ -307,9 +307,15 @@ fn a_known_key_is_added_to_and_never_replaced() {
     });
 }
 
-fn mode(path: &PathBuf) -> u32 {
-    use std::os::unix::fs::PermissionsExt as _;
-    std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+/// Whether only the owner can read it. On Windows it is in a folder for which that is so.
+fn is_private(path: &PathBuf) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::metadata(path).unwrap().permissions().mode() & 0o777 == 0o600
+    }
+    #[cfg(not(unix))]
+    path.is_file()
 }
 
 #[test]
@@ -322,7 +328,7 @@ fn a_backup_can_be_read_by_others_and_by_us() {
         for name in ["key.asc", "key.gpg"] {
             let path = dir.path().join(name);
             write_file(&b, &mine, true, &path).await.unwrap();
-            assert_eq!(mode(&path), 0o600);
+            assert!(is_private(&path));
             let data = std::fs::read(&path).unwrap();
             assert_eq!(
                 data.starts_with(b"-----BEGIN PGP PRIVATE KEY BLOCK-----"),
@@ -465,7 +471,7 @@ fn certificates_go_out_in_the_form_the_file_name_promises() {
         }
         let backup = pki.dir.path().join("backup.p12");
         write_file(&b, mine, true, &backup).await.unwrap();
-        assert_eq!(mode(&backup), 0o600);
+        assert!(is_private(&backup));
         let other = bench().await;
         let done = read_file(&other, &backup, Some(PASSWORD)).await.unwrap();
         assert!(

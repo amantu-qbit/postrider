@@ -11,7 +11,7 @@ mod screen;
 mod texts;
 
 use super::answer::Arriving;
-use super::backoff::{Backoff, Patience, refuses_us};
+use super::backoff::{Backoff, refuses_us};
 use super::plan::{Piece, Plan};
 use super::{Account, intake};
 use crate::session::Session;
@@ -184,7 +184,7 @@ impl Worker {
         let until = Instant::now()
             + self
                 .session
-                .pace(self.backoff.failed(&error, Patience::with(&error)));
+                .pace(self.backoff.failed(&error, self.account.patience(&error)));
         while !self.wake {
             tokio::select! {
                 () = tokio::time::sleep_until(until) => return,

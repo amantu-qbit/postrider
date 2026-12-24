@@ -905,6 +905,7 @@ impl Dir {
         let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
             .join(format!("mime-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
+        #[cfg(unix)]
         std::fs::set_permissions(&dir, std::os::unix::fs::PermissionsExt::from_mode(0o700))
             .unwrap();
         Self(dir)
@@ -915,8 +916,12 @@ impl Dir {
     fn read(&self, name: &str) -> Vec<u8> {
         std::fs::read(self.0.join(name)).unwrap()
     }
-    /// Runs a program in the directory. `None` if it is not installed.
+    /// Runs a program in the directory. `None` if it is not installed. Only on Linux: elsewhere another program
+    /// may have its name.
     fn run(&self, program: &str, args: &str) -> Option<bool> {
+        if !cfg!(target_os = "linux") {
+            return None;
+        }
         let args = args
             .split_whitespace()
             .map(|a| if a == "''" { "" } else { a });
@@ -1076,6 +1081,9 @@ fn gnupg_accepts_what_we_send() {
 /// Python's email package reports every deviation from the standard as a defect.
 #[test]
 fn python_reads_what_we_send() {
+    if !cfg!(target_os = "linux") {
+        return eprintln!("skipped: only on Linux");
+    }
     let dir = Dir::new("python");
     let long = "Ein sehr langer Name mit Umlauten äöü und noch viel mehr Text ".repeat(3);
     let mut h = headers();

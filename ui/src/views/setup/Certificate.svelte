@@ -13,7 +13,7 @@
 
   let { setup, certificate: c, known, ontrust }: { setup: Setup; certificate: CertificateProblem; known: CertificateProblem | null; ontrust: () => void } = $props();
   let compared = $state(false);
-  const j = $derived(judge(c, known, secrets[setup.signIn.type]));
+  const j = $derived(judge(c, known, secrets[setup.signIn.type], setup.replaced(c)));
 </script>
 
 <Step title={j.title} lead={j.lead} onback={() => setup.back()}>

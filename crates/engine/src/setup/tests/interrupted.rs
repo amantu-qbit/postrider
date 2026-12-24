@@ -54,7 +54,10 @@ impl Drop for Moments {
             self.micros / 1000.0
         );
         assert!(
-            std::thread::panicking() || self.early > 1 && self.late > 1,
+            // Elsewhere a sleep takes longer than all of the work.
+            std::thread::panicking()
+                || self.early > 1 && self.late > 1
+                || !cfg!(target_os = "linux"),
             "this has not tried much"
         );
     }

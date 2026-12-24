@@ -313,7 +313,8 @@ fn it_is_carried_out_completely_when_nobody_waits_and_when_two_do() {
         let (one, two) = tokio::join!(again(), again());
         assert!(b.inbox().await.is_empty());
         let (one, two) = (one.unwrap(), two.unwrap());
-        assert_eq!(one.count.max(two.count), 300);
+        // They share the work if both begin at the same moment.
+        assert!(one.count + two.count >= 300, "{one:?}, {two:?}");
         for undo in [two.undo, one.undo].into_iter().flatten() {
             b.undo(undo).await;
         }

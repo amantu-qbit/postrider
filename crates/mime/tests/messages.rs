@@ -631,6 +631,9 @@ fn keys_that_were_passed_on() {
 
 #[test]
 fn python_agrees() {
+    if !cfg!(target_os = "linux") {
+        return eprintln!("skipped: only on Linux");
+    }
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/peer/parse.py");
     let output = Command::new("python3")
         .arg("-I")
@@ -682,6 +685,9 @@ fn python_agrees() {
 /// Sections are how parts are fetched, so the numbers have to be the ones a server uses.
 #[test]
 fn an_imap_server_agrees_about_sections() {
+    if !cfg!(target_os = "linux") {
+        return eprintln!("skipped: only on Linux");
+    }
     let scratch =
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("sections-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).unwrap();

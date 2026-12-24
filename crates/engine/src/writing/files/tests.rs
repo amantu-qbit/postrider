@@ -98,6 +98,7 @@ async fn a_file_is_copied_and_the_original_may_go() {
     );
 }
 
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn only_files_that_were_chosen_and_are_files() {
     let (b, dir) = (idle().await, tempfile::tempdir().unwrap());

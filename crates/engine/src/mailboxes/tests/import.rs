@@ -222,7 +222,11 @@ async fn an_import_that_was_stopped_goes_on_where_it_was() {
         b.server.heal();
 
         let res = imported(&b, work, &files).await.unwrap();
-        assert!(counts(5, 3, 0)(&res), "{style:?}: {res:?}");
+        // Those that no sync has brought yet are found by the server, and count as imported again.
+        assert!(
+            res.imported + res.present == 8 && res.imported >= 5 && res.refused == 0,
+            "{style:?}: {res:?}"
+        );
         assert_eq!(times(&b, "Work", 0..8), [1; 8], "{style:?}");
     }
 }

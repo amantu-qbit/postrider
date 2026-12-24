@@ -312,3 +312,103 @@ fn hostile_names() {
         ["INBOX inbox SU", "/ SU", "// SU", "x -U", "x/y SU <x>"]
     );
 }
+
+/// Proton Mail Bridge, with what `internal/services/imapservice` in its source code gives the mailboxes. None of
+/// the extensions for lists is there.
+#[tokio::test]
+async fn folders_and_labels_of_proton() {
+    let (list, _) = listed(
+        "ID IDLE MOVE UIDPLUS UNSELECT",
+        r#"C: %a LIST "" "*"
+        C: %b LSUB "" "*"
+        S: * LIST (\All \Noinferiors \Unmarked) "/" "All Mail"
+        S: * LIST (\Archive \Noinferiors \Unmarked) "/" "Archive"
+        S: * LIST (\Drafts \Noinferiors \Unmarked) "/" "Drafts"
+        S: * LIST (\Noselect \Unmarked) "/" "Folders"
+        S: * LIST (\Unmarked) "/" "Folders/Club"
+        S: * LIST (\Unmarked) "/" "Folders/Club/2026"
+        S: * LIST (\Noinferiors \Marked) "/" "INBOX"
+        S: * LIST (\Noselect \Unmarked) "/" "Labels"
+        S: * LIST (\Unmarked) "/" "Labels/Urgent"
+        S: * LIST (\Noinferiors \Sent \Unmarked) "/" "Sent"
+        S: * LIST (\Junk \Noinferiors \Unmarked) "/" "Spam"
+        S: * LIST (\Flagged \Noinferiors \Unmarked) "/" "Starred"
+        S: * LIST (\Noinferiors \Trash \Unmarked) "/" "Trash"
+        S: %a OK LIST
+        S: %b OK LSUB
+        C: %a STATUS "All Mail" (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)
+        C: %b STATUS "Archive" (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)
+        C: %c STATUS "Drafts" (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)
+        C: %d STATUS "Folders/Club" (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)
+        C: %e STATUS "Folders/Club/2026" (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)
+        C: %f STATUS "INBOX" (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)
+        C: %g STATUS "Labels/Urgent" (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)
+        C: %h STATUS "Sent" (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)
+        C: %i STATUS "Spam" (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)
+        C: %j STATUS "Starred" (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)
+        C: %k STATUS "Trash" (MESSAGES UNSEEN UIDNEXT UIDVALIDITY)
+        S: * STATUS "All Mail" (MESSAGES 1 UNSEEN 0 UIDNEXT 2 UIDVALIDITY 7)
+        S: %a OK
+        S: * STATUS "Archive" (MESSAGES 1 UNSEEN 0 UIDNEXT 2 UIDVALIDITY 7)
+        S: %b OK
+        S: * STATUS "Drafts" (MESSAGES 1 UNSEEN 0 UIDNEXT 2 UIDVALIDITY 7)
+        S: %c OK
+        S: * STATUS "Folders/Club" (MESSAGES 1 UNSEEN 0 UIDNEXT 2 UIDVALIDITY 7)
+        S: %d OK
+        S: * STATUS "Folders/Club/2026" (MESSAGES 1 UNSEEN 0 UIDNEXT 2 UIDVALIDITY 7)
+        S: %e OK
+        S: * STATUS "INBOX" (MESSAGES 1 UNSEEN 0 UIDNEXT 2 UIDVALIDITY 7)
+        S: %f OK
+        S: * STATUS "Labels/Urgent" (MESSAGES 1 UNSEEN 0 UIDNEXT 2 UIDVALIDITY 7)
+        S: %g OK
+        S: * STATUS "Sent" (MESSAGES 1 UNSEEN 0 UIDNEXT 2 UIDVALIDITY 7)
+        S: %h OK
+        S: * STATUS "Spam" (MESSAGES 1 UNSEEN 0 UIDNEXT 2 UIDVALIDITY 7)
+        S: %i OK
+        S: * STATUS "Starred" (MESSAGES 1 UNSEEN 0 UIDNEXT 2 UIDVALIDITY 7)
+        S: %j OK
+        S: * STATUS "Trash" (MESSAGES 1 UNSEEN 0 UIDNEXT 2 UIDVALIDITY 7)
+        S: %k OK"#,
+    )
+    .await;
+    assert_eq!(
+        show(&list),
+        [
+            "INBOX inbox SU 0/1",
+            "All Mail all SU 0/1",
+            "Archive other SU 0/1",
+            "Drafts drafts SU 0/1",
+            "Folders -U",
+            "Folders/Club SU <Folders> 0/1",
+            "Folders/Club/2026 SU <Folders/Club> 0/1",
+            "Labels -U",
+            "Labels/Urgent SU <Labels> 0/1",
+            "Sent sent SU 0/1",
+            "Spam junk SU 0/1",
+            "Starred other SU 0/1",
+            "Trash trash SU 0/1",
+        ]
+    );
+    assert_eq!(
+        (list[2].role, list[11].role),
+        (Some(MailboxRole::Archive), Some(MailboxRole::Flagged))
+    );
+    // What repeats the others is not fetched again. Labels are, because that is how one learns about them.
+    let scopes: Vec<_> = crate::scopes::scopes(&list, crate::scopes::Hearing::Nothing)
+        .into_iter()
+        .map(|s| s.id)
+        .collect();
+    for id in [
+        "INBOX",
+        "Archive",
+        "Drafts",
+        "Sent",
+        "Folders/Club/2026",
+        "Labels/Urgent",
+    ] {
+        assert!(scopes.iter().any(|s| s == id), "{id}: {scopes:?}");
+    }
+    for id in ["All Mail", "Starred", "Folders", "Labels"] {
+        assert!(scopes.iter().all(|s| s != id), "{id}: {scopes:?}");
+    }
+}

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Account, AccountConfig, AddAccountReq, ApiError, Candidate, CertificateProblem, Discovery, Method, OAuthClient, SignIn } from '$lib/ipc/client';
+import type { Account, AccountConfig, AddAccountReq, ApiError, BridgeSearch, Candidate, CertificateProblem, Discovery, Method, OAuthClient, SignIn, TlsMode } from '$lib/ipc/client';
 import { blank } from '$lib/util/servers';
 import { noSecrets, type Secrets } from '$lib/util/signin';
 import { account, err, FakeEngine, imap, me, settled } from './fake-engine';
@@ -13,6 +13,7 @@ const candidate = (config: AccountConfig, more: Partial<Candidate> = {}): Candid
 
 class Fake extends FakeEngine implements Backend {
   found: Discovery = { provider: 'okafor.example', candidates: [candidate(imap())] };
+  bridge: BridgeSearch = { imap: null, smtp: null, certificate: null, other: null };
   complaints: string[] = [];
   have: Account[] = [];
   lateNews: string[] = [];
@@ -22,6 +23,7 @@ class Fake extends FakeEngine implements Backend {
 
   protected override reply(method: Method, params: unknown): unknown {
     if (method === 'accounts.discover') return this.found;
+    if (method === 'accounts.find_bridge') return this.bridge;
     if (method !== 'accounts.add') return undefined;
     const { email, config, display_name, color } = params as AddAccountReq;
     const id = this.have.length + 1;
@@ -776,6 +778,144 @@ describe('by hand', () => {
     s.byHand();
     s.edit({ ...blank(me), imap: { host: 'mail.okafor.example', port: '143', tls: 'none', auth: 'auto' } });
     expect(Object.keys(s.errors)).toEqual(['incoming.tls']);
+  });
+});
+
+describe('Proton Mail, through Bridge', () => {
+  const own = 'CN=127.0.0.1,OU=Proton Mail,O=Proton AG,C=CH';
+  const certificate: CertificateProblem = { host: '127.0.0.1', port: 1143, sha256: 'ab', subject: own, issuer: own, not_after: 9e9, reason: 'self-signed certificate', can_trust: true };
+  const nobody: BridgeSearch = { imap: null, smtp: null, certificate: null, other: null };
+  const running: BridgeSearch = { imap: { port: 1143, tls: 'start_tls' }, smtp: { port: 1025, tls: 'start_tls' }, certificate, other: null };
+  const config = (email: string, imap = 1143, smtp = 1025, tls: TlsMode = 'start_tls'): AccountConfig => {
+    const server = (port: number) => ({ host: '127.0.0.1', port, tls, username: email, auth: 'auto' as const });
+    return { incoming: { protocol: 'imap', server: server(imap) }, outgoing: { protocol: 'smtp', server: server(smtp) }, sieve: null, sign_in: { type: 'password' } };
+  };
+  const robin = 'robin@proton.me';
+  beforeEach(() => { b.bridge = running; });
+
+  it('needs an address and a password, and accepts the certificate that Bridge has made before it sends them', async () => {
+    s.toBridge();
+    await settled();
+    expect(b.sent('accounts.find_bridge')).toEqual([{ imap_port: null, smtp_port: null }]);
+    expect(s.acceptsBridge).toBe(true);
+    s.setAddress(robin);
+    await s.submit({ ...noSecrets, password: ' x5Zq ' });
+    expect(b.calls.slice(-2).map((c) => c.method)).toEqual(['accounts.trust_certificate', 'accounts.add']);
+    expect(b.sent('accounts.trust_certificate')).toEqual([{ host: '127.0.0.1', port: 1143, sha256: 'ab', trusted: true }]);
+    expect(adds()).toMatchObject([{ email: robin, password: 'x5Zq', config: config(robin) }]);
+    expect(s.step.name).toBe('details');
+  });
+
+  it.each([robin, 'robin@okafor.example'])('is where %s leads if its mail is at Proton', async (email) => {
+    b.found = { provider: 'Proton Mail', candidates: [candidate(config(email))] };
+    await go(email);
+    await settled();
+    expect(s.step.name).toBe('bridge');
+    s.back();
+    expect(s.step.name).toBe('address');
+    expect(s.typed).toBe(email);
+  });
+
+  it('waits until Bridge is there, and looks at the ports that were typed', async () => {
+    b.bridge = { ...nobody, other: { port: 1143, name: 'DavMail' } };
+    s.toBridge();
+    await settled();
+    expect(s.bridged).toBeNull();
+    s.setAddress(robin);
+    await s.submit(secret);
+    expect(adds()).toEqual([]);
+    s.setPorts({ imap: '99999', smtp: '' });
+    await s.look();
+    expect(s.badPorts).toEqual({ imap: true, smtp: false });
+    s.setPorts({ imap: ' 2143 ', smtp: '2025' });
+    b.bridge = { imap: { port: 2143, tls: 'implicit' }, smtp: { port: 2025, tls: 'implicit' }, certificate: null, other: null };
+    await s.look();
+    expect(b.sent('accounts.find_bridge')).toEqual([{ imap_port: null, smtp_port: null }, { imap_port: 2143, smtp_port: 2025 }]);
+    await s.submit(secret);
+    expect(b.sent('accounts.trust_certificate')).toEqual([]);
+    expect(adds()).toMatchObject([{ config: config(robin, 2143, 2025, 'implicit') }]);
+  });
+
+  it('does not use an answer about other ports than the ones that are typed now', async () => {
+    b.hold = 'accounts.find_bridge';
+    s.toBridge();
+    await settled();
+    s.setPorts({ imap: '2143', smtp: '' });
+    b.release();
+    await settled();
+    expect(s.bridge).toBeNull();
+    expect(s.searching).toBe(false);
+  });
+
+  it.each<[string, Partial<CertificateProblem>, boolean]>([
+    ['is another one than before', { sha256: 'cd' }, true],
+    ['was not made by Bridge', { issuer: 'CN=Somebody' }, false],
+    ['cannot be accepted', { can_trust: false }, false],
+  ])('asks if the certificate %s', async (_, more, before) => {
+    if (before) b.have = [{ ...account(1, 'dana@proton.me', config('dana@proton.me')), certificate_exceptions: [certificate] }];
+    b.bridge = { ...running, certificate: { ...certificate, ...more } };
+    s.toBridge();
+    await settled();
+    expect(s.acceptsBridge).toBe(false);
+    s.setAddress(robin);
+    await s.submit(secret);
+    expect(s.step).toMatchObject({ name: 'certificate', certificate: more });
+    expect(adds()).toEqual([]);
+    expect(b.sent('accounts.trust_certificate')).toEqual([]);
+    await s.trust(secret);
+    expect(adds()).toHaveLength(more.can_trust === false ? 0 : 1);
+  });
+
+  it('says whose password was refused, and does not accept the certificate twice', async () => {
+    b.fail('accounts.add', err('auth', { message: 'The server did not accept the user name or password', server: 'incoming' }));
+    s.toBridge();
+    await settled();
+    s.setAddress(robin);
+    await s.submit(secret);
+    expect(s.step.name).toBe('bridge');
+    expect(s.problem).toMatchObject({ at: 'password', text: 'Proton Mail Bridge did not accept this password.' });
+    await s.submit(secret);
+    expect(b.sent('accounts.trust_certificate')).toHaveLength(1);
+    expect(s.step.name).toBe('details');
+  });
+
+  it('waits for Bridge again if it was closed meanwhile', async () => {
+    b.fail('accounts.add', err('network', { message: '127.0.0.1 refused the connection on port 1143', server: 'incoming' }));
+    s.toBridge();
+    await settled();
+    s.setAddress(robin);
+    b.bridge = nobody;
+    await s.submit(secret);
+    await settled();
+    expect(s.step.name).toBe('bridge');
+    expect(s.bridged).toBeNull();
+    expect(s.problem).toBeNull();
+  });
+
+  it('objects to an address that is here already, and to none', async () => {
+    b.have = [account(1, robin)];
+    s.toBridge();
+    await settled();
+    await s.submit(secret);
+    expect(s.note).toEqual({ type: 'invalid' });
+    s.setAddress(robin);
+    await s.submit(secret);
+    expect(s.note).toMatchObject({ type: 'exists' });
+    expect(adds()).toEqual([]);
+  });
+
+  it('takes along to the form what was found', async () => {
+    b.bridge = { ...nobody, other: { port: 1144, name: 'DavMail' } };
+    s.toBridge();
+    await settled();
+    s.byHand();
+    expect(s.servers).toMatchObject({ imap: { host: '127.0.0.1', port: '1144', tls: 'none' }, smtp: { host: '127.0.0.1', port: '1025', tls: 'none' } });
+    s.back();
+    expect(s.step.name).toBe('bridge');
+    b.bridge = running;
+    await s.look();
+    s.byHand();
+    expect(s.servers.imap).toMatchObject({ port: '1143', tls: 'start_tls' });
   });
 });
 

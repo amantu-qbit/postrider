@@ -5,7 +5,7 @@ import type {
   MailboxRole, Message, Methods, NotifyKind, OAuthClient, OAuthProviderInfo, OutboxItem, Rule, Security, SenderEntry, ServerConfig, Settings, StoreState, SyncStatus, TabCount, Target, Template, ThreadDetail, ThreadRow, Vacation, View,
 } from '../api.gen';
 import { filler, ME, people, threads as content, type DemoMessage, type Person, type Sender } from './data';
-import { capsOf, discover, exceptionKey, signIn } from './discovery';
+import { BRIDGE, capsOf, discover, exceptionKey, findBridge, signIn, type DemoBridge } from './discovery';
 import * as years from './full';
 import { LONG_LABEL, odd } from './odd';
 import { evaluate } from './search';
@@ -33,6 +33,8 @@ export interface Puppets {
   /** As if an account or the settings had been set up like this. */
   stored(change: { account?: Partial<Account> & { id: number }; settings?: Partial<Settings> }): void;
   coverage(c: Coverage): void;
+  /** Proton Mail Bridge is started, closed, or set up in another way. */
+  bridge(change: Partial<DemoBridge>): void;
   /** So many conversations more are at the end of every list. They are only there to be scrolled through. */
   crowd(n: number): void;
   store(state: StoreState): void;
@@ -127,6 +129,7 @@ export function createEngine(emit: (e: AppEvent) => void, options: { empty?: boo
   /** Certificates that were refused, and those the user accepted. */
   const shown = new Map<string, CertificateProblem>();
   const trusted = new Map<string, CertificateProblem>();
+  let bridge = BRIDGE;
   const deliveries: Delivery[] = [];
   let mailboxes: Mailbox[] = [];
   let accounts: Account[] = [];
@@ -723,7 +726,9 @@ export function createEngine(emit: (e: AppEvent) => void, options: { empty?: boo
   });
   /** Tries a configuration. Keeps the certificate that was in the way, so that the user can accept it. */
   function verify(config: AccountConfig, password: string | null, smtp_password: string | null): void {
-    try { signIn(config, password, smtp_password, trusted); } catch (e) {
+    // One yes is enough for all ports of a server.
+    const accepted = { has: (key: string) => [...trusted.values()].some((c) => key.startsWith(`${c.host} `) && key.endsWith(` ${c.sha256}`)) };
+    try { signIn(config, password, smtp_password, accepted, bridge); } catch (e) {
       const c = (e as ApiError).certificate;
       if (c) shown.set(exceptionKey(c.host, c.port, c.sha256), c);
       throw e;
@@ -886,6 +891,13 @@ export function createEngine(emit: (e: AppEvent) => void, options: { empty?: boo
       return {};
     },
     'accounts.discover': async ({ email }) => { await busy('setup', 900); return discover(email, settings.oauth_clients); },
+    'accounts.find_bridge': async ({ imap_port, smtp_port }) => {
+      await pause(250);
+      const found = findBridge(bridge, imap_port, smtp_port, trusted);
+      const c = found.certificate;
+      if (c) shown.set(exceptionKey(c.host, c.port, c.sha256), c);
+      return found;
+    },
     'accounts.oauth_providers': () => oauthProviders(settings.oauth_clients),
     'accounts.cancel_setup': () => { cancel('setup'); return {}; },
     'accounts.add': async ({ email, name, display_name, color, config, password, smtp_password, oauth_flow }) => {
@@ -1446,6 +1458,7 @@ export function createEngine(emit: (e: AppEvent) => void, options: { empty?: boo
       if (account) accounts = accounts.map((a) => (a.id === account.id ? { ...a, caps: account.config ? capsOf(account.config) : a.caps, ...account } : a));
       emit({ type: 'accounts_changed' });
     },
+    bridge(change) { bridge = { ...bridge, ...change }; },
     coverage(c) { coverage = c; for (const a of accounts) emit({ type: 'coverage_changed', account_id: a.id, error: null }); },
     crowd(n) { crowd = n; changed([]); },
     store(state) { store = state; emit(state === 'locked' ? { type: 'locked' } : { type: 'settings_changed' }); },

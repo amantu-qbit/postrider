@@ -27,6 +27,8 @@ pub(crate) struct Quirks {
     pub reads_ahead: bool,
     /// What is sent with SMTP appears in the mailbox for sent mail by itself.
     pub keeps_sent: bool,
+    /// Mailboxes can only be made inside of this one, not at the top.
+    pub own_folders: Option<&'static str>,
 }
 
 struct Known {
@@ -43,9 +45,10 @@ const NONE: Quirks = Quirks {
     late_push: false,
     reads_ahead: false,
     keeps_sent: false,
+    own_folders: None,
 };
 
-const KNOWN: [Known; 5] = [
+const KNOWN: [Known; 6] = [
     // NetEase, and companies that run its software. SELECT fails with "Unsafe Login. Please contact
     // kefu@188.com for help" otherwise. Mozilla bug 1112549, isync bug 73.
     Known {
@@ -93,6 +96,18 @@ const KNOWN: [Known; 5] = [
             ..NONE
         },
     },
+    // Proton Mail Bridge, at whichever port. Folders of the user are in "Folders" and labels in "Labels", and
+    // everything else is refused with "operation not allowed". `internal/services/imapservice/connector.go` in
+    // github.com/ProtonMail/proton-bridge, and `internal/session` in github.com/ProtonMail/gluon for the greeting.
+    Known {
+        hosts: &[],
+        greetings: &["Proton Mail Bridge", "gluon session ID"],
+        quirks: Quirks {
+            keeps_sent: true,
+            own_folders: Some("Folders"),
+            ..NONE
+        },
+    },
     // Tried here with 2.3.21.
     Known {
         hosts: &[],
@@ -124,6 +139,7 @@ impl Quirks {
             out.late_push |= q.late_push;
             out.reads_ahead |= q.reads_ahead;
             out.keeps_sent |= q.keeps_sent;
+            out.own_folders = out.own_folders.or(q.own_folders);
         }
         out
     }
@@ -154,6 +170,11 @@ mod tests {
             .reads_ahead
         );
         assert!(Quirks::of("outlook.office365.com", b"").keeps_sent);
+        let bridge = Quirks::of(
+            "127.0.0.1",
+            b"[CAPABILITY AUTH=PLAIN ID IDLE IMAP4rev1 MOVE STARTTLS UIDPLUS UNSELECT] Proton Mail Bridge 3.21.2 - gluon session ID 1",
+        );
+        assert!(bridge.keeps_sent && bridge.own_folders == Some("Folders"));
         // Similar names are other people's.
         assert_eq!(Quirks::of("imap.my163.com", b"ready"), NONE);
         assert_eq!(Quirks::of("163.com.example.org", b""), NONE);

@@ -76,7 +76,7 @@ pub(super) async fn create(
         return create_label(s, facts, name).await;
     }
     let layout = layout(s, facts).await?;
-    let id = id_of(&layout, name, parent)?;
+    let id = id_of(&layout, name, parent.or(s.quirks.own_folders))?;
     let create = quoted("CREATE", s, &id);
     if let Err(refused) = s.ask(create, LONG).await? {
         // It may be the work of an earlier attempt, or of another program.
@@ -144,6 +144,7 @@ pub(super) async fn rename(
         Some(p) => p.map(str::to_owned),
         None => parent_of(old, &layout, delimiter),
     };
+    let parent = parent.or_else(|| s.quirks.own_folders.map(str::to_owned));
     let new = id_of(&layout, name, parent.as_deref())?;
     let below = |id: &str, top: &str| {
         delimiter.is_some_and(|d| id.strip_prefix(top).is_some_and(|r| r.starts_with(d)))

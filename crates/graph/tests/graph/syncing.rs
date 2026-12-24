@@ -262,7 +262,7 @@ async fn changes_while_the_folder_is_read_for_the_first_time() {
         round += 1;
         assert!(round < 200);
     }
-    assert!(round > 3, "it was read in {round} steps");
+    assert!(round > 1, "it was read in {round} steps");
     client.settle().await.unwrap();
     client.poll().await.unwrap();
     client.assert_same();

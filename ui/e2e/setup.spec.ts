@@ -113,7 +113,7 @@ test.describe('the first start', () => {
     await address(mail).fill('robin@offline.example');
     await mail.keyboard.press('Enter');
     await expect(mail.getByText('Postrider cannot look it up right now. Nobody who might know the settings could be reached.')).toBeVisible();
-    await expect(button(mail, 'Set up by hand')).toBeVisible();
+    await expect(button(mail, /^Choose the servers yourself/)).toBeVisible();
     // Some networks only have a way out through a proxy. It is set up right here, and then the search goes on.
     const looked = async () => (await asked(mail, 'accounts.discover')).length;
     const before = await looked();
@@ -340,23 +340,20 @@ test.describe('a password', () => {
   });
 
   test('for a program on this computer is explained as such', async ({ mail }) => {
-    await begin(mail, 'robin@proton.me');
+    const me = 'robin@tidewater.example';
+    // Another one than Proton Mail Bridge, which has a page of its own.
+    await find(mail, me, { provider: 'tidewater.example', candidates: [candidate('IMAP · 127.0.0.1', '127.0.0.1')] });
     await expect(mail.getByText('It goes to a program on this computer, and nowhere else.')).toBeVisible();
-    await mail.evaluate(() => window.demo.fail('accounts.add', { kind: 'network', message: '127.0.0.1 refused the connection on port 1143', server: 'incoming' }));
-    await signIn(mail, 'bridge-password');
-    await expect(mail.getByText('No program on this computer answers on port 1143.')).toBeVisible();
+    await mail.evaluate(() => window.demo.fail('accounts.add', { kind: 'network', message: '127.0.0.1 refused the connection on port 993', server: 'incoming' }));
+    await signIn(mail, 'its password');
+    await expect(mail.getByText('No program on this computer answers on port 993.')).toBeVisible();
     await expect(button(mail, 'Sign in')).toBeFocused();
     await mail.keyboard.press('Enter');
     await expect(heading(mail, 'Do you know this program?')).toBeVisible();
     await expect(mail.getByRole('checkbox')).toHaveCount(0);
     await button(mail, 'Accept its certificate').click();
-    await expect(mail.getByText('It is the one you have accepted for port 1143, so there is nothing new to compare. It has to be accepted for port 1025 as well.')).toBeVisible();
-    await button(mail, 'Accept it here as well').click();
-    await expect(heading(mail, 'robin@proton.me is set up')).toBeVisible();
-    const username = 'robin@proton.me';
-    expect(await added(mail)).toEqual({ email: username, name: username, display_name: '', color: null, password: 'bridge-password', smtp_password: null, oauth_flow: null, config: {
-      incoming: { protocol: 'imap', server: server('127.0.0.1', 1143, username, 'start_tls') }, outgoing: { protocol: 'smtp', server: server('127.0.0.1', 1025, username, 'start_tls') }, sieve: null, sign_in: { type: 'password' },
-    } });
+    await expect(heading(mail, `${me} is set up`)).toBeVisible();
+    expect(await added(mail)).toMatchObject({ email: me, password: 'its password', config: { incoming: { server: { host: '127.0.0.1', port: 993 } } } });
   });
 
   test('is refused for a reason that the engine often knows', async ({ mail }) => {
@@ -530,7 +527,7 @@ test.describe('by hand', () => {
   test('sends exactly what was entered, for every protocol', async ({ mail }) => {
     const me = 'dana@tidewater.example', login = 'TIDE\\dana';
     await open(mail, '?empty&still');
-    await button(mail, 'Set up by hand').click();
+    await button(mail, /^Choose the servers yourself/).click();
     await mail.keyboard.type(me);
     const [incoming, outgoing, filters] = [part(mail, 'Receiving mail'), part(mail, 'Sending mail'), part(mail, 'Filters on the server')];
     const choose = (name: string) => incoming.getByText(name, { exact: true }).click();
@@ -593,7 +590,7 @@ test.describe('by hand', () => {
   test('sends no password where the browser signs in', async ({ mail }) => {
     const me = 'dana@tidewater.example';
     await open(mail, '?empty&still');
-    await button(mail, 'Set up by hand').click();
+    await button(mail, /^Choose the servers yourself/).click();
     await mail.keyboard.type(me);
     const incoming = part(mail, 'Receiving mail');
     await incoming.getByLabel('Password', { exact: true }).fill('left behind');
@@ -617,7 +614,7 @@ test.describe('by hand', () => {
 
   test('asks about a mistyped address as well', async ({ mail }) => {
     await open(mail, '?empty&still');
-    await button(mail, 'Set up by hand').click();
+    await button(mail, /^Choose the servers yourself/).click();
     await mail.keyboard.type('robin@gmial.com');
     await part(mail, 'Receiving mail').getByLabel('Server', { exact: true }).fill('imap.gmail.com');
     await signIn(mail, 'open sesame');
@@ -685,7 +682,7 @@ test.describe('by hand', () => {
 
   test('keeps what was typed when the protocol changes, and offers for each what it can', async ({ mail }) => {
     await open(mail, '?empty&still');
-    await button(mail, 'Set up by hand').click();
+    await button(mail, /^Choose the servers yourself/).click();
     await expect(address(mail)).toBeFocused();
     await mail.keyboard.type('dana@tidewater.example');
     const [incoming, outgoing] = [part(mail, 'Receiving mail'), part(mail, 'Sending mail')];
@@ -799,7 +796,7 @@ test('several accounts come one after the other, and one that is there already i
 test('what was typed is still there after looking something up, except the password', async ({ mail }) => {
   await open(mail, '?still#/add-account');
   await address(mail).fill('robin@nothing.example');
-  await button(mail, 'Set up by hand').click();
+  await button(mail, /^Choose the servers yourself/).click();
   await part(mail, 'Receiving mail').getByLabel('Server', { exact: true }).fill('mail.elsewhere.example');
   await mail.getByLabel('Password', { exact: true }).fill('open sesame');
   await mail.getByRole('link', { name: 'Postrider, go to Inbox' }).click();
@@ -807,7 +804,7 @@ test('what was typed is still there after looking something up, except the passw
   await button(mail, 'Accounts').click();
   await mail.getByRole('menuitem', { name: 'Add another account' }).click();
   await expect(address(mail)).toHaveValue('robin@nothing.example');
-  await button(mail, 'Set up by hand').click();
+  await button(mail, /^Choose the servers yourself/).click();
   await expect(part(mail, 'Receiving mail').getByLabel('Server', { exact: true })).toHaveValue('mail.elsewhere.example');
   await expect(mail.getByLabel('Password', { exact: true })).toHaveValue('');
 });

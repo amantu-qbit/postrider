@@ -239,6 +239,29 @@ passphrase_set: boolean, accounts: Array<Account>, mailboxes: Array<Mailbox>, se
  */
 outbox: Array<OutboxItem>, };
 
+export type BridgePort = { port: number, tls: TlsMode, };
+
+/**
+ * What answers on this computer where Proton Mail Bridge usually does.
+ */
+export type BridgeSearch = { 
+/**
+ * Where Bridge hands out mail. `None` if it was not found.
+ */
+imap: BridgePort | null, 
+/**
+ * Where the same Bridge takes mail for sending.
+ */
+smtp: BridgePort | null, 
+/**
+ * Its certificate, unless something vouches for it or it was accepted before. Bridge makes one itself.
+ */
+certificate: CertificateProblem | null, 
+/**
+ * Another program is where Bridge was expected. Only if Bridge was not found.
+ */
+other: LocalProgram | null, };
+
 export type Candidate = { config: AccountConfig, 
 /**
  * e.g. "IMAP · imap.example.com"
@@ -490,6 +513,11 @@ path: string, };
 
 export type ExportReq = { message_id: MessageId, path: string | null, };
 
+/**
+ * Ports that the user has typed. Without one, the usual ones are tried.
+ */
+export type FindBridgeReq = { imap_port: number | null, smtp_port: number | null, };
+
 export type ForgetSearchReq = { 
 /**
  * As it was offered. `None`: everything that was searched for until now.
@@ -643,6 +671,12 @@ export type ListReq = { view: View, offset: number, limit: number,
  * query is not remembered.
  */
 preview?: boolean, };
+
+export type LocalProgram = { port: number, 
+/**
+ * Only for programs we know.
+ */
+name: string | null, };
 
 export type LookupKeyReq = { email: string, };
 
@@ -1428,6 +1462,9 @@ export interface Methods {
   /** Find out how to connect, from the address alone. `Invalid` if this is not an address, */
   /** `Unsupported` if the provider lets no mail program in. */
   "accounts.discover": { req: DiscoverReq; res: Discovery };
+  /** Look for Proton Mail Bridge on this computer. Takes a few seconds at most, asks nobody else, and sends */
+  /** nothing that is secret. That nothing was found is an answer and not an error. */
+  "accounts.find_bridge": { req: FindBridgeReq; res: BridgeSearch };
   /** Sign in to check the configuration, then save the account and start syncing. What was typed is tidied up */
   /** first, so the account that comes back may have other settings than those that were asked for. */
   "accounts.add": { req: AddAccountReq; res: Account };

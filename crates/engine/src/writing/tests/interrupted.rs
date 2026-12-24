@@ -9,7 +9,7 @@ use crate::writing::testing::{
 };
 use crate::writing::{draft_attach, draft_discard, draft_save, drafts, upload};
 use pr_types::api::{AttachReq, AttachSource, ComposeFrom, Draft, DraftRef, SaveDraftReq};
-use pr_types::{Flags, MailboxRole, MessageId};
+use pr_types::{ErrorKind, Flags, MailboxRole, MessageId};
 use std::pin::pin;
 use std::task::Poll;
 
@@ -133,6 +133,43 @@ async fn going_on_with_a_draft_of_another_program() {
         new_here += usize::from(d.html.contains("New text"));
     }
     assert_eq!(new_here, new);
+}
+
+/// Another device throws it away while it is open here: it is a conflict, and with `force` the text is stored.
+#[tokio::test]
+async fn going_on_with_a_draft_that_is_thrown_away_meanwhile() {
+    let server = FakeServer::new(Style::Folders);
+    let id = server.deliver(
+        "Drafts",
+        raw(
+            "From: Me <me@example.com>\nSubject: Plan\nMessage-ID: <1@elsewhere>",
+            "Old text",
+        ),
+    );
+    server.flag(id, Flags::DRAFT | Flags::SEEN, Flags::empty());
+    let mut b = Bench::new(server).await;
+    let row = b.list(b.role(MailboxRole::Drafts)).await.remove(0);
+    let message_id = b.session.store.thread(row.id).await.unwrap().messages[0].id;
+    let mut d = start(&b, ComposeFrom::Continue { message_id })
+        .await
+        .unwrap();
+    b.server.move_to(id, "Trash");
+    b.until("it is in the trash", || async {
+        b.list(b.role(MailboxRole::Trash)).await.len() == 1
+    })
+    .await;
+    d.html = "<div>New text</div>".into();
+    let e = draft_save(&b.session, saving(&d)).await.unwrap_err();
+    assert_eq!(e.kind, ErrorKind::Conflict, "{e}");
+    let force = SaveDraftReq {
+        force: true,
+        ..saving(&d)
+    };
+    draft_save(&b.session, force).await.unwrap();
+    assert!(stored(&b, d.id).await.html.contains("New text"));
+    b.settled().await;
+    assert_eq!(b.server.messages("Drafts").len(), 1);
+    assert_eq!(b.server.messages("Trash").len(), 1, "it stays there");
 }
 
 #[tokio::test]

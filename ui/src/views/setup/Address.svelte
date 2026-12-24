@@ -9,6 +9,7 @@
   import { domainOf } from '$lib/util/address';
   import { sentence } from '$lib/util/signin';
   import Step from './Step.svelte';
+  import Way from './Way.svelte';
   import Waiting from '$lib/components/account/Waiting.svelte';
 
   let { setup }: { setup: Setup } = $props();
@@ -104,13 +105,19 @@
         <button type="button" class="btn" onclick={() => setup.start()}>Search again</button>
       {:else if closed}
         <button class="btn primary">Enter another address</button>
-        <button type="button" class="btn quiet" onclick={() => setup.byHand()}>Set up by hand</button>
       {:else}
         <button class="btn primary">{lost ? 'Try again' : 'Continue'}</button>
-        <button type="button" class="btn quiet" onclick={() => setup.byHand()}>Set up by hand</button>
       {/if}
     </div>
   </form>
+
+  {#if !looking}
+    <section aria-label="Other ways to begin">
+      <!-- The big button does that already where nothing was found. -->
+      {#if !nothing}<Way title="Choose the servers yourself" note="Protocol, server, port and encryption, if you know them." onclick={() => setup.byHand()} />{/if}
+      <Way title="Proton Mail (with Bridge)" note="Proton needs its own program on this computer. Postrider looks for it." onclick={() => setup.toBridge()} />
+    </section>
+  {/if}
 </Step>
 
 {#if proxy}
@@ -120,4 +127,5 @@
 <style>
   form { display: grid; gap: 16px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  section { display: grid; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
 </style>

@@ -1,7 +1,7 @@
 //! Listening for changes on the server.
 
 use super::Account;
-use super::backoff::{Backoff, Patience, refuses_us};
+use super::backoff::{Backoff, refuses_us};
 use crate::session::Session;
 use pr_types::{ErrorKind, RemoteSignal};
 use std::sync::Arc;
@@ -95,7 +95,7 @@ pub(super) async fn run(session: Arc<Session>, account: Arc<Account>) {
             _ => w.check = true,
         });
         tokio::select! {
-            () = tokio::time::sleep(session.pace(backoff.failed(&error, Patience::with(&error)))) => {}
+            () = tokio::time::sleep(session.pace(backoff.failed(&error, account.patience(&error)))) => {}
             _ = generation.changed() => if error.is_transient() { backoff.reset() },
         }
     }

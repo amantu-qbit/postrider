@@ -19,6 +19,9 @@ pub(crate) struct Patience {
 impl Patience {
     /// Somebody waits, and as a rule it is over in a moment.
     pub const SHORT: Self = Self::seconds(1, 2, 5 * MINUTE);
+    /// The same for a program on this computer, such as Proton Mail Bridge. Asking it costs nothing, and when the user
+    /// has started it, mail is expected.
+    pub const NEARBY: Self = Self::seconds(1, 2, 15);
     /// The server cannot cope with something, and may never be able to.
     pub const STUBBORN: Self = Self::seconds(MINUTE, 5 * MINUTE, 60 * MINUTE);
     /// It cannot be the right server. Nobody is told a password before that is clear, so asking again costs nothing,
@@ -47,6 +50,15 @@ impl Patience {
             kind if refuses_us(kind) => Self::SIGN_IN,
             ErrorKind::Storage => Self::NO_ROOM,
             _ => Self::STUBBORN,
+        }
+    }
+
+    /// For a connection to a program on this computer.
+    pub fn nearby(error: &Error) -> Self {
+        if error.kind.is_transient() {
+            Self::NEARBY
+        } else {
+            Self::with(error)
         }
     }
 
@@ -115,6 +127,19 @@ mod tests {
         assert!(w[0] <= 1 && w[1] <= 3 && w[2] <= 5, "{w:?}");
         assert!(w[9..].iter().all(|s| (225..=375).contains(s)), "{w:?}");
         assert!(waits(ErrorKind::Network, 80).iter().all(|s| *s <= 375));
+    }
+
+    #[test]
+    fn a_program_on_this_computer_is_found_soon_after_it_was_started() {
+        let waits = |kind: ErrorKind| {
+            let (mut b, e) = (Backoff::default(), Error::new(kind, "x"));
+            let mut wait = || b.failed(&e, Patience::nearby(&e)).as_secs_f64();
+            (0..40).map(|_| wait()).collect::<Vec<_>>()
+        };
+        let w = waits(ErrorKind::Network);
+        assert!(w.iter().all(|s| *s < 19.0), "{w:?}");
+        // It is as strict about passwords as others are.
+        assert!(waits(ErrorKind::Auth)[0] >= 225.0);
     }
 
     #[test]

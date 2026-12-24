@@ -11,6 +11,7 @@
   import { refused } from '$lib/state/outbox';
   import { router } from '$lib/state/router.svelte';
   import { attempt, dialogs, toasts } from '$lib/state/ui.svelte';
+  import { replaced } from '$lib/util/bridge';
   import { judge } from '$lib/util/certificate';
   import { fileSize } from '$lib/util/format';
   import { secrets } from '$lib/util/signin';
@@ -111,7 +112,7 @@
 
 {#if window === 'certificate' && certificate}
   {const c = $derived(certificate)}
-  {const judged = $derived(judge(c, account.certificate_exceptions.find((x) => x.sha256 === c.sha256) ?? null, secrets[account.config.sign_in.type]))}
+  {const judged = $derived(judge(c, account.certificate_exceptions.find((x) => x.sha256 === c.sha256) ?? null, secrets[account.config.sign_in.type], replaced(c, account.certificate_exceptions)))}
   <Modal title={judged.title} onclose={close}><CertificateForm certificate={c} judgement={judged} back="Cancel" onback={close} ontrust={() => trust(c)} /></Modal>
 {:else if window === 'proxy'}
   {#await import('$lib/components/account/ProxyDialog.svelte') then { default: ProxyDialog }}<ProxyDialog onclose={close} onsave={(saved) => attempt(saved)} />{/await}

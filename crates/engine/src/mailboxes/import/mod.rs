@@ -23,9 +23,11 @@ use pr_types::{
     Error, ErrorKind, HeaderData, MailboxId, MailboxKind, MailboxRole, RemoteChange, RemoteContent,
     RemoteFlags, RemoteMessage, RemoteOp, RemoteRef, Result, SyncBatch,
 };
+use std::collections::HashSet;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
@@ -81,6 +83,35 @@ fn so_far(e: Error, count: &AtomicU32) -> Error {
     Error {
         message: format!("{what}. {done}. Import the same files again to get the rest."),
         ..e
+    }
+}
+
+/// What the last import has put into a mailbox. The next sync brings it, but whoever stops an import may start it
+/// again before that.
+#[derive(Default)]
+pub(super) struct Uploaded(Mutex<(Option<MailboxId>, HashSet<u64>)>);
+
+impl Uploaded {
+    fn lock(&self) -> MutexGuard<'_, (Option<MailboxId>, HashSet<u64>)> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    fn hash(message_id: &str) -> u64 {
+        let mut h = DefaultHasher::new();
+        message_id.hash(&mut h);
+        h.finish()
+    }
+    /// From here on only what goes into this mailbox counts.
+    fn begin(&self, mailbox: MailboxId) {
+        let mut last = self.lock();
+        if last.0 != Some(mailbox) {
+            *last = (Some(mailbox), HashSet::new());
+        }
+    }
+    fn note(&self, message_id: &str) {
+        self.lock().1.insert(Self::hash(message_id));
+    }
+    fn has(&self, message_id: &str) -> bool {
+        self.lock().1.contains(&Self::hash(message_id))
     }
 }
 
@@ -177,6 +208,7 @@ impl Import {
     }
 
     async fn run(mut self, files: Vec<PathBuf>) -> Result<ImportMailRes> {
+        self.s.mailboxes.uploaded.begin(self.place.mailbox);
         let result = self.all(&files).await;
         self.show();
         let ImportMailRes {
@@ -309,7 +341,10 @@ impl Import {
     /// Put a message on the server.
     async fn upload(&mut self, m: &Message, mailbox: String) -> Result<()> {
         let mut tries = 0;
-        let mut may_be_there = !self.place.is_known;
+        let uploaded = &self.s.mailboxes.uploaded;
+        let mut may_be_there = !self.place.is_known || uploaded.has(&m.message_id);
+        // Before it is tried: also what is stopped in the middle may have arrived.
+        uploaded.note(&m.message_id);
         loop {
             let a = self.server.connected(&mut self.progress).await?;
             let op = RemoteOp::Append {

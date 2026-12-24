@@ -88,10 +88,10 @@ class Walk {
   #open(draft: Setup['draft']): Setup {
     return new Setup({ first: false, draft, forget: () => Object.assign(this.secrets, noSecrets), finish: () => (this.over = true) }, this.#engine());
   }
-  get #form(): 'signin' | 'manual' {
+  get #form(): 'signin' | 'manual' | 'bridge' {
     return this.#lastForm;
   }
-  #lastForm: 'signin' | 'manual' = 'signin';
+  #lastForm: 'signin' | 'manual' | 'bridge' = 'signin';
   get #domain(): string {
     return this.s.email ? domainOf(this.s.email) : '';
   }
@@ -121,6 +121,13 @@ class Walk {
           this.oldAnswer = search !== this.searches;
           if (chance(0.1)) fail();
           return this.#find((params as { email: string }).email);
+        }
+        if (method === 'accounts.find_bridge') {
+          await answer();
+          if (chance(0.1)) fail();
+          const { pick } = this.#d, runs = chance(0.8), by = 'CN=127.0.0.1,O=Proton AG';
+          const certificate = chance(0.7) ? { host: '127.0.0.1', port: 1143, sha256: pick(['cc', 'dd']), subject: by, issuer: pick([by, by, 'CN=Somebody']), not_after: 0, reason: 'x', can_trust: chance(0.8) } : null;
+          return { imap: runs ? { port: 1143, tls: 'start_tls' } : null, smtp: runs && chance(0.9) ? { port: 1025, tls: 'start_tls' } : null, certificate: runs ? certificate : null, other: null };
         }
         if (method === 'accounts.cancel_setup') {
           if (this.wanted && this.s.step.name !== 'looking') this.#wrong('calls off what the user is waiting for');
@@ -190,7 +197,7 @@ class Walk {
   // ── What must never happen ──
 
   #checkRequest({ email, config, password, oauth_flow }: AddAccountReq): void {
-    const domain = domainOf(email), byHand = this.#form === 'manual';
+    const domain = domainOf(email), here = this.#form === 'bridge', byHand = this.#form === 'manual' || here;
     this.sent++;
     if (byHand) this.typedFor = domain;
     this.log.push(`   sends ${password === null ? oauth_flow : `the password for ${this.typedFor}`} to ${serversOf(config).join(', ') || 'the provider'} for ${email}`);
@@ -203,6 +210,7 @@ class Walk {
     const names = ['server' in incoming ? incoming.server.username : 'username' in incoming ? incoming.username : email, outgoing.protocol === 'smtp' ? outgoing.server.username : email];
     for (const n of names) if (n !== email && !NAMES.includes(n)) this.#wrong(`uses the name ${n} for ${email}`);
     for (const h of serversOf(config).map(canonicalHost)) {
+      if (h === '127.0.0.1' ? this.#form === 'signin' : here) this.#wrong(`${h} is not where this form leads`);
       if (!this.agreed.has(`${domain} ${h}`) && !(byHand && (this.typedHosts.has(h) || !this.named.has(h)))) this.#wrong(`${h} was never confirmed for ${domain}`);
     }
   }
@@ -233,7 +241,7 @@ class Walk {
     if (s.canGoBack) acts.push(leave('goes back', () => s.back()));
     if (s.waiting) acts.push(leave('cancels', () => s.cancel()));
     if (step.name !== 'details' && chance(0.12)) acts.push(['leaves and comes back', () => this.#return()]);
-    if (step.name === 'address' || step.name === 'lost') acts.push(type(), type(), go('continues', () => s.start()), go('continues', () => s.start()), leave('by hand', () => s.byHand()));
+    if (step.name === 'address' || step.name === 'lost') acts.push(type(), type(), go('continues', () => s.start()), go('continues', () => s.start()), leave('by hand', () => s.byHand()), leave('to Bridge', () => s.toBridge()));
     if (step.name === 'hosts') acts.push(go('confirms', () => { for (const h of step.hosts) this.agreed.add(`${this.#domain} ${canonicalHost(h)}`); return s.confirmHosts(secrets); }));
     if (s.busy) return acts;
 
@@ -245,6 +253,10 @@ class Walk {
     }
     if (step.name === 'signin') acts.push(...others, leave('by hand', () => s.byHand()), ['changes the name', () => s.setUsername(pick([...NAMES, s.email!]))]);
     if (step.name === 'client') acts.push(...others, leave('by hand', () => s.byHand()), go('saves a client id', () => s.saveClient({ provider: step.provider, client_id: 'x', client_secret: null }, secrets)));
+    if (step.name === 'bridge') {
+      acts.push(type(), ['looks again', () => s.look()], leave('by hand', () => s.byHand()));
+      if (s.bridged) acts.push(...Array<Act>(3).fill(go('signs in', () => { password(); return s.submit(secrets); })));
+    }
     if (step.name === 'certificate' && step.certificate.can_trust) acts.push(go('makes an exception', () => s.trust(secrets)));
     if (step.name === 'details') acts.push(['goes on', () => s.save('on')], ['takes another account', () => s.save('another')]);
     if (step.name === 'manual') {
@@ -265,7 +277,8 @@ class Walk {
   async run(steps: number): Promise<void> {
     for (let i = 0; i < steps && !this.over; i++) {
       const { s } = this, { step } = s;
-      if (step.name === 'signin' || step.name === 'manual') this.#lastForm = step.name;
+      if (step.name === 'signin' || step.name === 'manual' || step.name === 'bridge') this.#lastForm = step.name;
+      if (step.name === 'bridge' && s.bridge?.certificate && s.acceptsBridge) { const c = s.bridge.certificate; this.shown.set(`${c.host} ${c.port} ${c.sha256}`, c); }
       if (step.name === 'certificate') { const c = step.certificate; this.shown.set(`${c.host} ${c.port} ${c.sha256}`, c); }
       if (step.name === 'details' && Object.values(this.secrets).some(Boolean)) this.#wrong('leaves the password in its field');
       const waiting = s.busy || step.name === 'looking' || step.name === 'browser';
@@ -285,11 +298,12 @@ class Walk {
   }
   /** Leaving the form with another domain than it was opened with, nobody can tell whose password it contains. */
   #followForm(s: Setup, before: string, name: string): void {
-    if (before !== 'manual') { if (s.step.name === 'manual' && !['hosts', 'browser', 'certificate'].includes(before)) this.opened = this.#domain; }
+    const open = (step: string) => step === 'manual' || step === 'bridge';
+    if (!open(before)) { if (open(s.step.name) && !['hosts', 'browser', 'certificate'].includes(before)) this.opened = this.#domain; }
     else if (name === 'goes back') {
       if (this.opened && this.opened !== this.#domain && Object.values(this.secrets).some(Boolean)) this.#wrong(`keeps a password for ${this.opened} although the address is another one`);
-      this.typedFor = this.#domain;
-    } else if (s.busy || s.step.name !== 'manual') this.opened = this.#domain;
+      this.typedFor = this.opened = this.#domain;
+    } else if (s.busy || s.step.name !== before) this.opened = this.#domain;
   }
   /** Every answer comes, and the page is left. */
   async #end(): Promise<void> {

@@ -16,6 +16,8 @@
 //! the encryption and the form of the user name if others work at the same server. It never sends a
 //! password to another server than the one that was entered.
 //!
+//! **Proton Mail Bridge.** [`find_bridge`] looks for it on this computer. See the module `bridge`.
+//!
 //! **Signing in through the browser.** [`start`] and everything after it, see the module `oauth`.
 //! Tokens go to servers of the provider that issued them. [`Grant::check_hosts`] says which those are,
 //! and nothing here hands out a token without asking it.
@@ -37,6 +39,7 @@
 //! that is in `detail`, which is shown but not logged. All futures can be dropped at any moment.
 
 mod address;
+mod bridge;
 #[cfg(test)]
 mod damage;
 mod dns;
@@ -47,6 +50,7 @@ mod search;
 mod session;
 mod web;
 
+pub use bridge::{FoundBridge, find_bridge};
 pub use dns::{Dns, Mx, Srv, SystemDns};
 pub use manual::{Keys, try_settings};
 pub use oauth::{

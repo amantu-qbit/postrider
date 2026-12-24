@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CertificateProblem } from '$lib/ipc/client';
+import { replaced } from './bridge';
 import { fingerprintLines, issuerOf, judge, lastDay, nameIn } from './certificate';
 
 const later = Math.floor(Date.now() / 1000) + 86_400;
@@ -40,6 +41,24 @@ describe('a certificate that proves nothing', () => {
     expect(lead({ not_after: 1, reason: 'expired on 1970-01-01' })).toContain('Its certificate has expired');
     expect(lead({ reason: 'issued for mail.elsewhere.example' })).toContain('Its certificate was issued for another name');
     expect(lead({ reason: 'issued by an authority this computer does not trust' })).toContain('Its certificate cannot be verified');
+  });
+});
+
+describe('another certificate of a program on this computer', () => {
+  const bridge = { ...own, host: '127.0.0.1', port: 1143, subject: 'CN=127.0.0.1,O=Proton AG', issuer: 'CN=127.0.0.1,O=Proton AG' };
+  it('is a question in plain words', () => {
+    const j = judge({ ...bridge, sha256: 'cd'.repeat(32) }, null, 'password', bridge);
+    expect(j).toMatchObject({ title: 'Proton Mail Bridge has a new certificate', compare: false, accept: 'Accept the new certificate', lead: expect.stringMatching(/not the one that you accepted before.* Your password has not been sent there\.$/), advice: expect.stringMatching(/^This is normal after you have installed Proton Mail Bridge again/) });
+    expect(judge({ ...bridge, can_trust: false }, null, 'password', bridge).accept).toBeNull();
+    expect(judge({ ...bridge, can_trust: false }, null, 'password').advice).toMatch(/install the Bridge certificate once more/);
+    expect(judge(bridge, null, 'password', { ...bridge, subject: 'CN=davmail' }).title).toBe('The program on this computer has a new certificate');
+  });
+  it('is one only where another was accepted at the same port, and this one nowhere', () => {
+    const other = { ...bridge, sha256: 'cd'.repeat(32) };
+    expect(replaced(other, [bridge])).toBe(bridge);
+    expect(replaced(bridge, [other, { ...bridge, port: 1025 }])).toBeNull();
+    expect(replaced(other, [{ ...bridge, port: 1144 }])).toBeNull();
+    expect(replaced(own, [{ ...own, sha256: 'cd'.repeat(32) }])).toBeNull();
   });
 });
 
