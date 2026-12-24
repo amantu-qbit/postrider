@@ -40,6 +40,21 @@ pub fn have(program: &str) -> bool {
     found
 }
 
+/// The same for programs that hardly any system offers: whoever runs all tests need not have them.
+pub fn installed(program: &str) -> bool {
+    let found = Command::new(program)
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok();
+    if !found {
+        eprintln!("skipped: {program} is not installed");
+    }
+    found
+}
+
 /// A directory that disappears with the value.
 pub struct TempDir(PathBuf);
 

@@ -285,6 +285,15 @@ fn who_gets_a_receipt_without_a_question() {
                     to.filter(|_| !by_itself),
                     "{what}, when it was read"
                 );
+                if *by_itself {
+                    // The flag comes to the store a moment after the receipt is out.
+                    let id = message(&b, subject).await.id;
+                    b.until("the receipt is noted", || async {
+                        let m = b.session.store.message(id).await.unwrap();
+                        m.flags.contains(Flags::MDN_SENT)
+                    })
+                    .await;
+                }
                 confirmed(&b, subject).await;
                 assert!(posted(&b).await.is_empty(), "{what}, read again");
                 // The user has decided.

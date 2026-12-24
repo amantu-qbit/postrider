@@ -110,7 +110,7 @@ fn samples() -> Vec<Vec<u8>> {
 
 /// `text_only` is for a program that takes everything it decrypts for text, whoever encrypted it.
 fn sop(program: &str, text_only: bool) {
-    if !have(program) {
+    if !installed(program) {
         return;
     }
     let samples: Vec<_> = samples()
@@ -236,7 +236,7 @@ fn proton() {
 
 #[test]
 fn rnp() {
-    if !have("rnp") || !have("rnpkeys") {
+    if !installed("rnp") || !installed("rnpkeys") {
         return;
     }
     let home = TempDir::new();

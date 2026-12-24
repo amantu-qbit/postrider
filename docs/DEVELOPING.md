@@ -15,7 +15,16 @@ cargo build --release -p postrider
 ./target/release/postrider
 ```
 
-The packages are made by [`release.yml`](../.github/workflows/release.yml).
+### Making a release
+
+1. Set `version` in `Cargo.toml`, run `cargo check` so that `Cargo.lock` follows, and describe what is new in
+   [`CHANGELOG.md`](../CHANGELOG.md).
+2. Push that to `main`.
+3. Push a tag with the same version: `git tag v0.1.0 && git push origin v0.1.0`.
+
+[`release.yml`](../.github/workflows/release.yml) does the rest: it waits for the tests of that commit, makes the
+installers for all systems, installs and starts each of them on a fresh machine, and only then creates the release. To
+try it without a release, start it by hand under *Actions → Release → Run workflow*.
 
 ## Where things are
 

@@ -32,6 +32,8 @@ test.describe('nothing gets lost', () => {
     await mail.keyboard.press('Escape');
     await expect(windows(mail)).toHaveCount(0);
     expect(await saves(mail)).toEqual([]);
+    // Given back, since the engine may hold files for it.
+    await expect.poll(async () => (await calls(mail, 'drafts.discard')).length).toBe(1);
     // Also one that was stored and emptied again.
     const w = await compose(mail);
     await subject(w).fill('x');
@@ -39,7 +41,7 @@ test.describe('nothing gets lost', () => {
     await subject(w).fill('');
     await mail.keyboard.press('Escape');
     await expect(windows(mail)).toHaveCount(0);
-    await expect.poll(async () => (await calls(mail, 'drafts.discard')).length).toBe(1);
+    await expect.poll(async () => (await calls(mail, 'drafts.discard')).length).toBe(2);
   });
 
   test('closing stores what was typed a moment ago, and the draft opens as it was', async ({ mail }) => {

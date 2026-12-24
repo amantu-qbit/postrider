@@ -29,7 +29,7 @@ Get the newest version from the [**releases page**](https://github.com/amantu-qb
 |:--|:--|
 | 🪟 **Windows** 10 and 11 | `.exe` |
 | 🍎 **macOS** | `.dmg`, for Apple and Intel processors |
-| 🐧 **Linux** | `.deb`, `.rpm` or `.AppImage` |
+| 🐧 **Linux** | `.deb` for Ubuntu 22.04, Debian 12 and newer, `.rpm` for Fedora, `.AppImage` for others |
 
 > [!NOTE]
 > Postrider is new. So far only the Linux version has been tested, and the installers are not signed yet, so your system

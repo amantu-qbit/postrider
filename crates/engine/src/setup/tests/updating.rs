@@ -255,8 +255,8 @@ async fn only_what_has_just_been_typed_is_corrected() {
     assert_eq!(d.internet.world().typed, []);
 
     // Somebody writes the name in another way, and it turns out to be the old one.
-    d.until_idle(id).await;
-    d.said().await;
+    let shown = async |d: &Desk| d.session.store.list(INBOX, 0, 200).await.unwrap().items;
+    let before = shown(&d).await;
     d.internet.world().correct = Some(|config| {
         if let Incoming::Imap { server } = &mut config.incoming {
             server.username = "anna@example.org".into();
@@ -272,8 +272,10 @@ async fn only_what_has_just_been_typed_is_corrected() {
         ..change(id)
     };
     assert_eq!(update(&d.session, req).await.unwrap().config, config);
-    assert!(
-        !d.said().await.contains(&AppEvent::MailboxesChanged),
+    let ids = |all: Vec<api::ThreadRow>| all.into_iter().map(|t| t.id).collect::<Vec<_>>();
+    assert_eq!(
+        ids(shown(&d).await),
+        ids(before),
         "so it is still the same mailbox"
     );
     assert_eq!(d.inbox().await, ["Hello"]);
