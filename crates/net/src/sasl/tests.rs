@@ -902,6 +902,10 @@ async fn gnu_sasl_accepts_us_and_we_accept_it() {
 
 /// OpenSSL derives the same value for the channel binding (RFC 9266).
 #[tokio::test]
+#[cfg_attr(
+    not(target_os = "linux"),
+    ignore = "often another program with the same name"
+)]
 async fn the_channel_binding_is_what_openssl_says() {
     let identity = self_signed(&["localhost"]);
     let dir = std::env::temp_dir().join(format!("pr-net-binding-{}", std::process::id()));

@@ -859,6 +859,10 @@ async fn problems_with_the_proxy_are_told_apart_from_problems_with_the_server() 
 /// Runs `openssl`, or returns `None` with a note where it is not installed.
 fn openssl(args: &[&str], input: &[u8]) -> Option<String> {
     use std::{io::Write, process::*};
+    // On macOS it is LibreSSL, which cannot do all of this.
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
     let child = Command::new("openssl")
         .args(args)
         .stdin(Stdio::piped())
@@ -936,6 +940,10 @@ async fn openssl_reads_the_same_facts_from_a_certificate() {
 
 /// A server with a protocol version that rustls does not know.
 #[tokio::test]
+#[cfg_attr(
+    not(target_os = "linux"),
+    ignore = "often another program with the same name"
+)]
 async fn outdated_encryption_is_refused() {
     let identity = self_signed(&["localhost"]);
     let dir = std::env::temp_dir().join(format!("pr-net-openssl-{}", std::process::id()));

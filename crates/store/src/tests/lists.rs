@@ -122,7 +122,7 @@ fn nobody_else_is_shown_as_the_user() {
             ..letter(1)
         };
         desk.put_one(&forged, &["Inbox"]).await;
-        assert_eq!(names(&desk.row("Inbox").await.people), "Me");
+        assert_eq!(names(&desk.row("Inbox").await.people), ME);
         let mut real = desk.describe(
             &Letter {
                 n: 2,

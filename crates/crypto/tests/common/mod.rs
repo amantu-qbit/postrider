@@ -14,7 +14,14 @@ pub const DAY: i64 = 86_400;
 
 /// Whether a program is installed. Set `PR_REQUIRE_TOOLS` where a missing one must not go
 /// unnoticed.
+///
+/// Only on Linux: elsewhere these are often other programs with the same names (LibreSSL as `openssl`), or cannot cope
+/// with the paths. What is tested with them is the same on all systems.
 pub fn have(program: &str) -> bool {
+    if !cfg!(target_os = "linux") {
+        eprintln!("skipped: {program} is used on Linux only");
+        return false;
+    }
     // Programs differ in how they tell their version; it is enough that this one can be started.
     let asked = Command::new(program)
         .arg("--version")

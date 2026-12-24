@@ -152,10 +152,11 @@ impl World {
             tokio::time::sleep(Duration::from_micros(self.dice.below(8000) as u64)).await;
             self.log.push("   the power is gone".into());
             self.devices[on].computer.cut();
-            // If it comes to an answer, that one also says when it was cut short.
+            // If it comes to an answer, that one also says when it was cut short. Work that was thrown away in the
+            // middle says so as a mistake; nobody is there any more to read it.
             let answer = work.await.ok();
             self.devices[on].restart().await;
-            return answer.filter(|a| !matches!(a, Err(e) if e.kind == ErrorKind::Cancelled));
+            return answer.filter(|a| !matches!(a, Err(e) if matches!(e.kind, ErrorKind::Cancelled | ErrorKind::Internal)));
         }
         Some(work.await.unwrap())
     }

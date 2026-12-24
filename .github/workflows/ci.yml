@@ -78,7 +78,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: sudo testbed/up && testbed/check
       # Without these two, a test whose server or tool is missing is skipped instead of failing.
-      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --locked --no-fail-fast
         env:
           POSTRIDER_TESTBED: 1
           PR_REQUIRE_TOOLS: 1
@@ -111,4 +111,4 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - run: npm ci && npm run build
         working-directory: ui
-      - run: cargo test --workspace --locked --exclude pr-testbed
+      - run: cargo test --workspace --locked --no-fail-fast --exclude pr-testbed
