@@ -145,14 +145,16 @@ export class Editor extends Squire {
   declare onquote?: (there: boolean) => void;
 
   constructor(root: HTMLElement) {
+    // What is selected is remembered when the browser gets round to telling of it. Whoever goes to a button at once
+    // means what is selected now. This has to come before what Squire does then: afterwards it does not look any more.
+    let remember = (): void => {};
+    root.addEventListener('blur', () => remember(), true);
     super(root, {
       blockTag: 'DIV', blockAttributes: { dir: 'auto' }, addLinks: true, undo: { documentSizeThreshold: 0, undoLimit: 300 },
       sanitizeToDOMFragment: prepare, didError: (e: unknown) => console.error(e),
     });
     for (const k of KEYS) this.setKeyHandler(`Ctrl-${k}`, null).setKeyHandler(`Meta-${k}`, null);
-    // What is selected is remembered when the browser gets round to telling of it. Whoever goes to a button at once
-    // means what is selected now.
-    root.addEventListener('blur', () => { this.getSelection(); }, true);
+    remember = () => { this.getSelection(); };
     // These would jump to the start and end of the text instead of scrolling a page.
     this.setKeyHandler('PageUp', null).setKeyHandler('PageDown', null);
     this.addEventListener('willPaste', (e) => {

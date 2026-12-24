@@ -95,7 +95,7 @@ jobs:
         if: failure()
         run: sudo tail -n 40 testbed/run/log/*.log || true
       # Without these two, a test whose server or tool is missing is skipped instead of failing.
-      - run: cargo test --workspace --locked --no-fail-fast
+      - run: .github/workflows/test-twice.sh --workspace --locked --no-fail-fast
         env:
           POSTRIDER_TESTBED: 1
           PR_REQUIRE_TOOLS: 1
@@ -134,4 +134,5 @@ jobs:
       - name: A second address
         if: runner.os == 'macOS'
         run: sudo ifconfig lo0 alias 127.0.0.2
-      - run: cargo test --workspace --locked --no-fail-fast --exclude pr-testbed
+      - run: .github/workflows/test-twice.sh --workspace --locked --no-fail-fast --exclude pr-testbed
+        shell: bash

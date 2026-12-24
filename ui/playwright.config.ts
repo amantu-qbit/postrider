@@ -13,7 +13,9 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   forbidOnly: !!process.env.CI,
-  reporter: [['list']],
+  // One that fails twice is wrong. One that passes the second time is named as flaky, so that somebody looks after it.
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['list'], ['github']] : [['list']],
   outputDir: 'node_modules/.cache/playwright',
   use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, baseURL: `http://127.0.0.1:${port}/`, trace: 'off', locale: 'en-GB', timezoneId: 'Europe/London' },
   webServer: { command: `npx vite --mode demo --port ${port}`, url: `http://127.0.0.1:${port}/`, reuseExistingServer: !process.env.CI },

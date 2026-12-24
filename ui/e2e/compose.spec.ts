@@ -602,9 +602,9 @@ test.describe('the text', () => {
   test('the toolbar works without a mouse, folds when narrow, and can be hidden', async ({ mail }) => {
     const w = await writing(mail);
     await mail.keyboard.type('word');
-    await mail.keyboard.press('Control+a');
     const bar = w.getByRole('toolbar', { name: 'Formatting' });
-    await pressed(w, 'Undo').focus();
+    // At once, before the browser has told anybody what is selected.
+    await pressed(w, 'Undo').evaluate((button) => { document.execCommand('selectAll'); button.focus(); });
     for (let i = 0; i < 3; i++) await mail.keyboard.press('ArrowRight');
     await expect(pressed(w, 'Italic')).toBeFocused();
     await mail.keyboard.press('Enter');
