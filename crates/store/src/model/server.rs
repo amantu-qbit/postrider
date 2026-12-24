@@ -53,7 +53,7 @@ pub enum Kind {
 pub struct Style {
     pub kind: Kind,
     /// Says where a message went (COPYUID, APPENDUID).
-    tells: bool,
+    pub tells: bool,
     /// Offers an id that survives moves.
     global: bool,
     /// Lists what was removed. Otherwise it only says what is still there.
@@ -186,7 +186,7 @@ pub struct Mail {
     origin: u32,
     /// When it came to its folder, and when it last changed.
     entered: u64,
-    changed: u64,
+    pub changed: u64,
 }
 
 impl Mail {
@@ -1075,10 +1075,15 @@ impl Server {
                     .iter()
                     .position(|l| l.headers.message_id.as_deref() == Some(message_id));
                 let letter = letter.expect("an unknown message was uploaded");
+                // Whoever asks again looks for the Message-ID, and that can find what another program has made of it.
+                let bears = |m: &Mail| {
+                    self.letters[m.letter].headers.message_id.as_deref() == Some(message_id)
+                };
                 let there = self
                     .mails
                     .iter()
-                    .find(|(_, m)| m.letter == letter && m.places().contains(&to));
+                    .rev()
+                    .find(|(_, m)| bears(m) && m.places().contains(&to));
                 let key = match there.map(|(k, _)| *k).filter(|_| retry) {
                     Some(k) => k,
                     None => {
@@ -1096,7 +1101,22 @@ impl Server {
                     out.created = Some(self.ref_of(&self.mails[&key]));
                 }
                 if let Some((old, _)) = replace {
+                    // Where a message keeps its id wherever it goes, it can have been sent or filed since.
+                    let keeps_id = matches!(self.style.kind, Kind::Immutable | Kind::Sets);
+                    let is_draft = |f: Flags| {
+                        f.contains(Flags::DRAFT) || !self.style.known.contains(Flags::DRAFT)
+                    };
+                    let is_other = |m: &Mail| {
+                        !m.places().contains(&to) || is_draft(*flags) && !is_draft(m.flags)
+                    };
                     match self.find(old) {
+                        Some(k) if k == key => {}
+                        Some(k) if keeps_id && is_other(&self.mails[&k]) => {
+                            out.failed.push((
+                                old.clone(),
+                                Error::conflict("it was changed at the same time"),
+                            ));
+                        }
                         Some(k) => self.delete(k),
                         None => out.missing.push(old.clone()),
                     }

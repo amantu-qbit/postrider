@@ -1213,7 +1213,7 @@ impl World {
         let answer = match fate {
             Fate::Lost => {
                 let kind = self.dice.pick(&lost).unwrap();
-                self.attempted(&covered, kind);
+                self.attempted(&op, &covered, kind);
                 if self.choosy && self.dice.often(50) {
                     self.note("  it rests for a while");
                     self.resting.extend(op.ids());
@@ -1224,7 +1224,7 @@ impl World {
                     .map_err(said)?
             }
             Fate::CrashBefore => {
-                self.attempted(&covered, ErrorKind::Network);
+                self.attempted(&op, &covered, ErrorKind::Network);
                 drop(op);
                 return self.maybe_crash().await.map(|()| true);
             }
@@ -1293,7 +1293,7 @@ impl World {
                     }
                     (_, Err(e)) => {
                         self.note(format!("  {:?}", e.kind));
-                        self.attempted(&covered, e.kind);
+                        self.attempted(&op, &covered, e.kind);
                         self.store.fail(op, &e).await.map_err(said)?
                     }
                 }
@@ -1378,8 +1378,9 @@ impl World {
     }
 
     /// Nothing has happened, but after an error of this kind the store cannot be sure of that.
-    fn attempted(&mut self, covered: &Covered, kind: ErrorKind) {
+    fn attempted(&mut self, op: &Operation, covered: &Covered, kind: ErrorKind) {
         if covered.places && kind == ErrorKind::Network {
+            self.try_in_vain(op);
             covered
                 .letters
                 .iter()
@@ -1930,6 +1931,12 @@ impl World {
                 }
                 Action::AddLabel { mailbox_id } if at(mailbox_id) == after.role(Inbox) => {
                     some(&|l| after.is_in(l, Inbox))
+                }
+                // In a list only what is shown there is thrown away.
+                Action::AddLabel { mailbox_id }
+                    if at(mailbox_id) == after.role(Trash) && view.is_some() =>
+                {
+                    some(&|l| after.is_in(l, Trash))
                 }
                 Action::AddLabel { mailbox_id } => at(mailbox_id)
                     .is_some_and(|w| now.iter().all(|(b, l)| l.is_in(w) || is_draft(&b.look))),

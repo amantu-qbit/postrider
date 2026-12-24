@@ -126,16 +126,20 @@ pub(crate) struct Sighting<'a> {
     pub global_id: Option<&'a str>,
     pub size: i64,
     pub received_at: Timestamp,
+    /// The `Date` that whoever wrote it has put in, unless the server is one that writes its own.
+    pub written: Option<Timestamp>,
     pub at: &'a BTreeSet<i64>,
 }
 
 impl<'a> Sighting<'a> {
     pub fn of(m: &'a IncomingMessage, spot: &'a Spot) -> Self {
         let size = i64::try_from(m.size).unwrap_or(i64::MAX);
+        let written = m.headers.date.filter(|_| m.revision.is_none());
         Self {
             global_id: m.global_id.as_deref(),
             size,
             received_at: m.received_at,
+            written,
             at: &spot.boxes,
         }
     }
@@ -612,11 +616,13 @@ impl Work<'_> {
     /// Whether somebody else has written this draft anew, under the name it had: its place in Drafts is empty, and
     /// what looks like it is in Drafts under another address. A message that was only moved away and back has kept its
     /// size and its date. What was uploaded from here has the size that we have given it, until the server names one.
+    ///
+    /// If the server has never said where it has put our upload, another size proves nothing: some add a line to what
+    /// they store. That it says it was written at another time does.
     pub fn is_rewritten(&mut self, row: &Row, now: &Sighting<'_>) -> Res<bool> {
-        let had_an_address = !row.loose || row.gone_at.is_some();
         let is_draft = (row.flags | row.remote_flags).contains(Flags::DRAFT);
         let is_same = now.global_id.is_some() && row.global_id.as_deref() == now.global_id;
-        if !had_an_address || !is_draft || is_same {
+        if !is_draft || is_same {
             return Ok(false);
         }
         let boxes = self.boxes()?;
@@ -624,9 +630,23 @@ impl Work<'_> {
         if !now.at.iter().any(drafts) || !row.loose && !row.truth().at.iter().any(drafts) {
             return Ok(false);
         }
+        if self.is_written_later(row, now.written)? {
+            return Ok(true);
+        }
+        let had_an_address = !row.loose || row.gone_at.is_some();
         let other_size = now.size != 0 && row.size != 0 && now.size != row.size;
         let is_described = !row.has(traits::LOCAL | traits::UNDESCRIBED);
-        Ok(other_size || is_described && now.received_at != self.received_at(row.id)?)
+        Ok(had_an_address
+            && (other_size || is_described && now.received_at != self.received_at(row.id)?))
+    }
+
+    /// Whether what the server has bears another `Date` than what we know. Nobody but the author changes it.
+    fn is_written_later(&mut self, row: &Row, written: Option<Timestamp>) -> Res<bool> {
+        let Some(theirs) = written.filter(|_| row.revision.is_none()) else {
+            return Ok(false);
+        };
+        let ours = self.detail(row.id)?.and_then(|d| d.headers.date);
+        Ok(ours.is_some_and(|ours| ours != theirs))
     }
 
     /// What [`Work::is_rewritten`] has to know of another row.
@@ -636,12 +656,17 @@ impl Work<'_> {
         look: impl FnOnce(&mut Self, &Sighting<'_>) -> Res<T>,
     ) -> Res<T> {
         let (at, received_at) = (other.truth().at, self.received_at(other.id)?);
+        let written = self
+            .detail(other.id)?
+            .and_then(|d| d.headers.date)
+            .filter(|_| other.revision.is_none());
         look(
             self,
             &Sighting {
                 global_id: other.global_id.as_deref(),
                 size: other.size,
                 received_at,
+                written,
                 at: &at,
             },
         )
@@ -1072,7 +1097,15 @@ impl Work<'_> {
         continued: bool,
     ) -> Res<()> {
         let id = row.id;
-        let rewritten = continued && self.is_rewritten(row, &Sighting::of(&m, spot))?;
+        let now = Sighting::of(&m, spot);
+        let rewritten = if continued {
+            self.is_rewritten(row, &now)?
+        } else {
+            // An upload that is repeated looks for what has arrived before, and finds whatever has its Message-ID.
+            row.has(traits::UNDESCRIBED)
+                && (row.flags | row.remote_flags).contains(Flags::DRAFT)
+                && self.is_written_later(row, now.written)?
+        };
         let local = !rewritten && row.has(traits::LOCAL | traits::OUTBOX | traits::UNDESCRIBED);
         if local && m.headers.bcc.is_empty() {
             // A server that keeps what was sent through it does not know who got it in secret.

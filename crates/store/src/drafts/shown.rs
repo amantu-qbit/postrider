@@ -524,8 +524,18 @@ impl Work<'_> {
         let boxes = self.boxes()?;
         let was_there =
             row.gone_at.is_some() || row.truth().at.iter().any(|m| is_drafts(&boxes, *m));
-        if was_there && is_filed(&boxes, row.account, at) {
-            self.keep_replaced(row.id)?;
+        if !was_there || !is_filed(&boxes, row.account, at) {
+            return Ok(());
+        }
+        self.keep_replaced(row.id)?;
+        if (row.flags | row.remote_flags).contains(Flags::DRAFT) {
+            // Only the draft was to be deleted. Where all mail is in one folder, what was sent is found there as well.
+            for q in self.queued(row.id)? {
+                if q.busy.is_none() && matches!(q.intent, Intent::Delete { .. }) {
+                    self.drop_op(q.id)?;
+                }
+            }
+            self.stale(row.id);
         }
         Ok(())
     }

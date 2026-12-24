@@ -1,6 +1,6 @@
 //! The copy of a draft on the server, and what others do to it.
 
-use crate::model::desk::{Desk, Kind, is_upload};
+use crate::model::desk::{Desk, Kind, Letter, Style, is_upload};
 use crate::testing::block_on;
 use crate::{Batch, Change, Changes, NextOperation};
 use pr_types::api::{Action, Draft};
@@ -418,13 +418,19 @@ fn a_version_with_the_same_header_is_another_one_too() {
 /// Another program takes the draft, changes its text and stores the result under the name it had, so that only its
 /// size or its date tells. Returns the new one.
 fn rewrite_elsewhere(d: &mut Desk, longer: u64, later: i64) -> u32 {
+    rewrite_with(d, |letter| {
+        letter.size += longer;
+        letter.received_at += later;
+    })
+}
+
+fn rewrite_with(d: &mut Desk, change: impl FnOnce(&mut Letter)) -> u32 {
     let (old, letter) = {
         let all = d.mails_in(MailboxRole::Drafts);
         (all[0].0, all[0].1.letter)
     };
     let mut letter = d.server.letters[letter].clone();
-    letter.size += longer;
-    letter.received_at += later;
+    change(&mut letter);
     d.server.letters.push(letter);
     let place = d.server.with_role(MailboxRole::Drafts).unwrap();
     let flags = Flags::SEEN | Flags::DRAFT;
@@ -492,6 +498,55 @@ fn a_version_from_elsewhere_under_the_same_name_is_overwritten_by_nobody() {
     }
 }
 
+/// The server has not said where our copy is, or nobody has heard its answer. Then the size proves nothing, but the
+/// date that the other program has put in does.
+#[test]
+fn a_version_from_elsewhere_is_known_by_the_date_that_was_put_in() {
+    let silent = [Kind::Folders, Kind::Google].map(|kind| {
+        let mut style = Style::plain(kind);
+        style.tells = false;
+        style
+    });
+    let all = KINDS.into_iter().map(Style::plain).chain(silent);
+    for (style, unheard) in all.flat_map(|s| [(s, false), (s, true)]) {
+        for newer_here in [false, true] {
+            block_on(async {
+                let what = format!("{style:?}, {unheard}, {newer_here}");
+                let mut d = Desk::with(style, 1).await;
+                let draft = d.draft("Plans").await;
+                d.upload(draft.id).await;
+                let op = d.next().await.unwrap();
+                match unheard {
+                    true => d.carry_out_unheard(op).await,
+                    false => d.carry_out(op).await,
+                };
+                let theirs = rewrite_with(&mut d, |l| {
+                    l.headers.date = l.headers.date.map(|d| d + 60);
+                });
+                if newer_here {
+                    let more = stored(&d, draft.id).await;
+                    d.go_on(&more, "Plans, longer").await;
+                    d.upload(draft.id).await;
+                }
+                d.settle().await;
+                let more = stored(&d, draft.id).await;
+                d.go_on(&more, "Plans, at last").await;
+                d.upload(draft.id).await;
+                d.settle().await;
+                assert!(
+                    d.server.mails.contains_key(&theirs),
+                    "{what}: theirs is gone"
+                );
+                assert_eq!(
+                    d.on_server(MailboxRole::Drafts),
+                    ["Plans", "Plans, at last"],
+                    "{what}"
+                );
+            });
+        }
+    }
+}
+
 #[test]
 fn what_was_only_moved_away_and_back_is_still_the_copy() {
     for kind in KINDS {
@@ -522,7 +577,8 @@ fn what_was_only_moved_away_and_back_is_still_the_copy() {
                 if draft.on_server {
                     assert_eq!(there, ["Better plans"], "{kind:?}, {seen}");
                 } else {
-                    // It was told in two steps, and after the first there was no copy.
+                    // It was told in two steps, and after the first there was no copy. If it is recognised when it
+                    // is there again, it is replaced after all.
                     assert!(
                         !matches!(kind, Kind::Immutable | Kind::Sets),
                         "{kind:?}, {seen}"
@@ -895,7 +951,8 @@ fn drafts_survive_the_end_of_their_mailbox() {
             assert_eq!(
                 again,
                 ["Only here again", "Queued again", "Uploaded again"],
-                "{kind:?}"
+                "{kind:?}: {:#?}",
+                d.server.mails
             );
         });
     }
@@ -1170,5 +1227,35 @@ fn labels_and_stars_stay_with_a_draft() {
                 (2, vec!["Three".to_owned()])
             );
         });
+    }
+}
+
+#[test]
+fn a_draft_that_was_sent_from_elsewhere_is_not_deleted_with_the_draft_here() {
+    for kind in KINDS {
+        for anew in [false, true] {
+            block_on(async {
+                let what = format!("{kind:?}, {anew}");
+                let mut d = Desk::new(kind).await;
+                let draft = uploaded(&mut d, "Plans").await;
+                d.store.withdraw_draft(draft.id).await.unwrap();
+                let (copy, letter) = {
+                    let all = d.mails_in(MailboxRole::Drafts);
+                    (all[0].0, all[0].1.letter)
+                };
+                // Some programs move the draft, and others store what they have sent.
+                if anew {
+                    let place = d.server.with_role(MailboxRole::Sent).unwrap();
+                    d.server.deliver(letter, place, Flags::SEEN);
+                    d.server.delete(copy);
+                } else {
+                    d.move_on_server(copy, MailboxRole::Drafts, MailboxRole::Sent);
+                }
+                d.sync().await;
+                d.settle().await;
+                assert_eq!(d.on_server(MailboxRole::Sent), ["Plans"], "{what}");
+                assert_eq!(d.on_server(MailboxRole::Drafts).len(), 0, "{what}");
+            });
+        }
     }
 }

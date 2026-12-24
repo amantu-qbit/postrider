@@ -1086,7 +1086,10 @@ test.describe('files', () => {
     await mail.keyboard.type(' after');
     // It went where it was dropped, between two letters, and is still there.
     await expect.poll(async () => (await saves(mail)).at(-1)?.html).toContain('after');
-    expect((await saves(mail)).at(-1)!.html).toMatch(new RegExp(`Bef<img [^>]*src="cid:${cid}"[^>]*>ore`));
+    const { html } = (await saves(mail)).at(-1)!;
+    // Between which two depends on the font.
+    expect(html).toMatch(new RegExp(`[a-z]<img [^>]*src="cid:${cid}"[^>]*>[a-z]`, 'i'));
+    expect(html.replace(/<[^>]*>/g, '')).toBe('Before after');
   });
 
   test('a picture below a line stays below it, in the signature as well', async ({ mail }) => {

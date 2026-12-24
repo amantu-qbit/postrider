@@ -104,12 +104,16 @@ impl Intent {
 /// leaves only `from`, unless it goes to a place that excludes all others, such as Google's trash.
 /// From there it can get a label only by leaving: the trash as well as the spam folder, if somebody
 /// has moved it from one to the other. In such a place already, it stays there with all its labels.
+/// Whether it keeps them on the way out is up to the server, so we count on losing them. That makes
+/// [`route`] put on again, after the move, what is to stay, which does no harm if it was kept.
 pub(crate) fn relocate(at: &BTreeSet<i64>, from: i64, to: i64, shape: Shape<'_>) -> BTreeSet<i64> {
     let is_folder = shape.is_folder;
     if shape.multi && is_folder(to) && at.contains(&to) {
         return at.clone();
     }
-    let leaves = |m: i64| match (shape.multi, is_folder(to)) {
+    let from_bin =
+        shape.rest.is_some() && at.iter().any(|m| is_folder(*m) && shape.rest != Some(*m));
+    let leaves = |m: i64| match (shape.multi, is_folder(to) || from_bin) {
         (true, true) => true,
         (true, false) => m == from || shape.rest.is_some() && is_folder(m),
         (false, _) => is_folder(m),
@@ -381,6 +385,39 @@ mod tests {
             remove: vec![],
         }];
         assert_eq!(route(&state(&[INBOX, ARCHIVE]), &to, GOOGLE), label);
+    }
+
+    /// The label was put on while the message was in the spam folder. That alone does not count.
+    #[test]
+    fn labels_are_put_on_again_after_the_way_out_of_the_spam_folder() {
+        let to = state(&[INBOX, LABEL, ARCHIVE]);
+        let steps = vec![
+            Intent::Move {
+                from: SPAM,
+                to: INBOX,
+            },
+            Intent::Labels {
+                add: vec![LABEL],
+                remove: vec![],
+            },
+        ];
+        assert_eq!(route(&state(&[SPAM, LABEL]), &to, GOOGLE), steps);
+        let before = [
+            op(
+                1,
+                Intent::Labels {
+                    add: vec![LABEL],
+                    remove: vec![],
+                },
+                false,
+            ),
+            mv(2, SPAM, INBOX),
+        ];
+        assert_eq!(
+            at(&[SPAM], &before, GOOGLE).0,
+            vec![INBOX, ARCHIVE],
+            "the order matters"
+        );
     }
 
     #[test]

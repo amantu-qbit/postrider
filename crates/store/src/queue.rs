@@ -1180,7 +1180,10 @@ impl Work<'_> {
                     .unwrap_or(*from);
                 let stays = boxes.with_shape(row.account, |s| s.rest == Some(folder))
                     && !boxes.is_folder(*to);
-                if stays {
+                if folder == *to {
+                    // A sync has said so while nobody knew yet what had become of the last attempt.
+                    None
+                } else if stays {
                     // It has left the trash already, and needs nothing but the label.
                     place(*to).map(|to| Kind::Labels {
                         add: vec![to],
@@ -1266,6 +1269,9 @@ impl Work<'_> {
                 .iter()
                 .any(|q| matches!(q.intent, Intent::Append { .. }));
             match (old.address(&boxes), old.waiting) {
+                // From where the server would not expect it, such as the inbox after Drafts was deleted, it is taken in a
+                // step of its own.
+                (Some(_), _) if !old.truth().at.contains(&to) => {}
                 (Some(at), _) => replace = Some((at, old.revision)),
                 (None, Some((since, mailbox))) => {
                     let s = self.standing(mailbox)?;
@@ -1426,13 +1432,11 @@ impl Work<'_> {
                     self.arrive(&row, at, to.id, new, sent)?;
                 }
                 Kind::Append(u) => {
-                    self.arrive(
-                        &row,
-                        BTreeSet::from([u.to.id]),
-                        u.to.id,
-                        outcome.created.as_ref(),
-                        sent,
-                    )?;
+                    // Who asks again is told where something with this Message-ID is. With a draft that can be what
+                    // another program has made of it since, and the next version would replace that. A sync tells.
+                    let is_sure = !op.retry() || !row.flags.contains(Flags::DRAFT);
+                    let new = outcome.created.as_ref().filter(|_| is_sure);
+                    self.arrive(&row, BTreeSet::from([u.to.id]), u.to.id, new, sent)?;
                     if let Some(old) = q.replaces {
                         // One that is not there may have another number by now.
                         let there = u

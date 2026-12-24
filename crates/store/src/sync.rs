@@ -1213,7 +1213,8 @@ impl Work<'_> {
             let ours = row.has(traits::UNDESCRIBED) && like == Likeness::Similar;
             if !(expected || known || row.gone_at.is_some())
                 || deleting && like > Likeness::Equal && !ours
-                || deleting && self.is_rewritten(&row, &Sighting::of(m, spot))?
+                // Ours can still be there, next to the one that was written elsewhere.
+                || (deleting || row.waiting.is_some()) && self.is_rewritten(&row, &Sighting::of(m, spot))?
             {
                 continue;
             }

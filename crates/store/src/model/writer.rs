@@ -89,6 +89,9 @@ struct Writer {
     allowed: BTreeMap<(String, String), u32>,
     /// Subjects of what was thrown away, or changed by another device.
     strays: BTreeSet<String>,
+    /// Messages on the server that another device has written, or has sent or filed. Nobody but that device deletes
+    /// them.
+    theirs: BTreeSet<u32>,
     /// What the program has written by itself, and the answer it got.
     own: Vec<(String, SendRes)>,
     log: Arc<Mutex<Vec<String>>>,
@@ -165,6 +168,7 @@ impl Writer {
             delivered: BTreeMap::new(),
             allowed: BTreeMap::new(),
             strays: BTreeSet::new(),
+            theirs: BTreeSet::new(),
             own: Vec::new(),
             log,
         };
@@ -785,7 +789,7 @@ impl Writer {
         let Some((key, name)) = self.d.dice.pick(&mails) else {
             return;
         };
-        let what = self.d.dice.below(4);
+        let what = self.d.dice.below(7);
         self.say(format!(
             "another device does {what} with {name} in {role:?}"
         ));
@@ -802,19 +806,83 @@ impl Writer {
                     _ => server.move_to(key, to),
                 }
                 self.strays.insert(name);
+                self.theirs.remove(&key);
             }
             2 => {
                 server.delete(key);
+                self.theirs.remove(&key);
                 self.strays.insert(name);
             }
-            _ if role == MailboxRole::Drafts => {
+            3 if role == MailboxRole::Drafts => {
                 server.delete(key);
                 self.strays.insert(name);
                 let name = self.name("X");
-                self.d.deliver(&name, role, Flags::DRAFT);
+                let new = self.d.deliver(&name, role, Flags::DRAFT);
+                self.theirs.remove(&key);
+                self.theirs.insert(new);
+            }
+            4 | 5 if role == MailboxRole::Drafts => self.rewrite(key, name).await,
+            6 if role == MailboxRole::Drafts => {
+                // Google stores what it sends anew, and the others move the draft.
+                let key = match server.style.kind {
+                    Kind::Google => {
+                        let (letter, to) = (
+                            server.mails[&key].letter,
+                            server.with_role(MailboxRole::Sent).unwrap(),
+                        );
+                        server.delete(key);
+                        self.theirs.remove(&key);
+                        server.deliver(letter, to, Flags::SEEN)
+                    }
+                    _ => {
+                        self.d
+                            .move_on_server(key, MailboxRole::Drafts, MailboxRole::Sent);
+                        let sent = Flags::DRAFT;
+                        self.d.server.set_flags(key, Flags::SEEN, sent);
+                        key
+                    }
+                };
+                self.strays.insert(name);
+                self.theirs.insert(key);
             }
             _ => {}
         }
+    }
+
+    /// Another program takes the draft, changes its text, and stores the result under the name it had.
+    async fn rewrite(&mut self, key: u32, name: String) {
+        // Nearly every program writes a new date. What leaves it as it was can only be told from ours if the server has
+        // described ours before.
+        let dated = self.often(70);
+        if !dated {
+            self.d.sync().await;
+        }
+        let Some(old) = self.d.server.mails.get(&key) else {
+            return;
+        };
+        let mut letter = self.d.server.letters[old.letter].clone();
+        // The server may have added something.
+        letter.size = old.size;
+        let subject = self.name("Y");
+        letter.headers.subject.clone_from(&subject);
+        let longer = self.often(50);
+        letter.size += 7 * u64::from(longer);
+        if dated {
+            let later = 1 + self.d.dice.below(100) as i64;
+            letter.headers.date = letter.headers.date.map(|d| d + later);
+        }
+        letter.received_at += i64::from(!dated && !longer || self.often(50));
+        self.say(format!(
+            "it becomes {subject}, dated {dated}, longer {longer}"
+        ));
+        let server = &mut self.d.server;
+        server.letters.push(letter);
+        let place = server.with_role(MailboxRole::Drafts).unwrap();
+        let new = server.deliver(server.letters.len() - 1, place, Flags::DRAFT);
+        server.delete(key);
+        self.strays.insert(name);
+        self.theirs.remove(&key);
+        self.theirs.insert(new);
     }
 
     /// All messages as they are stored, and what is queued.
@@ -857,7 +925,8 @@ impl Writer {
                 found.extend(all.filter(|m| m.subject == subject && !m.mailbox_ids.contains(&bin)));
             }
         }
-        if found.len() > 1 {
+        // Another device may have sent it as well.
+        if found.len() > 1 && !self.strays.contains(subject) {
             panic!("{subject} is seen twice\n{}", self.dump().await);
         }
         found.pop()
@@ -925,7 +994,9 @@ impl Writer {
                     self.dump().await
                 );
             } else if !self.saves && (is_over(l) || !l.trouble) {
-                assert!(seen.is_none(), "{subject} can be seen");
+                // Another device may have sent it as well, and that copy is there.
+                let is_ours = !self.strays.contains(subject);
+                assert!(seen.is_none() || !is_ours, "{subject} can be seen");
             }
             if let Some(m) = seen.filter(|_| l.keep && !self.strays.contains(subject)) {
                 assert_eq!(m.bcc, l.paper.draft.bcc, "{subject}: who got it in secret");
@@ -970,6 +1041,13 @@ impl Writer {
         let drafts = self.d.on_server(MailboxRole::Drafts);
         let sent = self.d.on_server(MailboxRole::Sent);
         let times = |list: &[String], name: &str| list.iter().filter(|s| *s == name).count();
+        for key in self.theirs.difference(&self.d.unlucky) {
+            assert!(
+                self.d.server.mails.contains_key(key),
+                "mail {key}, which is not ours, was deleted\n{}",
+                self.dump().await
+            );
+        }
         for p in self.papers.values() {
             let name = &p.draft.subject;
             if !self.strays.contains(name) {
