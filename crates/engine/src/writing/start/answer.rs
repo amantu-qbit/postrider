@@ -7,6 +7,7 @@ use crate::compute::compute;
 use crate::session::Session;
 use crate::writing::Beginning;
 use crate::writing::files::{self, Copied};
+use crate::writing::length::is_too_long;
 use crate::writing::original::Original;
 use crate::writing::people::Own;
 use pr_mime::{ComposeContext, forward_subject, quote_forward, quote_reply, reply_subject};
@@ -27,6 +28,11 @@ pub(super) async fn reply(s: &Arc<Session>, id: MessageId, all: bool) -> Result<
     } else {
         None
     };
+    if question.is_crowd(all) {
+        return Err(Error::quota(
+            "This message went to more than 1000 people, which are too many for one answer. Reply to its author alone, or write a new message.",
+        ));
+    }
     let Recipients { to, cc, bcc } = question.recipients(all, list);
     let me = question.sender().ok_or_else(no_sender)?;
     // Whoever cannot read the original can still answer it.
@@ -53,7 +59,7 @@ pub(super) async fn forward(s: &Arc<Session>, id: MessageId) -> Result<Draft> {
         let why = "This message cannot be read, so its text cannot be forwarded. Forward it as an attachment.";
         return Err(Error::new(ErrorKind::Unsupported, why));
     }
-    if o.is_cut() {
+    if is_too_long(&o).await? {
         return Err(Error::quota(
             "This message is too long to be quoted. Forward it as an attachment.",
         ));
@@ -67,7 +73,7 @@ pub(super) async fn forward(s: &Arc<Session>, id: MessageId) -> Result<Draft> {
     draft.subject = forward_subject(o.subject());
     draft.quote_html = Some(quote);
     draft.attachments = or_forget(s, draft.id, async {
-        let mut files = take(s, draft.id, &o, taken).await?;
+        let mut files = take(s, draft.id, &o, taken, o.is_private()).await?;
         // Most programs send an invitation as another way to write the text, and it would be missing.
         if let Some(invitation) = o
             .calendar()

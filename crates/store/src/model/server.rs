@@ -924,6 +924,9 @@ impl Server {
             | RemoteOp::SetLabels { refs, .. }
             | RemoteOp::Move { refs, .. }
             | RemoteOp::Delete { refs } => refs.clone(),
+            RemoteOp::DeleteDrafts { drafts, .. } => {
+                drafts.iter().map(|(r, _)| r.clone()).collect()
+            }
             _ => Vec::new(),
         };
         refs.into_iter()
@@ -1049,7 +1052,14 @@ impl Server {
                         out.moved.push((r, told.then_some(new)));
                     }
                 }
-                RemoteOp::Delete { .. } => {
+                RemoteOp::Delete { .. } | RemoteOp::DeleteDrafts { .. } => {
+                    if let RemoteOp::DeleteDrafts { mailbox, .. } = op
+                        && self.is_no_draft(&mail, self.place(mailbox))
+                    {
+                        out.failed
+                            .push((r, Error::conflict("it is no draft any more")));
+                        continue;
+                    }
                     if let Some(e) = refuse() {
                         out.failed.push((r, e));
                         continue;
@@ -1101,17 +1111,13 @@ impl Server {
                     out.created = Some(self.ref_of(&self.mails[&key]));
                 }
                 if let Some((old, _)) = replace {
-                    // Where a message keeps its id wherever it goes, it can have been sent or filed since.
-                    let keeps_id = matches!(self.style.kind, Kind::Immutable | Kind::Sets);
-                    let is_draft = |f: Flags| {
-                        f.contains(Flags::DRAFT) || !self.style.known.contains(Flags::DRAFT)
-                    };
-                    let is_other = |m: &Mail| {
-                        !m.places().contains(&to) || is_draft(*flags) && !is_draft(m.flags)
+                    let is_other = |m: &Mail| match flags.contains(Flags::DRAFT) {
+                        true => self.is_no_draft(m, Some(to)),
+                        false => self.keeps_address() && !m.places().contains(&to),
                     };
                     match self.find(old) {
                         Some(k) if k == key => {}
-                        Some(k) if keeps_id && is_other(&self.mails[&k]) => {
+                        Some(k) if is_other(&self.mails[&k]) => {
                             out.failed.push((
                                 old.clone(),
                                 Error::conflict("it was changed at the same time"),
@@ -1143,6 +1149,17 @@ impl Server {
 }
 
 impl Server {
+    /// A message can be found under its address wherever it goes, or in several mailboxes.
+    fn keeps_address(&self) -> bool {
+        matches!(self.style.kind, Kind::Immutable | Kind::Sets | Kind::Google)
+    }
+
+    /// Somebody has sent or filed it since it was a draft in this mailbox.
+    fn is_no_draft(&self, m: &Mail, drafts: Option<usize>) -> bool {
+        let is_marked = m.flags.contains(Flags::DRAFT) || !self.style.known.contains(Flags::DRAFT);
+        self.keeps_address() && !(is_marked && drafts.is_some_and(|d| m.places().contains(&d)))
+    }
+
     fn demand(&mut self, fine: bool, what: impl FnOnce() -> String) {
         if !fine {
             self.complaints.push(what());

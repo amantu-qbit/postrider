@@ -9,10 +9,14 @@ use crate::api::{Answer, Call, Item, Lane, Path, Refusal, concerns_account, quot
 use crate::labels;
 use crate::message::id_of;
 use crate::model::{Message, Page};
-use pr_types::{Error, Flags, MailboxKind, OpOutcome, RemoteOp, RemoteRef, Result, Timestamp};
+use pr_types::{
+    Error, ErrorKind, Flags, MailboxKind, MailboxRole, OpOutcome, RemoteOp, RemoteRef, Result,
+    Timestamp,
+};
 use reqwest::Method;
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
+use std::sync::PoisonError;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const LIMIT: usize = 16 << 20;
@@ -21,6 +25,8 @@ const BATCH: usize = 20;
 const ROUNDS: usize = 4;
 /// Messages to delete at a time when a folder is emptied.
 const SWEEP: usize = 200;
+/// Drafts to remember that may be deleted halfway.
+const MAX_LEAVING: usize = 1000;
 const CANNOT: &str = "ErrorCannotDeleteObject";
 /// What Outlook shows for a message that was answered or forwarded.
 const ICON: &str = "Integer 0x1080";
@@ -121,6 +127,9 @@ impl GraphProvider {
             RemoteOp::Move { refs, from, to } => self.move_messages(refs, &from, &to).await,
             RemoteOp::Copy { refs, to } => self.copy_messages(refs, &to, retry).await,
             RemoteOp::Delete { refs } => self.delete_messages(refs).await,
+            RemoteOp::DeleteDrafts { mailbox, drafts } => {
+                self.delete_unchanged(&mailbox, drafts, true).await
+            }
             RemoteOp::Discard { .. } => Err(Error::unsupported(
                 "Messages stay on this server until they are deleted",
             )),
@@ -445,18 +454,129 @@ impl GraphProvider {
     pub(crate) async fn delete_messages(&self, refs: Vec<RemoteRef>) -> Result<OpOutcome> {
         let mut work = Work::new(refs);
         self.touch(work.open.iter().map(|(_, id)| id.as_str()));
-        self.purge(&mut work).await?;
+        self.purge(&mut work, &HashMap::new()).await?;
         // The ids are immutable, so what does not exist is not somewhere else either.
         work.outcome.missing.clear();
         work.finish()
     }
 
-    /// Deletes for good. What does not exist ends up in `missing`.
-    async fn purge(&self, work: &mut Work) -> Result<()> {
+    /// Deletes those that are still in this mailbox, at the revision we know if we know one, and still drafts if
+    /// `drafts`. The others are in `failed` with `Conflict`: a draft that somebody has sent or filed keeps its id.
+    ///
+    /// Where there is no function that deletes for good, a message goes to the deleted ones first. If the connection is
+    /// lost then, the next attempt finds it there, and has to know that we have put it there ourselves.
+    pub(crate) async fn delete_unchanged(
+        &self,
+        mailbox: &str,
+        messages: Vec<(RemoteRef, Option<String>)>,
+        drafts: bool,
+    ) -> Result<OpOutcome> {
+        let mut known: HashMap<String, String> = HashMap::new();
+        for (r, revision) in &messages {
+            if let Ok(id) = id_of(r)
+                && let Some(revision) = revision.clone().or_else(|| self.created.version(id))
+            {
+                known.insert(id.to_owned(), revision);
+            }
+        }
+        let mut work = Work::new(messages.into_iter().map(|(r, _)| r).collect());
+        self.touch(work.open.iter().map(|(_, id)| id.as_str()));
+        let leaving: HashSet<String> = {
+            let all = self.leaving.lock().unwrap_or_else(PoisonError::into_inner);
+            let ids = work.open.iter().map(|(_, id)| id);
+            ids.filter(|id| all.contains(*id)).cloned().collect()
+        };
+        let trash = if leaving.is_empty() {
+            None
+        } else {
+            let folders = self.folders.list(&self.api, Lane::Background).await?;
+            let trash = folders.iter().find(|f| f.role == Some(MailboxRole::Trash));
+            trash.map(|f| f.remote_id.clone())
+        };
+        let mut last: HashMap<String, String> = HashMap::new();
+        for _ in 0..ROUNDS {
+            if work.open.is_empty() {
+                break;
+            }
+            let select = "id,changeKey,isDraft,parentFolderId";
+            let items = work.items(|id| Ok(Item::get(message(id).query("$select", select))))?;
+            let (mut due, mut versions) = (Vec::new(), HashMap::new());
+            work.settle(
+                self.run(&items).await,
+                |r, id, answer, _| {
+                    let now: Message = answer.json()?;
+                    let revision = known.get(id);
+                    let same = revision.is_none_or(|r| now.change_key.as_ref() == Some(r));
+                    let parent = now.parent_folder_id;
+                    let was_ours = leaving.contains(id) && parent.is_some() && parent == trash;
+                    let is_here = parent.is_none_or(|f| f == mailbox);
+                    if !(same && is_here || was_ours) || drafts && now.is_draft == Some(false) {
+                        return Err(Error::conflict("The draft was changed at the same time"));
+                    }
+                    due.push((r.clone(), id.to_owned()));
+                    versions.extend(now.etag.map(|etag| (id.to_owned(), etag)));
+                    Ok(())
+                },
+                |_| false,
+            );
+            // Refused because of the version that it still has: the service compares something else, and what we have
+            // just seen has to do.
+            if versions.iter().any(|(id, v)| last.get(id) == Some(v)) {
+                remember(&self.refused.versions);
+            }
+            if is(&self.refused.versions) {
+                versions.clear();
+            }
+            work.open = due.clone();
+            self.change_leaving(|all| all.extend(due.iter().map(|(_, id)| id.clone())));
+            self.purge(&mut work, &versions).await?;
+            // Changed since we looked, so we look again.
+            let is_due = |r: &RemoteRef| due.iter().any(|(d, _)| d == r);
+            let failed = std::mem::take(&mut work.outcome.failed);
+            let (again, failed): (Vec<_>, Vec<_>) = failed
+                .into_iter()
+                .partition(|(r, e)| e.kind == ErrorKind::Conflict && is_due(r));
+            work.outcome.failed = failed;
+            let tried = due.clone();
+            work.open = due;
+            work.open
+                .retain(|(r, _)| again.iter().any(|(again, _)| again == r));
+            // Only where nobody knows what has become of it, we may have moved it.
+            for (r, id) in &tried {
+                if work.outcome.failed.iter().all(|(failed, _)| failed != r) {
+                    self.change_leaving(|all| {
+                        all.remove(id);
+                    });
+                }
+            }
+            last = versions;
+        }
+        // They are still what was meant, only something else happens to them all the time. The store asks again.
+        for (r, _) in std::mem::take(&mut work.open) {
+            let e = Error::network("Too much is happening to this draft to delete it now");
+            work.outcome.failed.push((r, e));
+        }
+        work.outcome.missing.clear();
+        work.finish()
+    }
+
+    fn change_leaving(&self, change: impl FnOnce(&mut HashSet<String>)) {
+        let mut all = self.leaving.lock().unwrap_or_else(PoisonError::into_inner);
+        if all.len() >= MAX_LEAVING {
+            all.clear();
+        }
+        change(&mut all);
+    }
+
+    /// Deletes for good, each only at its version if there is one in `versions`. What does not exist ends up in
+    /// `missing`.
+    async fn purge(&self, work: &mut Work, versions: &HashMap<String, String>) -> Result<()> {
         let mut doubtful = Vec::new();
         if !is(&self.refused.purge) {
             let items = work.items(|id| {
-                Item::change::<()>(Method::POST, message(id).then("/permanentDelete"), None)
+                let path = message(id).then("/permanentDelete");
+                let item = Item::change::<()>(Method::POST, path, None)?;
+                Ok(item.if_match(versions.get(id).cloned()))
             })?;
             let answers = self.run(&items).await;
             let any = answers.iter().any(Result::is_ok);
@@ -492,8 +612,13 @@ impl GraphProvider {
         }
         // Without that function, the first time moves a message to the deleted ones and the second
         // time removes it from there.
-        for _ in 0..2 {
-            let items = work.items(|id| Item::change::<()>(Method::DELETE, message(id), None))?;
+        for round in 0..2 {
+            let items = work.items(|id| {
+                let item = Item::change::<()>(Method::DELETE, message(id), None)?;
+                // The first time changes the version.
+                let version = versions.get(id).filter(|_| round == 0);
+                Ok(item.if_match(version.cloned()))
+            })?;
             let mut again = Vec::new();
             work.settle(
                 self.run(&items).await,
@@ -566,7 +691,7 @@ impl GraphProvider {
             last = open.iter().cloned().collect();
             let mut work = Work::new(open.into_iter().map(RemoteRef::Id).collect());
             self.touch(work.open.iter().map(|(_, id)| id.as_str()));
-            self.purge(&mut work).await?;
+            self.purge(&mut work, &HashMap::new()).await?;
             for (r, e) in work.outcome.failed {
                 if concerns_account(&e) {
                     return Err(e);

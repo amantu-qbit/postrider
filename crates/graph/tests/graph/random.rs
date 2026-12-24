@@ -423,7 +423,7 @@ impl Run {
         let m = self.client.mailbox.clone();
         let mut last: Option<(RemoteRef, Option<String>)> = None;
         self.n += 1;
-        // A request that was given up may still arrive, and changes the last version once more.
+        // A request that was given up, or whose answer was lost, may still arrive and change the last version once more.
         let mut may_change = false;
         for version in 0..self.rng.random_range(1..4) {
             let name = format!("draft{}.{version}@here.example", self.n);
@@ -431,7 +431,7 @@ impl Run {
                 .replace(&format!("m{}@else.example", self.n), &name)
                 .replace("From: ", "From: me@here.example\r\nX: ")
                 .into();
-            let (mut retry, mut given_up) = (false, false);
+            let mut retry = false;
             let outcome = loop {
                 let op = RemoteOp::Append {
                     mailbox: m.folder("drafts"),
@@ -447,7 +447,7 @@ impl Run {
                     _ => Duration::from_secs(300),
                 };
                 let Ok(result) = tokio::time::timeout(patience, attempt).await else {
-                    (retry, given_up) = (true, true);
+                    retry = true;
                     continue;
                 };
                 match result {
@@ -499,7 +499,7 @@ impl Run {
             let revision = m.message(id).unwrap().version;
             last = Some((created, Some(revision)));
             // On a busy computer it may arrive much later.
-            may_change |= given_up;
+            may_change |= retry;
         }
     }
 

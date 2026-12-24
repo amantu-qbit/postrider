@@ -61,29 +61,29 @@ impl AllowedPaths {
 mod tests {
     use super::*;
 
+    /// Without a drive it is no whole path on Windows.
+    fn whole(path: &str) -> String {
+        if cfg!(windows) {
+            format!("C:{path}")
+        } else {
+            path.to_owned()
+        }
+    }
+
     #[test]
     fn only_what_the_user_chose() {
         let dir = std::env::temp_dir();
+        let (chosen, other) = (whole("/etc/hostname"), whole("/etc/passwd"));
+        let (inside, top) = (format!("{chosen}/x"), whole("/"));
         let a = AllowedPaths::default();
         a.allow(dir.clone());
-        a.allow(PathBuf::from("/etc/hostname"));
-        for good in [
-            dir.join("x.pdf"),
-            dir.clone(),
-            PathBuf::from("/etc/hostname"),
-        ] {
+        a.allow(PathBuf::from(&chosen));
+        for good in [dir.join("x.pdf"), dir.clone(), PathBuf::from(&chosen)] {
             assert_eq!(a.check(good.to_str().unwrap()).unwrap(), good);
         }
         let up = format!("{}/../etc/passwd", dir.display());
         // A chosen file is no folder, however the path is continued.
-        for bad in [
-            up.as_str(),
-            "/etc/passwd",
-            "/etc/hostname/x",
-            "x.pdf",
-            "",
-            "/",
-        ] {
+        for bad in [up.as_str(), &other, &inside, "x.pdf", "", &top] {
             assert!(a.check(bad).is_err(), "{bad}");
         }
     }
@@ -91,10 +91,11 @@ mod tests {
     #[test]
     fn forgets_the_oldest() {
         let a = AllowedPaths::default();
+        let nowhere = |i: usize| whole(&format!("/nowhere/{i}"));
         for i in 0..=MOST {
-            a.allow(PathBuf::from(format!("/nowhere/{i}")));
+            a.allow(PathBuf::from(nowhere(i)));
         }
-        assert!(a.check("/nowhere/0").is_err());
-        assert!(a.check(&format!("/nowhere/{MOST}")).is_ok());
+        assert!(a.check(&nowhere(0)).is_err());
+        assert!(a.check(&nowhere(MOST)).is_ok());
     }
 }

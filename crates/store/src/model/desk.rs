@@ -14,7 +14,7 @@ use pr_types::{
     MailboxId, MailboxRole, MessageHeaders, MessageId, Outgoing, RemoteOp, SignIn, SyncScope,
     ThreadId,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use tokio::io::AsyncWriteExt;
 
 pub struct Desk {
@@ -26,12 +26,6 @@ pub struct Desk {
     pub account: AccountId,
     pub identity: IdentityId,
     pub dice: Dice,
-    /// What the server had done when we last began to ask it for news.
-    heard: u64,
-    /// Messages that we have deleted although somebody had changed them since. Where a message keeps its id wherever it
-    /// goes, the contract has no way to say that a draft is to be deleted only if it still is one, so what another
-    /// device has just sent can be lost.
-    pub unlucky: BTreeSet<u32>,
     /// What was made into a message, by Message-ID.
     pub written: BTreeMap<String, Draft>,
 }
@@ -85,8 +79,6 @@ impl Desk {
             account,
             identity,
             dice,
-            heard: 0,
-            unlucky: BTreeSet::new(),
             written,
         };
         d.sync().await;
@@ -121,7 +113,6 @@ impl Desk {
     // ── What the engine does ──
 
     pub async fn sync(&mut self) -> Changes {
-        self.heard = self.server.clock();
         let mut out = Changes::default();
         out.merge(
             self.store
@@ -178,20 +169,8 @@ impl Desk {
             .operation
     }
 
-    fn note_unlucky(&mut self, op: &Operation) {
-        let RemoteOp::Delete { refs } = op.remote() else {
-            return;
-        };
-        if matches!(self.server.style.kind, Kind::Immutable | Kind::Sets) {
-            let all = refs.iter().filter_map(|r| self.server.find(r));
-            let is_new = |key: &u32| self.server.mails[key].changed > self.heard;
-            self.unlucky.extend(all.filter(is_new));
-        }
-    }
-
     /// The server does what it is asked to do, and says so.
     pub async fn carry_out(&mut self, op: Operation) -> Changes {
-        self.note_unlucky(&op);
         let result = self.server.apply(&op.remote(), op.retry(), || None);
         assert!(
             self.server.complaints.is_empty(),
@@ -208,10 +187,13 @@ impl Desk {
 
     /// The server does it, but we do not hear of it.
     pub async fn carry_out_unheard(&mut self, op: Operation) -> Changes {
-        self.note_unlucky(&op);
-        self.server
-            .apply(&op.remote(), op.retry(), || None)
-            .unwrap();
+        // It may also have refused, because its numbers have changed. Nobody hears of that either.
+        let _ = self.server.apply(&op.remote(), op.retry(), || None);
+        assert!(
+            self.server.complaints.is_empty(),
+            "{:?}",
+            self.server.complaints
+        );
         self.store
             .fail(op, &Error::new(ErrorKind::Timeout, "no answer"))
             .await

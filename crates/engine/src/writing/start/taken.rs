@@ -23,12 +23,13 @@ impl Taken {
     }
 }
 
-/// Copy all of them, in this order.
+/// Copy all of them, in this order. `secret`: they come from an encrypted message, whatever this one is.
 pub(super) async fn take(
     s: &Arc<Session>,
     draft: DraftId,
     from: &Original,
     what: Vec<Taken>,
+    secret: bool,
 ) -> Result<Vec<DraftAttachment>> {
     let sizes = what
         .iter()
@@ -48,7 +49,8 @@ pub(super) async fn take(
         }
     });
     let mut out = Vec::new();
-    for (copy, content_id) in copies.await? {
+    for (mut copy, content_id) in copies.await? {
+        copy.was_encrypted |= secret;
         out.push(files::enter(s, draft, copy, content_id).await?);
     }
     Ok(out)

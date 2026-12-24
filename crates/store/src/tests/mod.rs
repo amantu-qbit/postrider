@@ -751,6 +751,10 @@ fn tell(op: &Operation) -> String {
         RemoteOp::SetLabels { refs, add, remove } => signed(add, remove) + &numbers(&refs),
         RemoteOp::Move { refs, from, to } => format!("{from} > {to}{}", numbers(&refs)),
         RemoteOp::Delete { refs } => format!("delete{}", numbers(&refs)),
+        RemoteOp::DeleteDrafts { mailbox, drafts } => {
+            let refs: Vec<_> = drafts.into_iter().map(|(r, _)| r).collect();
+            format!("delete drafts in {mailbox}{}", numbers(&refs))
+        }
         RemoteOp::CreateMailbox { name, .. } => format!("create {name}"),
         _ => format!("{op:?}"),
     };

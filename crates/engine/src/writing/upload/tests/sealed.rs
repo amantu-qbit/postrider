@@ -2,10 +2,11 @@
 
 use super::*;
 use crate::writing::draft_get;
+use crate::writing::secrets::{Outside, check};
 use crate::writing::testing::keys::{
     ANN, Gpg, Pki, Sealed, certificates, friend, own_key, take_key,
 };
-use crate::writing::testing::{identity, received, reply, start};
+use crate::writing::testing::{enclose, forward, identity, received, reply, start};
 use pr_types::MailboxRole;
 use pr_types::api::ComposeFrom;
 
@@ -166,5 +167,44 @@ async fn a_quoted_secret_is_uploaded_encrypted_or_not_at_all() {
         let there = drafts_of(&b.server);
         assert_eq!(there.len(), copies, "{there:?}");
         there.iter().for_each(|raw| shows_nothing(raw));
+    }
+}
+
+/// What the server had was encrypted. What is left of it here is not, and still nothing for others.
+#[tokio::test(flavor = "multi_thread")]
+async fn in_the_trash_it_is_still_a_secret() {
+    for style in STYLES {
+        let mut b = bench(style).await;
+        own_key(&b).await;
+        let d = secret(&b).await;
+        let m = uploaded(&mut b, d.id).await;
+        b.server.delete(m.id);
+        let trash = b.role(MailboxRole::Trash);
+        b.until("it is in the trash", || async {
+            b.list(trash.clone()).await.len() == 1
+        })
+        .await;
+        let row = &b.list(trash).await[0];
+        let there = b.session.store.thread(row.id).await.unwrap();
+        let id = there.messages[0].id;
+
+        let from = ComposeFrom::EditAsNew { message_id: id };
+        let again = start(&b, from).await.unwrap();
+        assert_eq!((again.id, again.encrypt), (d.id, true));
+        for from in [reply(id), forward(id)] {
+            let mut other = start(&b, from).await.unwrap();
+            assert!(other.encrypt && other.quote_encrypted, "{other:?}");
+            assert!(other.attachments.iter().all(|a| a.was_encrypted));
+            other.encrypt = false;
+            let everything = Outside::Everything { but_files: false };
+            for outside in [everything, Outside::Subject] {
+                let e = check(&b.session, &other, outside).await.unwrap_err();
+                assert_eq!(e.kind, ErrorKind::Crypto, "{e:?}");
+            }
+        }
+        let whole = start(&b, enclose(id)).await;
+        if let Ok(d) = whole {
+            assert!(d.attachments[0].was_encrypted, "{d:?}");
+        }
     }
 }

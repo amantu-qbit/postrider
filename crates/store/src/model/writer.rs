@@ -823,9 +823,9 @@ impl Writer {
             }
             4 | 5 if role == MailboxRole::Drafts => self.rewrite(key, name).await,
             6 if role == MailboxRole::Drafts => {
-                // Google stores what it sends anew, and the others move the draft.
+                // Google stores what it sends anew, and the others move the draft. Some programs only change its labels.
                 let key = match server.style.kind {
-                    Kind::Google => {
+                    Kind::Google if self.d.dice.often(50) => {
                         let (letter, to) = (
                             server.mails[&key].letter,
                             server.with_role(MailboxRole::Sent).unwrap(),
@@ -1041,7 +1041,7 @@ impl Writer {
         let drafts = self.d.on_server(MailboxRole::Drafts);
         let sent = self.d.on_server(MailboxRole::Sent);
         let times = |list: &[String], name: &str| list.iter().filter(|s| *s == name).count();
-        for key in self.theirs.difference(&self.d.unlucky) {
+        for key in &self.theirs {
             assert!(
                 self.d.server.mails.contains_key(key),
                 "mail {key}, which is not ours, was deleted\n{}",

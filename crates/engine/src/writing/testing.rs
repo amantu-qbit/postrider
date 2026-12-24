@@ -18,6 +18,15 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 /// The smallest picture there is.
 pub const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\x1f\x15\xc4\x89\0\0\0\nIDATx\x9cc\0\x01\0\0\x05\0\x01\r\n-\xb4\0\0\0\0IEND\xaeB`\x82";
 
+/// What the last row of a [`long_table`] says.
+pub const END: &str = "the end";
+
+/// A table with so many rows before the last one. Each of them are three elements and texts.
+pub fn long_table(rows: usize) -> String {
+    let rows = "<tr><td>1</td></tr>".repeat(rows);
+    format!("<table>{rows}<tr><td>{END}</td></tr></table>")
+}
+
 /// A session whose account has nothing to do, and has not asked its server for anything.
 pub async fn idle() -> Bench {
     let b = Bench::idle(FakeServer::new(Style::Folders)).await;

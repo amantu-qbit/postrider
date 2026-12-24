@@ -483,7 +483,8 @@ async fn a_server_that_expects_starttls_is_recognised() {
     ] {
         let port = listen(move |mut s| async move {
             s.write_all(greeting.as_bytes()).await.unwrap();
-            let _ = s.read(&mut [0; 1000]).await;
+            // To the end. Windows forgets what has arrived if the other side hangs up with something unread.
+            let _ = tokio::io::copy(&mut s, &mut tokio::io::sink()).await;
         })
         .await;
         let e = fails(&trusting(&[]), "localhost", port, TlsMode::Implicit).await;
@@ -515,7 +516,9 @@ async fn servers_that_hang_up_or_say_nothing() {
     ] {
         let start = Instant::now();
         let e = fails(&net, "localhost", port, TlsMode::Implicit).await;
-        assert_eq!(e.kind, kind, "{e}");
+        // Windows tries for two seconds to reach a port where nobody listens.
+        let is_slow = cfg!(windows) && port == refused && e.kind == ErrorKind::Timeout;
+        assert!(e.kind == kind || is_slow, "{e}");
         assert!(e.is_transient());
         assert!(start.elapsed() < Duration::from_secs(5));
     }

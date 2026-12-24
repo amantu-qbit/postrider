@@ -612,7 +612,11 @@ async fn whatever_happens_no_refresh_token_is_used_twice_or_lost() {
                 7 if forgives => account.next([Fate::Lost]),
                 _ => {
                     let callers = (0..rng.random_range(1..6)).map(|_| {
-                        let patience = Duration::from_millis(rng.random_range(0..12));
+                        // Every other one waits for longer than any answer takes, or on a slow computer nobody gets one.
+                        let patience = Duration::from_millis(match rng.random_range(0..24) {
+                            short @ 0..12 => short,
+                            _ => 2_000,
+                        });
                         timeout(patience, account.token())
                     });
                     for token in join_all(callers.collect::<Vec<_>>())

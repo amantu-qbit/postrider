@@ -25,6 +25,8 @@ const STEP: usize = 500;
 const OVERHEAD: usize = 4096;
 /// How often emptying a mailbox gives way to somebody who changes mail at the same time.
 const MAX_CONFLICTS: usize = 20;
+/// How often drafts are looked at before they are deleted, if other things change meanwhile.
+const LOOKS: usize = 4;
 /// How often to look again after a list in which there was nothing but messages that do not exist.
 const MAX_LOOKS: usize = 5;
 
@@ -178,6 +180,114 @@ impl JmapProvider {
             .change_each(&session, &ids_of(refs), &Change::Destroy)
             .await?
             .outcome())
+    }
+
+    /// Deletes those that are still in this mailbox, and still marked as drafts if `drafts`. The others are in `failed`
+    /// with `Conflict`: a message cannot change under its id, but a draft that somebody has sent or filed keeps it.
+    pub(crate) async fn delete_unchanged(
+        &self,
+        refs: &[RemoteRef],
+        mailbox: &str,
+        drafts: bool,
+    ) -> Result<OpOutcome> {
+        let limits = &self.client.session().await?.limits;
+        let step = limits.objects_in_get.min(limits.objects_in_set).min(STEP);
+        let mut out = OpOutcome::default();
+        let (mut any, mut problem) = (false, None);
+        for ids in ids_of(refs).chunks(step.max(1)) {
+            let mut open = ids.to_vec();
+            if problem.is_none() {
+                problem = self
+                    .try_to_delete(&mut open, mailbox, drafts, &mut out)
+                    .await
+                    .err();
+                any |= open.len() < ids.len();
+            }
+            if let Some(e) = &problem {
+                let left = open.into_iter().map(|id| (RemoteRef::Id(id), e.clone()));
+                out.failed.extend(left);
+            }
+        }
+        match problem {
+            Some(e) if !any => Err(e),
+            _ => Ok(out),
+        }
+    }
+
+    /// Takes those out of `open` of which it is known what became of them.
+    ///
+    /// Whether they are still what they were is known only for a moment. So the server is told to do nothing if anything
+    /// has changed since we looked, and then we look again.
+    async fn try_to_delete(
+        &self,
+        open: &mut Vec<String>,
+        mailbox: &str,
+        drafts: bool,
+        out: &mut OpOutcome,
+    ) -> Result<()> {
+        let session = self.client.session().await?;
+        for _ in 0..LOOKS {
+            if open.is_empty() {
+                return Ok(());
+            }
+            let now = self
+                .fetch_emails(open, Detail::Mutable, Priority::Interactive)
+                .await?;
+            open.retain(|id| {
+                let r = || RemoteRef::Id(id.clone());
+                if now.not_found.contains(id) {
+                    out.missing.push(r());
+                    return false;
+                }
+                let Some(email) = now.found.iter().find(|e| e.id == *id) else {
+                    let e = "The mail server does not say what a message is";
+                    out.failed.push((r(), Error::protocol(e)));
+                    return false;
+                };
+                let is_here = email.mailboxes.iter().any(|m| m == mailbox);
+                let stays = !is_here || drafts && !email.keywords.flags.contains(Flags::DRAFT);
+                if stays {
+                    let e = "The draft was changed at the same time";
+                    out.failed.push((r(), Error::conflict(e)));
+                }
+                !stays
+            });
+            if open.is_empty() {
+                return Ok(());
+            }
+            let mut states = now.states.into_iter().filter(|s| !s.is_empty());
+            let (state, None) = (states.next(), states.next()) else {
+                // Something has changed while we looked.
+                continue;
+            };
+            let mut deletion = json!({ "destroy": open });
+            if let (Some(state), Value::Object(members)) = (state, &mut deletion) {
+                members.insert("ifInState".into(), state.into());
+            }
+            match self
+                .ask::<SetResult>(&session, "Email/set", deletion)
+                .await?
+            {
+                Err(e) if e.is("stateMismatch") => {}
+                Err(e) => return Err(explained(e)),
+                Ok(result) => {
+                    let mut tally = Tally::default();
+                    sort_out(result, open, &Change::Destroy, &mut tally);
+                    let contested = std::mem::take(&mut tally.contested);
+                    *open = contested.into_iter().map(|(id, _)| id).collect();
+                    let done = tally.outcome();
+                    out.missing.extend(done.missing);
+                    out.failed.extend(done.failed);
+                }
+            }
+        }
+        if open.is_empty() {
+            return Ok(());
+        }
+        // They are still what was meant, only something else happens all the time. The store asks again.
+        Err(Error::network(
+            "Too much is happening in the mailbox to delete the draft now",
+        ))
     }
 
     /// Fails only if nothing was changed.

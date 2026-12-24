@@ -7,7 +7,7 @@ use crate::testing::server::{Call, FakeServer, Fault, Style};
 use crate::writing::testing::{blank, raw_of, shared, up_to_date};
 use crate::writing::{draft_discard, draft_get, draft_save, drafts};
 use pr_types::api::{ComposeFrom, ComposeReq, Draft, DraftRef, SaveDraftReq};
-use pr_types::{ErrorKind, Flags, MailboxRole, MessageId, Result};
+use pr_types::{Error, ErrorKind, MailboxRole, MessageId, Result};
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 use tokio::runtime::Runtime;
@@ -62,6 +62,7 @@ impl Drop for Computer {
 struct Device {
     computer: Computer,
     bench: Option<Bench>,
+    restarts: usize,
 }
 
 impl Device {
@@ -71,6 +72,7 @@ impl Device {
         Self {
             bench: Some(bench.await.unwrap()),
             computer,
+            restarts: 0,
         }
     }
     fn b(&self) -> &Bench {
@@ -83,6 +85,7 @@ impl Device {
             b
         });
         self.bench = Some(start.await.unwrap());
+        self.restarts += 1;
     }
 }
 
@@ -91,6 +94,31 @@ impl Device {
 enum Shown {
     Own(pr_types::DraftId),
     OfOthers(MessageId),
+}
+
+async fn shown(b: &Bench) -> Vec<Shown> {
+    let store = &b.session.store;
+    let boxes = store.mailboxes().await.unwrap();
+    let drafts = boxes.iter().find(|m| m.role == Some(MailboxRole::Drafts));
+    let drafts = drafts.map(|m| m.id);
+    let mut all = Vec::new();
+    for row in b.list(b.role(MailboxRole::Drafts)).await {
+        if let Some(id) = row.draft_id {
+            all.push(Shown::Own(id));
+        }
+        let Ok(t) = store.thread(row.id).await else {
+            continue;
+        };
+        for m in t.detail.messages {
+            // The same conversation can have some in the trash.
+            let is_there = drafts.is_some_and(|d| m.mailbox_ids.contains(&d));
+            let is_ours = store.draft_of(m.id).await.is_ok_and(|d| d.is_some());
+            if is_there && !is_ours {
+                all.push(Shown::OfOthers(m.id));
+            }
+        }
+    }
+    all
 }
 
 struct World {
@@ -152,41 +180,22 @@ impl World {
             tokio::time::sleep(Duration::from_micros(self.dice.below(8000) as u64)).await;
             self.log.push("   the power is gone".into());
             self.devices[on].computer.cut();
-            // If it comes to an answer, that one also says when it was cut short. Work that was thrown away in the
-            // middle says so as a mistake; nobody is there any more to read it.
+            // If it comes to an answer, that one also says when it was cut short, or not even why it was.
             let answer = work.await.ok();
             self.devices[on].restart().await;
-            return answer.filter(|a| !matches!(a, Err(e) if matches!(e.kind, ErrorKind::Cancelled | ErrorKind::Internal)));
+            let is_cut = |e: &Error| matches!(e.kind, ErrorKind::Cancelled | ErrorKind::Internal);
+            return answer.filter(|a| !a.as_ref().is_err_and(is_cut));
         }
         Some(work.await.unwrap())
     }
 
     async fn shown(&mut self, on: usize) -> Option<Shown> {
-        let b = self.devices[on].b();
-        let mut all = Vec::new();
-        for row in b.list(b.role(MailboxRole::Drafts)).await {
-            if let Some(id) = row.draft_id {
-                all.push(Shown::Own(id));
-            }
-            let Ok(t) = b.session.store.thread(row.id).await else {
-                continue;
-            };
-            for m in t.messages {
-                let is_ours = b
-                    .session
-                    .store
-                    .draft_of(m.id)
-                    .await
-                    .is_ok_and(|d| d.is_some());
-                if m.flags.contains(Flags::DRAFT) && !is_ours {
-                    all.push(Shown::OfOthers(m.id));
-                }
-            }
-        }
+        let all = shown(self.devices[on].b()).await;
         (!all.is_empty()).then(|| all[self.dice.below(all.len())])
     }
 
     async fn open(&mut self, on: usize) -> Option<Draft> {
+        let restarts = self.devices[on].restarts;
         let shown = self.shown(on).await?;
         let s = self.devices[on].b().session.clone();
         let opened = async move {
@@ -199,6 +208,10 @@ impl World {
             }
         };
         let opened = self.try_to(on, opened).await?;
+        if self.devices[on].restarts > restarts {
+            // And with the power the window is gone.
+            return None;
+        }
         if let Err(e) = &opened {
             self.log
                 .push(format!("{on}: {shown:?} cannot be opened: {e}"));
@@ -249,26 +262,56 @@ impl World {
     }
 
     async fn discard(&mut self, on: usize) {
-        let Some(d) = self.open(on).await else {
+        let Some(mut d) = self.open(on).await else {
             return;
         };
         let n = version(&d.html);
         self.log.push(format!("{on}: throw away version {n}"));
+        let is_theirs = d.rev == 0;
+        if is_theirs {
+            // The interface stores it first, because then it can come back. If that is all that happens, there are two.
+            d.html = text(self.next);
+            self.log.push(format!("   as version {}", self.next));
+            self.next += 1;
+        }
         let s = self.devices[on].b().session.clone();
-        let req = DraftRef { draft_id: d.id };
-        match self
-            .try_to(on, async move { draft_discard(&s, req).await })
-            .await
-        {
+        let (draft_id, draft) = (d.id, d.clone());
+        let work = async move {
+            if is_theirs {
+                draft_save(&s, SaveDraftReq { draft, force: true }).await?;
+            }
+            draft_discard(&s, DraftRef { draft_id }).await
+        };
+        let stored = version(&d.html);
+        match self.try_to(on, work).await {
             Some(answer) => {
                 answer.unwrap();
                 self.live.remove(&n);
             }
-            None if d.rev > 0 && self.is_stored(on, &d, n).await => {}
+            None if self.is_stored(on, &d, stored).await => {
+                if is_theirs {
+                    self.live.remove(&n);
+                    self.live.insert(stored);
+                }
+            }
             None => {
                 self.live.remove(&n);
                 self.doubtful.insert(n);
             }
+        }
+    }
+
+    /// Open a draft of the other device, and close the window again. Nothing may come of that.
+    async fn look(&mut self, on: usize) {
+        let Some(d) = self.open(on).await.filter(|d| d.rev == 0) else {
+            return;
+        };
+        self.log
+            .push(format!("{on}: look at version {}", version(&d.html)));
+        let s = self.devices[on].b().session.clone();
+        let close = async move { draft_discard(&s, DraftRef { draft_id: d.id }).await };
+        if let Some(answer) = self.try_to(on, close).await {
+            answer.unwrap();
         }
     }
 
@@ -278,7 +321,7 @@ impl World {
         let dice = if self.live.len() > 2 {
             18
         } else {
-            self.dice.below(24)
+            self.dice.below(26)
         };
         match dice {
             0..=3 if self.live.len() < 2 => {
@@ -296,6 +339,7 @@ impl World {
                 tokio::time::sleep(wait).await;
             }
             18 | 19 => self.discard(on).await,
+            23 | 24 => self.look(on).await,
             20 => {
                 let offline = self.dice.one_in(2);
                 self.log.push(format!("   offline: {offline}"));
@@ -359,6 +403,35 @@ impl World {
             up_to_date(d.b()).await;
         }
         assert!(is_right(&self.there()), "{:?}", self.there());
+        for on in 0..2 {
+            self.check_lists(on, self.there().len()).await;
+        }
+    }
+
+    /// Nothing is missing in Drafts, nothing is there twice, and nothing that was thrown away elsewhere.
+    async fn check_lists(&self, on: usize, count: usize) {
+        let (b, restarts) = (self.devices[on].b(), self.devices[on].restarts);
+        let began = Instant::now();
+        loop {
+            let all = shown(b).await;
+            let mut only_here = 0;
+            for one in &all {
+                if let Shown::Own(id) = one {
+                    let stored = drafts::stored(&b.session, *id).await.unwrap();
+                    only_here += usize::from(stored.is_some_and(|d| !d.on_server));
+                }
+            }
+            // It takes a moment to note that the copy of a draft is gone. One whose copy went just before the end
+            // stays in the list, until the user throws it away.
+            if all.len() == count + only_here && (only_here == 0 || restarts > 0) {
+                break;
+            }
+            assert!(
+                began.elapsed() < Duration::from_secs(30),
+                "{on} should show {count}, and shows {all:?}, {only_here} of them only here, after {restarts} restarts"
+            );
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
     }
 }
 

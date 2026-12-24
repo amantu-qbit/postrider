@@ -2,7 +2,7 @@
 
 use crate::client::Repeat;
 use crate::errors::SetError;
-use crate::fetch::{Detail, ids_of};
+use crate::fetch::ids_of;
 use crate::ops::Patch;
 use crate::provider::JmapProvider;
 use crate::set::{Created, SetResult};
@@ -14,8 +14,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 const NEW: &str = "new";
-/// How often the older version is looked at before it is deleted, if other things change meanwhile.
-const LOOKS: usize = 4;
 /// Where a message that was stored a moment ago is looked for.
 const RECENT: usize = 200;
 
@@ -57,50 +55,15 @@ impl JmapProvider {
         Ok(outcome)
     }
 
-    /// Deletes the version whose place the new one has taken. A message cannot change under its id, but somebody can have
-    /// sent the draft in the meantime, or filed it: then it is not in this mailbox any more, or no draft, and both stay.
-    ///
-    /// Whether that is so is known only for a moment. So the server is told to do nothing if anything has changed since
-    /// we looked, and then we look again.
+    /// Deletes the version whose place the new one has taken, unless somebody has sent or filed it since: then both stay.
     async fn retire(&self, old: &RemoteRef, append: &Append<'_>) -> Result<()> {
-        let ids = ids_of(std::slice::from_ref(old));
-        for _ in 0..LOOKS {
-            let now = self
-                .fetch_emails(&ids, Detail::Mutable, Priority::Interactive)
-                .await?;
-            let Some(email) = now.found.first() else {
-                // Somebody else has deleted it.
-                return Ok(());
-            };
-            let is_draft = email.keywords.flags.contains(Flags::DRAFT);
-            let is_here = email.mailboxes.iter().any(|m| m == append.mailbox);
-            if !is_here || append.flags.contains(Flags::DRAFT) && !is_draft {
-                return Err(Error::conflict("The draft was changed at the same time"));
-            }
-            let mut deletion = json!({ "destroy": ids });
-            if let (Some(state), Value::Object(members)) =
-                (now.states.into_iter().next(), &mut deletion)
-            {
-                members.insert("ifInState".into(), state.into());
-            }
-            let session = self.client.session().await?;
-            match self
-                .ask::<SetResult>(&session, "Email/set", deletion)
-                .await?
-            {
-                Err(e) if e.is("stateMismatch") => {}
-                Err(e) => return Err(e.into()),
-                Ok(mut result) => match result.not_destroyed.remove(&email.id) {
-                    Some(e) if e.may_pass() => {}
-                    Some(e) if !e.is("notFound") => return Err(e.into()),
-                    _ => return Ok(()),
-                },
-            }
-        }
-        // It is still the version that was meant, only something else happens all the time. The store asks again.
-        Err(Error::network(
-            "Too much is happening in the mailbox to replace the draft now",
-        ))
+        let is_draft = append.flags.contains(Flags::DRAFT);
+        let outcome = self
+            .delete_unchanged(std::slice::from_ref(old), append.mailbox, is_draft)
+            .await?;
+        // It does not matter if somebody else has deleted it.
+        let failed = outcome.failed.into_iter().next();
+        failed.map_or(Ok(()), |(_, e)| Err(e))
     }
 
     async fn import(&self, append: &Append<'_>) -> Result<String> {

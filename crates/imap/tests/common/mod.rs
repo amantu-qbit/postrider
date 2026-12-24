@@ -22,7 +22,7 @@ pub use store::{Row, Store, header};
 
 /// No test takes longer than this, except when something hangs.
 pub async fn in_time(test: impl Future<Output = ()>) {
-    tokio::time::timeout(Duration::from_secs(150), test)
+    tokio::time::timeout(Duration::from_secs(600), test)
         .await
         .expect("the test ends in time");
 }

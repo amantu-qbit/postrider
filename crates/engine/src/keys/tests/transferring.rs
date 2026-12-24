@@ -240,10 +240,13 @@ fn files_that_are_no_keys() {
         let large = dir.write("large", vec![b'x'; (4 << 20) + 1]);
         let e = read_file(&b, &large, None).await.unwrap_err();
         assert!(e.message.contains("too large"), "{e:?}");
-        assert_eq!(
-            kind(read_file(&b, dir.path(), None).await),
+        // Windows does not even let us look into a folder as if it were a file.
+        let expected = if cfg!(windows) {
+            ErrorKind::Permission
+        } else {
             ErrorKind::Invalid
-        );
+        };
+        assert_eq!(kind(read_file(&b, dir.path(), None).await), expected);
         assert_eq!(
             kind(read_file(&b, &dir.path().join("gone"), None).await),
             ErrorKind::NotFound

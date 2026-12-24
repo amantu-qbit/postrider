@@ -451,6 +451,14 @@ pub enum RemoteOp<'a> {
     Copy { refs: Vec<RemoteRef>, to: String },
     /// Permanently.
     Delete { refs: Vec<RemoteRef> },
+    /// The same for our copies of drafts, each with its `revision`: only what still is a draft, in this mailbox and
+    /// at that revision. Many servers send a draft by moving it to another mailbox under the id that it had, and
+    /// then a plain `Delete` would take what was sent. What has become something else stays, and is in `failed` with
+    /// `Conflict`. An address that belongs to one mailbox alone, as the UIDs of IMAP do, says enough by itself.
+    DeleteDrafts {
+        mailbox: String,
+        drafts: Vec<(RemoteRef, Option<String>)>,
+    },
     /// Drop boxes only: free the space on the server and keep the message here. Sent only when the
     /// raw message is on disk and that fact is committed with `synchronous=FULL`.
     Discard { refs: Vec<RemoteRef> },

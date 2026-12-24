@@ -72,8 +72,16 @@ async fn until_on_server(d: &Desk, id: DraftId) {
 
 /// What the list of drafts shows: those that were written here, and messages that others have left on the server.
 async fn listed(d: &Desk, account: AccountId) -> (Vec<Draft>, Vec<MessageId>) {
+    listed_in(d, account, MailboxRole::Drafts).await
+}
+
+async fn listed_in(
+    d: &Desk,
+    account: AccountId,
+    role: MailboxRole,
+) -> (Vec<Draft>, Vec<MessageId>) {
     let view = View::Role {
-        role: MailboxRole::Drafts,
+        role,
         account_id: Some(account),
         category: None,
     };
@@ -135,9 +143,12 @@ async fn news(d: &Desk, account: AccountId) {
         .unwrap();
 }
 
-async fn until_gone(d: &Desk, id: DraftId) {
-    let is_gone =
-        async || matches!(stored(&d.engine, id).await, Err(e) if e.kind == ErrorKind::NotFound);
+/// If it was not seen soon enough what has become of it, it is in the trash.
+async fn until_gone(d: &Desk, account: AccountId, id: DraftId) {
+    let is_gone = async || {
+        let (drafts, _) = listed(d, account).await;
+        drafts.iter().all(|draft| draft.id != id)
+    };
     d.until("the draft is gone", is_gone).await;
 }
 
@@ -259,11 +270,15 @@ async fn wander(tb: &Testbed, (server, config): (Server, Config)) {
         _ => None,
     });
     gone.await;
-    until_gone(&a, first.id).await;
-    let third = goes_on(&a, at_a, "<b>two</b>").await;
+    until_gone(&a, at_a, first.id).await;
+    // It is clear what has become of it, so it is not kept in the trash.
+    let (_, trash) = listed_in(&a, at_a, MailboxRole::Trash).await;
+    assert_eq!(trash, [], "{server:?}");
+    let mut third = goes_on(&a, at_a, "<b>two</b>").await;
     assert_eq!(third.attachments.len(), 2);
 
-    // It is thrown away on one of them.
+    // It is thrown away on one of them. The interface stores it first.
+    save(&a.engine, &mut third).await;
     let discarded = a.engine.drafts_discard(DraftRef { draft_id: third.id });
     let action_id = discarded.await.unwrap().undo.unwrap();
     let is_empty = async || on_server(tb, &user).await.is_empty();
@@ -277,7 +292,7 @@ async fn wander(tb: &Testbed, (server, config): (Server, Config)) {
         d.until("nobody shows it any more", is_empty).await;
     }
 
-    // Or perhaps not, and the other one sends it. Nothing was written here, so it is a message that comes back.
+    // Or perhaps not, and the other one sends it.
     let undo = a.engine.actions_undo(UndoReq { action_id });
     undo.await.unwrap();
     the_only_one(&a, tb, &user, "<b>two</b>").await;
@@ -303,8 +318,10 @@ async fn wander(tb: &Testbed, (server, config): (Server, Config)) {
     }
     b.until("it is no draft any more", is_empty).await;
     news(&a, at_a).await;
-    until_gone(&a, third.id).await;
+    until_gone(&a, at_a, third.id).await;
     assert!(is_empty().await, "{server:?}");
+    let (_, trash) = listed_in(&a, at_a, MailboxRole::Trash).await;
+    assert_eq!(trash, [], "{server:?}");
     tokio::join!(a.engine.stop(), b.engine.stop());
 }
 
@@ -398,7 +415,7 @@ async fn a_draft_of_another_program_is_continued_and_deleted_there() {
     until_on_server(&d, draft.id).await;
     the_only_one(&d, &tb, &user, "sehr gut").await;
 
-    // Its answer to one that was thrown away there is that it goes here, too.
+    // One that was thrown away there goes here, too, but not for good: perhaps the server has lost it.
     d.forget_events().await;
     tokio::task::block_in_place(|| {
         let mut imap = tb.imap(&user);
@@ -413,8 +430,18 @@ async fn a_draft_of_another_program_is_continued_and_deleted_there() {
         _ => None,
     });
     gone.await;
-    until_gone(&d, draft.id).await;
+    until_gone(&d, account, draft.id).await;
     assert_eq!(on_server(&tb, &user).await.len(), 0);
+    let (_, trash) = listed_in(&d, account, MailboxRole::Trash).await;
+    let [message_id] = trash[..] else {
+        panic!("{trash:?}")
+    };
+    let mut again = start(&d.engine, ComposeFrom::EditAsNew { message_id }).await;
+    assert!(again.html.contains("sehr gut"), "{again:?}");
+    again.html = "<div>Das ist sehr gut.</div>".into();
+    save(&d.engine, &mut again).await;
+    until_on_server(&d, again.id).await;
+    the_only_one(&d, &tb, &user, "ist sehr gut").await;
     d.engine.stop().await;
 }
 

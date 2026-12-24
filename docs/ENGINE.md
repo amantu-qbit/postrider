@@ -263,8 +263,19 @@ after 0.8 s follows at the next start.
 quote of an encrypted message, nor passages of it in the text, its subject, or its files. A copy that nobody else
 may read is encrypted to the user's own key, or not made if there is none.
 
-If another device deletes or replaces the copy, the draft goes here, too. It stays if there is something newer
-here, or if several disappear at once, because then the server has lost them.
+If another device deletes or replaces the copy, the draft leaves Drafts here, too. If the message that became of
+it is in Drafts or Sent, or gets there within 30 s, in which the server is asked for it, the draft is deleted. If
+not, nobody can tell whether the user or the server has done away with it, so it goes to the trash, on this device
+only. "Edit as new" takes it out of there with everything that belongs to it, and after 30 days it is deleted. It
+stays in Drafts if there is something newer here, or if several disappear at once, because then the server has lost
+them.
+
+A draft of another device is only looked at until it is saved for the first time. Until then `drafts.discard` gives
+back the files that were copied for the window, and leaves the draft on the server alone.
+
+Many servers send a draft by moving it to Sent under the id it had. So a copy is deleted only as long as it still is a
+draft, in this mailbox and at the revision we know (`RemoteOp::DeleteDrafts`, and `replace` of `Append`). What has
+become something else stays, and nobody tries again without that condition.
 
 `writing::build` makes the final message from a draft: HTML and text, pictures, signature, encryption.
 `outbox` stores one `Copy { envelope, message }` per ciphertext before `compose.send` returns, and one

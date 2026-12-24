@@ -35,7 +35,7 @@ pub(super) async fn exported(
             .unwrap()
             .to_str()
             .unwrap()
-            .to_owned()
+            .replace(std::path::MAIN_SEPARATOR, "/")
     };
     Ok(paths.iter().map(inside).collect())
 }
@@ -44,7 +44,8 @@ fn files(dir: &Path) -> Vec<String> {
     fn walk(at: &Path, top: &Path, out: &mut Vec<String>) {
         for e in std::fs::read_dir(at).unwrap() {
             let path = e.unwrap().path();
-            out.push(path.strip_prefix(top).unwrap().to_str().unwrap().to_owned());
+            let name = path.strip_prefix(top).unwrap().to_str().unwrap();
+            out.push(name.replace(std::path::MAIN_SEPARATOR, "/"));
             if path.is_dir() {
                 walk(&path, top, out);
             }
@@ -189,8 +190,13 @@ async fn every_byte_of_every_message_can_be_read_back() {
         assert_eq!(there.len(), expected.len());
         for (there, expected) in there.iter().zip(&expected) {
             assert_eq!((&there.0, there.1), (&expected.0, expected.1), "{style:?}");
+            // On Windows, Python reads every line end as a simple one.
+            let text = |raw: &[u8]| match String::from_utf8_lossy(raw) {
+                text if cfg!(windows) => text.replace("\r\n", "\n").into_bytes(),
+                _ => raw.to_vec(),
+            };
             assert!(
-                there.2 == expected.2,
+                text(&there.2) == text(&expected.2),
                 "{style:?}: the letter of {} is another one",
                 there.0
             );

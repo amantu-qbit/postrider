@@ -39,7 +39,12 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang mold
+      - name: Tools
+        timeout-minutes: 10
+        run: |
+          echo 'Acquire::Retries "5"; Acquire::http::Timeout "30"; Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/80-patience
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang mold
       - name: The generated types are those of the Rust code
         run: cargo run -q -p pr-types --features ts --example export_ts -- --check
         working-directory: .
@@ -54,7 +59,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Libraries, servers and tools
+        timeout-minutes: 20
         run: |
+          echo 'Acquire::Retries "5"; Acquire::http::Timeout "30"; Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/80-patience
           echo "postfix postfix/main_mailer_type select No configuration" | sudo debconf-set-selections
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
@@ -99,7 +106,7 @@ jobs:
           - { name: macOS, os: macos-15 }
           - { name: Windows, os: windows-2025 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable

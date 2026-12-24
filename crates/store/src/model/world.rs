@@ -1391,8 +1391,10 @@ impl World {
     /// What is not where it was counts as moved if we have tried that before, and as deleted if that
     /// is what we want. Somebody else may have moved it nevertheless.
     fn not_there(&mut self, op: &Operation, outcome: &OpOutcome) {
-        let (RemoteOp::Move { refs, .. } | RemoteOp::Delete { refs }) = op.remote() else {
-            return;
+        let refs = match op.remote() {
+            RemoteOp::Move { refs, .. } | RemoteOp::Delete { refs } => refs,
+            RemoteOp::DeleteDrafts { drafts, .. } => drafts.into_iter().map(|(r, _)| r).collect(),
+            _ => return,
         };
         for (id, r) in op.message_ids().into_iter().zip(&refs) {
             let failed = outcome
@@ -1467,7 +1469,9 @@ impl World {
             RemoteOp::SetLabels { add, remove, .. } => {
                 c.labels = add.iter().chain(&remove).filter_map(place).collect()
             }
-            RemoteOp::Move { .. } | RemoteOp::Delete { .. } => c.places = true,
+            RemoteOp::Move { .. } | RemoteOp::Delete { .. } | RemoteOp::DeleteDrafts { .. } => {
+                c.places = true
+            }
             _ => {}
         }
         c.creation = op.kind() == OperationKind::CreateMailbox;
@@ -3320,6 +3324,10 @@ fn tell_op(op: &RemoteOp<'_>) -> String {
         } => format!("+{add:?} -{remove:?} {}", refs(r)),
         RemoteOp::Move { refs: r, from, to } => format!("{from} -> {to} {}", refs(r)),
         RemoteOp::Delete { refs: r } => format!("delete {}", refs(r)),
+        RemoteOp::DeleteDrafts { mailbox, drafts } => {
+            let r: Vec<_> = drafts.iter().map(|(r, _)| r.clone()).collect();
+            format!("delete drafts in {mailbox} {}", refs(&r))
+        }
         RemoteOp::CreateMailbox { name, .. } => format!("create {name}"),
         RemoteOp::Append {
             mailbox,

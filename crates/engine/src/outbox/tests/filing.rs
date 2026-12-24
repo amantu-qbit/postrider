@@ -276,6 +276,11 @@ fn a_server_that_keeps_copies_after_all_is_found_out() {
                     all == 5 || all == 4 && !is_slow,
                     "{style:?} {is_slow} {all}"
                 );
+                if all == 5 && habit(&b).await.as_deref() == Some("no") {
+                    // They are looked for when the next message is sent, and these are of the last one.
+                    sent(&b, &[ANN], "fifth").await;
+                    at_rest(&b).await;
+                }
                 let expected = if all == 5 { "yes" } else { "no" };
                 assert_eq!(habit(&b).await.as_deref(), Some(expected));
                 // Whoever looks at a conversation sees each message once.

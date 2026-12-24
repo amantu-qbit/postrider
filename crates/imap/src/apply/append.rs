@@ -4,8 +4,8 @@ use super::{
     Change, copies,
     disposal::dispose,
     enter,
-    google::{Bins, hidden},
-    purge,
+    google::{Bins, hidden, without},
+    no_draft, purge,
 };
 use crate::{
     facts::Facts,
@@ -28,6 +28,8 @@ pub(super) struct New<'a> {
     pub message_id: &'a str,
     /// The version that this one takes the place of.
     pub replace: Option<&'a RemoteRef>,
+    /// Google: the version is replaced only if it still has this label.
+    pub label: Option<&'a str>,
     pub bins: &'a Bins,
 }
 
@@ -77,7 +79,7 @@ pub(super) async fn append(
         ..OpOutcome::default()
     };
     if let Some(old) = old.filter(|old| out.created.as_ref() != Some(*old)) {
-        match remove(s, facts, old, new.bins, retry).await {
+        match remove(s, facts, old, new, retry).await {
             Ok(true) => {}
             // Somebody has deleted it, or moved it to where it has another number.
             Ok(false) => out.missing.push(old.clone()),
@@ -92,7 +94,7 @@ async fn remove(
     s: &mut Session,
     facts: &Facts,
     old: &RemoteRef,
-    bins: &Bins,
+    new: &New<'_>,
     retry: bool,
 ) -> Result<bool> {
     let (place, uid) = split(old)?;
@@ -101,7 +103,12 @@ async fn remove(
         other => other?,
     };
     let mut uids: UidSet = std::iter::once(uid).collect();
-    match bins.delete_from(&place) {
+    if let Some(label) = new.label.filter(|_| place.mailbox == new.seen_in)
+        && !without(s, &uids, label).await?.is_empty()
+    {
+        return Err(no_draft());
+    }
+    match new.bins.delete_from(&place) {
         Change::Undeletable => Err(hidden()),
         Change::Dispose(trash) => {
             dispose(s, facts, &place, &mut uids, trash, retry).await?;

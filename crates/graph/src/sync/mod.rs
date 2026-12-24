@@ -781,6 +781,8 @@ impl<'a> Turn<'a> {
 
     async fn changes(&mut self, mut p: Progress, mut kept: Option<Later>, rank: u8) -> Result<()> {
         let provider = self.provider;
+        // Whoever lists new mail in several turns must not begin with that again after the last one.
+        let is_listed = p.gap.is_some();
         self.fill_gap(&mut p).await?;
         if p.gap.is_some() {
             self.report.more = true;
@@ -822,7 +824,7 @@ impl<'a> Turn<'a> {
                     .filter(|m| !s.is_current(m, self.folder))
                     .count()
             });
-            if !mid && (news.more || unknown > SCREEN) {
+            if !mid && !is_listed && (news.more || unknown > SCREEN) {
                 // We have been away for long. The feed is in no particular order, so new mail is
                 // listed first. What the feed says about it is then known already.
                 p.gap = Some(Stretch::since(p.top - LATE));
@@ -962,11 +964,13 @@ impl<'a> Turn<'a> {
                 (Err(e), _) => return Err(e),
             }
         }
-        if !self.compare_newest(&mut p, SCREEN).await? {
-            let new = p.top - LATE;
-            p.gap = Some(Stretch::since(p.gap.map_or(new, |g| g.from.min(new))));
-        }
+        // As in `changes`.
+        let is_listed = p.gap.is_some();
         self.fill_gap(&mut p).await?;
+        if p.gap.is_none() && !self.compare_newest(&mut p, SCREEN).await? && !is_listed {
+            p.gap = Some(Stretch::since(p.top - LATE));
+            self.fill_gap(&mut p).await?;
+        }
         self.report.more = p.gap.is_some();
         Ok(())
     }

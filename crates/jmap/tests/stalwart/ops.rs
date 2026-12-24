@@ -514,6 +514,81 @@ async fn a_draft_that_was_sent_or_filed_meanwhile_is_not_deleted() {
     }
 }
 
+/// The same when nothing takes the place of the drafts.
+#[tokio::test(flavor = "multi_thread")]
+async fn only_what_is_still_a_draft_is_deleted_as_one() {
+    let Some(tb) = Testbed::get() else { return };
+    let user = user(&tb, "jundraft");
+    let raw = Raw::new(&tb, &user).await;
+    let mailboxes = raw.mailboxes().await;
+    let (drafts, sent) = (&mailboxes["Drafts"], &mailboxes["Sent Items"]);
+    let p = provider(&tb, &user);
+    let mut ids = Vec::new();
+    for n in 0..5 {
+        let message = with_id(&format!("{n}@draft.test"), &format!("Draft {n}"), "");
+        ids.push(
+            raw.import(&message, &[drafts], &["$draft", "$seen"], None)
+                .await,
+        );
+    }
+    let is_draft = json!({ "keywords/$draft": null });
+    let moved = json!({ format!("mailboxIds/{drafts}"): null, format!("mailboxIds/{sent}"): true });
+    raw.update(&ids[1], moved.clone()).await;
+    raw.update(&ids[1], is_draft.clone()).await;
+    raw.update(&ids[2], moved).await;
+    raw.update(&ids[3], is_draft).await;
+    let mut all = refs(&ids);
+    all.push(RemoteRef::Id("ghost".into()));
+    let op = |some: &[RemoteRef]| RemoteOp::DeleteDrafts {
+        mailbox: drafts.clone(),
+        drafts: some.iter().map(|r| (r.clone(), None)).collect(),
+    };
+    let outcome = p.apply(op(&all), false).await.unwrap();
+    assert_eq!(outcome.missing, all[5..]);
+    let failed: Vec<_> = outcome.failed.iter().map(|(r, e)| (r, e.kind)).collect();
+    let expected = [1, 2, 3].map(|n: usize| (&all[n], ErrorKind::Conflict));
+    assert_eq!(failed, expected);
+    let left = raw.everything().await;
+    assert_eq!(
+        left.keys().cloned().collect::<BTreeSet<_>>(),
+        ids[1..4].iter().cloned().collect()
+    );
+    // Again, as if the answer had been lost.
+    let outcome = p.apply(op(&all[..1]), true).await.unwrap();
+    assert_eq!(outcome.missing, all[..1]);
+}
+
+/// Other messages come and go all the time. That is no reason to delete what was not looked at, nor to give up.
+#[tokio::test(flavor = "multi_thread")]
+async fn drafts_are_deleted_while_a_lot_is_going_on() {
+    let Some(tb) = Testbed::get() else { return };
+    let user = user(&tb, "jbusy");
+    let raw = Raw::new(&tb, &user).await;
+    let mailboxes = raw.mailboxes().await;
+    let (drafts, sent) = (&mailboxes["Drafts"], &mailboxes["Sent Items"]);
+    let p = provider(&tb, &user);
+    let sends = json!({ format!("mailboxIds/{drafts}"): null, format!("mailboxIds/{sent}"): true,
+        "keywords/$draft": null });
+    for n in 0..12 {
+        let message = with_id(&format!("{n}@busy.test"), &format!("Busy {n}"), "");
+        let id = raw.import(&message, &[drafts], &["$draft"], None).await;
+        let op = RemoteOp::DeleteDrafts {
+            mailbox: drafts.clone(),
+            drafts: vec![(RemoteRef::Id(id.clone()), None)],
+        };
+        // Both at once. Whoever comes second finds a message that is gone, or no draft.
+        let send = async {
+            tokio::time::sleep(std::time::Duration::from_millis(n * 2)).await;
+            let update = json!({ "update": { id.as_str(): sends.clone() } });
+            raw.call("Email/set", update).await.to_string()
+        };
+        let (deleted, sent) = tokio::join!(p.apply(op, false), send);
+        let was_sent = !sent.contains("notFound");
+        let there = raw.everything().await.contains_key(&id);
+        assert_eq!(there, was_sent, "{n}: {deleted:?}, {sent}");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn mailboxes_come_and_go() {
     let Some(tb) = Testbed::get() else { return };

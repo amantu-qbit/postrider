@@ -849,6 +849,19 @@ impl FakeServer {
                     w.remove(id);
                 }
             }
+            RemoteOp::DeleteDrafts { mailbox, drafts } => {
+                let refs: Vec<_> = drafts.iter().map(|(r, _)| r.clone()).collect();
+                for (r, id) in on(w, &refs)? {
+                    let is_draft = w
+                        .within(mailbox)
+                        .any(|(i, m)| i == id && m.flags.contains(Flags::DRAFT));
+                    if is_draft {
+                        w.remove(id);
+                    } else {
+                        out.failed.push((r, broken(ErrorKind::Conflict)));
+                    }
+                }
+            }
             RemoteOp::Discard { refs } => {
                 for (r, id) in on(w, refs)? {
                     let name = w.messages.get(&id).and_then(Msg::message_id);
@@ -1022,6 +1035,9 @@ fn brief(op: &RemoteOp<'_>) -> String {
         RemoteOp::Move { refs, from, to } => format!("move {refs:?} from {from} to {to}"),
         RemoteOp::Copy { refs, to } => format!("copy {refs:?} to {to}"),
         RemoteOp::Delete { refs } => format!("delete {refs:?}"),
+        RemoteOp::DeleteDrafts { mailbox, drafts } => {
+            format!("delete drafts {drafts:?} in {mailbox}")
+        }
         RemoteOp::Discard { refs } => format!("discard {refs:?}"),
         RemoteOp::Append {
             mailbox,

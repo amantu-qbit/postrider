@@ -206,8 +206,10 @@ async fn it_says_what_is_wrong_the_proxy_its_login_or_the_server() {
     let e = try_proxy(&d.session, settings("127.0.0.1", nobody))
         .await
         .unwrap_err();
+    // Windows tries for two seconds to reach a port where nobody listens. We have given up by then.
+    let is_slow = cfg!(windows) && e.kind == ErrorKind::Timeout;
     assert!(
-        e.kind == ErrorKind::Network && e.message.starts_with("Proxy: "),
+        (e.kind == ErrorKind::Network || is_slow) && e.message.starts_with("Proxy: "),
         "{}",
         e.message
     );

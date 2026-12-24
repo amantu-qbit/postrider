@@ -1,0 +1,2 @@
+# The same bytes on every computer. Tests compare files, and a mail is another one with other line ends.
+* text=auto eol=lf

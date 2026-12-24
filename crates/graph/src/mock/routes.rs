@@ -7,7 +7,7 @@ use super::query::{self, Expand, Options, compatible};
 use super::render::{self, FOLDER, MESSAGE, Style, View};
 use super::reply::{Refused, Reply, not_found, refuse};
 use super::search;
-use super::state::{File, FolderId, NewMessage, Upload, UserId, World};
+use super::state::{File, FolderId, Message, NewMessage, Upload, UserId, World};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use bytes::Bytes;
@@ -587,9 +587,10 @@ fn one_message(
         }
         "PATCH" => patch(w, user, id, r),
         "DELETE" => {
-            if !w.users[user].messages.contains_key(id) {
+            let Some(m) = w.users[user].messages.get(id) else {
                 return not_found();
-            }
+            };
+            check_version(w, m, r)?;
             let deleted = folder(w, user, "deleteditems")?;
             if w.quirks.delete_moves && w.users[user].messages[id].folder != deleted {
                 w.move_message(user, id, deleted);
@@ -611,23 +612,27 @@ pub(super) fn addresses(v: &Value) -> Vec<Address> {
     v.as_array().into_iter().flatten().filter_map(one).collect()
 }
 
+/// What `If-Match` demands.
+fn check_version(w: &World, m: &Message, r: &Request) -> Result<(), Refused> {
+    let wanted = r.header("if-match");
+    let etag = format!("W/\"{}\"", render::version(m.version));
+    if wanted.is_empty() || w.quirks.no_if_match || wanted == etag || wanted == "*" {
+        return Ok(());
+    }
+    refuse(
+        412,
+        "ErrorIrresolvableConflict",
+        "The send or update operation could not be performed.",
+    )
+}
+
 /// `api-reference/v1.0/api/message-update.md` lists what can be changed, and when.
 fn patch(w: &mut World, user: UserId, id: &str, r: &Request) -> Result<Reply, Refused> {
     let body = r.json()?;
     let Some(m) = w.users[user].messages.get(id) else {
         return not_found();
     };
-    let wanted = r.header("if-match");
-    if !wanted.is_empty() && !w.quirks.no_if_match {
-        let etag = format!("W/\"{}\"", render::version(m.version));
-        if wanted != etag && wanted != "*" {
-            return refuse(
-                412,
-                "ErrorIrresolvableConflict",
-                "The send or update operation could not be performed.",
-            );
-        }
-    }
+    check_version(w, m, r)?;
     let draft = m.draft;
     let always = [
         "categories",
@@ -973,6 +978,7 @@ fn of_message(
             "Resource not found for the segment 'permanentDelete'.",
         ),
         ("POST", ["permanentDelete"]) => {
+            check_version(w, &w.users[user].messages[id], r)?;
             w.delete_message(user, id);
             Ok(Reply::empty(204))
         }

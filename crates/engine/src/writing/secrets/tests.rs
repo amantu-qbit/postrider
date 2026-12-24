@@ -6,11 +6,12 @@ use crate::writing::testing::keys::{
     CURVE25519, Gpg, ME, Pki, Sealed, certificates, enter, own_key,
 };
 use crate::writing::testing::{
-    PNG, attach, enclose, forward, message, person, quiet, raw_part, received, reply, reply_all,
-    save, start, stored,
+    PNG, attach, enclose, forward, message, person, quiet, raw, raw_of, raw_part, received, reply,
+    reply_all, save, start, stored,
 };
+use pr_store::StoredMessage;
 use pr_types::api::{ComposeFrom, CryptoScheme, DetachReq, DraftKind};
-use pr_types::{ErrorKind, MessageId};
+use pr_types::{ErrorKind, Flags, MailboxRole, MessageId};
 use std::time::Duration;
 
 const OUTSIDE: &str = "\
@@ -178,6 +179,52 @@ async fn files_of_an_encrypted_message_go_out_only_on_purpose() {
     let d = begun(&b, enclose(id)).await;
     assert_eq!(d.attachments.len(), 1);
     assert!(!d.attachments[0].was_encrypted);
+}
+
+/// Many programs leave drafts on the server as they are, also when they answer something that was encrypted.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_readable_draft_of_another_program_can_hold_a_secret() {
+    for scheme in [CryptoScheme::OpenPgp, CryptoScheme::Smime] {
+        let Some((mut b, id)) = bench(scheme).await else {
+            return;
+        };
+        let file = "Content-Disposition: attachment; filename=\"contract.pdf\"";
+        let written = raw(
+            "From: Me <me@example.com>\nTo: Ann <ann@example.org>\nSubject: Fwd: Merger with Globex\n\
+             Message-ID: <1@phone>\nReferences: <plans@example.org>\nMIME-Version: 1.0\n\
+             Content-Type: multipart/mixed; boundary=m",
+            &format!(
+                "--m\nContent-Type: text/html; charset=utf-8\n\n<div>As we said</div>\
+                 <div class=\"gmail_quote\"><blockquote class=\"gmail_quote\">{TEXT}</blockquote></div>\n\
+                 --m\n{}\n--m--\n",
+                raw_part("application/pdf", file, b"%PDF-1.7 the contract")
+            ),
+        );
+        let n = b.server.deliver("Drafts", written);
+        b.server.flag(n, Flags::DRAFT | Flags::SEEN, Flags::empty());
+        b.settled().await;
+        let drafts = b.list(b.role(MailboxRole::Drafts)).await;
+        let thread = b.session.store.thread(drafts[0].id).await.unwrap();
+        let is_draft = |m: &&StoredMessage| m.flags.contains(Flags::DRAFT);
+        let message_id = thread.messages.iter().find(is_draft).unwrap().id;
+
+        let mut d = begun(&b, ComposeFrom::Continue { message_id }).await;
+        assert_eq!((d.related, d.encrypt), (Some(id), false));
+        assert!(d.quote_encrypted, "{scheme:?}");
+        assert!(said(&b, &d).await[0].is_some());
+        // The user goes on, and what others can read there is gone.
+        d.html = "<div>As we said, or not?</div>".into();
+        save(&b, &mut d).await;
+        quiet(&b).await;
+        let there = b.server.messages("Drafts");
+        assert_eq!(there.len(), 1);
+        let there = raw_of(&b.server, &there[0]);
+        assert!(!there.contains("small office"), "{scheme:?} {there}");
+
+        d.quote_html = None;
+        d.subject = "For you".into();
+        assert_eq!(said(&b, &d).await[0].as_deref(), Some(FILE));
+    }
 }
 
 /// With S/MIME everybody has seen the subject.

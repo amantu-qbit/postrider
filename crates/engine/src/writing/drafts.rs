@@ -3,6 +3,7 @@
 //! The caller decides what the user has written, and the engine about everything it knows better: which files
 //! there are, whether the original was encrypted, and what a server has.
 
+use super::length::whole;
 use super::original::Original;
 use super::templates::one_line;
 use super::{Beginning, Quote, files, nudge, people};
@@ -61,6 +62,8 @@ pub(super) async fn save(s: &Arc<Session>, req: SaveDraftReq) -> Result<SaveDraf
         // It was begun a thousand drafts ago.
         draft.quote_encrypted |= was_encrypted(s, original).await;
     }
+    let html = std::mem::take(&mut draft.html);
+    draft.html = compute(move || whole(html)).await??;
     clean(s, &mut draft).await?;
     let me = s.clone();
     s.finish(async move { put(&me, draft, force, begun).await })
@@ -135,31 +138,43 @@ pub(super) async fn discard(s: &Arc<Session>, id: DraftId) -> Result<ActionRes> 
 
 async fn throw_away(s: &Arc<Session>, id: DraftId) -> Result<ActionRes> {
     let _order = s.writing.order.lock().await;
-    let mut account = stored(s, id).await?.map(|b| b.account_id);
-    let was_stored = account.is_some();
-    let mut changes = Changes::default();
-    if !was_stored && let Some(message) = s.writing.begun(id).and_then(|b| b.continues) {
-        // Nothing of it is here yet, so it is the message that the user throws away. If that is gone or belongs
-        // to another draft by now, there is nothing to do.
-        if let Ok(adopted) = s.store.adopt_draft(id, message).await {
-            changes.merge(adopted);
-            account = s.store.message(message).await.ok().map(|m| m.account_id);
-        }
-    }
-    let (done, discarded) = s.store.discard_draft(id).await?;
-    changes.merge(discarded);
+    let Some(before) = stored(s, id).await? else {
+        return give_back(s, id).await;
+    };
+    let (done, changes) = s.store.discard_draft(id).await?;
     s.writing.forget(id);
     s.writing.uploads.forget(id);
     s.tell(changes);
-    nudge(s, account);
-    if was_stored {
-        // It can be open in another window.
-        s.send(AppEvent::DraftChanged {
-            draft_id: id,
-            gone: true,
-        });
-    }
+    nudge(s, [before.account_id]);
+    // It can be open in another window.
+    s.send(AppEvent::DraftChanged {
+        draft_id: id,
+        gone: true,
+    });
     Ok(done)
+}
+
+/// A window is closed, and nothing in it was ever saved. Nobody needs its files any more. If it was to go on with what
+/// another device has left on the server, that stays as it is: it was only looked at.
+async fn give_back(s: &Session, id: DraftId) -> Result<ActionRes> {
+    if let Some(begun) = s.writing.begun(id) {
+        if begun.continues.is_none() {
+            s.store.discard_draft(id).await?;
+        } else {
+            // After a save that has failed, the store may take the message for a part of this draft, and would throw
+            // away both. The rest is gone after the next start.
+            for a in &begun.files {
+                s.store.detach(id, &a.id).await?;
+            }
+        }
+        s.writing.forget(id);
+    }
+    s.writing.uploads.forget(id);
+    Ok(ActionRes {
+        undo: None,
+        count: 0,
+        error: None,
+    })
 }
 
 /// The stored version. `None` if there is none that can be written.
@@ -192,9 +207,9 @@ pub(super) async fn cleaned(s: &Session, html: String) -> Result<String> {
             resource_base: &options.resource_base,
             ..ComposeContext::default()
         };
-        clean_html(&html, &context)
+        Ok(clean_html(&whole(html)?, &context))
     };
-    compute(work).await
+    compute(work).await?
 }
 
 /// Clean the text and the quote of a draft.

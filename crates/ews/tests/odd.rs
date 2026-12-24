@@ -65,6 +65,44 @@ async fn one_broken_message_keeps_no_others_away() {
     }
 }
 
+/// The user withdraws drafts, and another device was faster with most of them.
+#[tokio::test]
+async fn only_what_is_still_a_draft_is_deleted_as_one() {
+    let (server, anna) = start(0).await;
+    let ids: Vec<String> = (0..5)
+        .map(|n| anna.store_draft(simple(&format!("draft {n}"))))
+        .collect();
+    let received = anna.store("drafts", simple("no draft"), START);
+    let client = Client::new(&mock::user(&server, "anna")).await;
+    let drafts = client.folder(MailboxRole::Drafts);
+    client
+        .until(&drafts, "all are there", |s| s.rows().len() == 6)
+        .await;
+    let known = |id: &String| {
+        let revision = anna.message(id).unwrap().version;
+        (RemoteRef::Id(id.clone()), Some(revision))
+    };
+    let mut wanted: Vec<_> = ids.iter().map(known).collect();
+    wanted.push((RemoteRef::Id(received.clone()), None));
+    anna.rewrite(&ids[1], simple("changed"));
+    let sent = anna.move_to(&ids[2], "sentitems");
+    anna.delete(&ids[3]);
+    // Somebody has only looked at it, but the server gives it another version for that.
+    anna.set_read(&ids[4], false);
+    let op = RemoteOp::DeleteDrafts {
+        mailbox: drafts,
+        drafts: wanted.clone(),
+    };
+    let outcome = client.provider.apply(op, false).await.unwrap();
+    assert_eq!(outcome.missing, [2, 3].map(|n: usize| wanted[n].0.clone()));
+    let failed: Vec<_> = outcome.failed.iter().map(|(r, e)| (r, e.kind)).collect();
+    let expected = [1, 4, 5].map(|n: usize| (&wanted[n].0, ErrorKind::Conflict));
+    assert_eq!(failed, expected);
+    let there = [&ids[0], &ids[1], &sent, &ids[4], &received].map(|id| anna.message(id).is_some());
+    assert_eq!(there, [false, true, true, true, true]);
+    mock::check_only(&server);
+}
+
 /// Nobody has told the store about a message that the server could not describe. All that comes
 /// later is that somebody has read it.
 #[tokio::test]

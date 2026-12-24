@@ -46,7 +46,7 @@ impl Created {
         all.insert(id, version);
     }
 
-    fn version(&self, id: &str) -> Option<String> {
+    pub(crate) fn version(&self, id: &str) -> Option<String> {
         let all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         all.get(id).cloned()
     }
@@ -105,7 +105,7 @@ impl GraphProvider {
         };
         // Only now that the new one is known to exist.
         if let Some((old, revision)) = replace.filter(|(old, _)| *old != RemoteRef::Id(id))
-            && let Err(e) = self.retire(&old, revision, new.mailbox).await
+            && let Err(e) = self.retire(&old, revision, &new).await
         {
             outcome.failed.push((old, e));
         }
@@ -387,29 +387,13 @@ impl GraphProvider {
         Ok(m)
     }
 
-    /// Deletes the version of a draft that has been replaced, if nobody else has changed it since.
-    async fn retire(&self, old: &RemoteRef, revision: Option<String>, mailbox: &str) -> Result<()> {
-        let id = crate::message::id_of(old)?;
-        let revision = revision.or_else(|| self.created.version(id));
-        let select = "id,changeKey,isDraft,parentFolderId";
-        let call = Call::get(message(id).query("$select", select), LANE);
-        let now: Message = match self.api.json(&call, LIMIT).await {
-            Ok(m) => m,
-            Err(Failure::Refused(p)) if p.is_gone() => return Ok(()),
-            Err(e) => return Err(e.into()),
-        };
-        // It may have been sent or filed in the meantime, and has the same id then.
-        let same = revision.is_none_or(|r| now.change_key == Some(r));
-        let is_here = now.parent_folder_id.as_deref().is_none_or(|f| f == mailbox);
-        if !same || !is_here || now.is_draft == Some(false) {
-            return Err(Error::conflict("The draft was changed at the same time"));
-        }
-        let outcome = self.delete_messages(vec![old.clone()]).await?;
-        outcome
-            .failed
-            .into_iter()
-            .next()
-            .map_or(Ok(()), |(_, e)| Err(e))
+    /// Deletes the version that has been replaced, if nobody else has changed it since.
+    async fn retire(&self, old: &RemoteRef, revision: Option<String>, new: &New<'_>) -> Result<()> {
+        let is_draft = new.flags.contains(Flags::DRAFT);
+        let old = vec![(old.clone(), revision)];
+        let outcome = self.delete_unchanged(new.mailbox, old, is_draft).await?;
+        let failed = outcome.failed.into_iter().next();
+        failed.map_or(Ok(()), |(_, e)| Err(e))
     }
 }
 

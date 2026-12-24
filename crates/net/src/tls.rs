@@ -477,6 +477,11 @@ impl Verifier {
         // A date in the way hides whether the chain is any good. Ask again as of a time when the
         // certificate was valid, as close to now as possible, because intermediates change too.
         let as_of = |seconds| {
+            // The system check of Windows cannot count any further.
+            const YEAR_2184: u64 = 6_750_000_000;
+            if cfg!(windows) && seconds > YEAR_2184 {
+                return None;
+            }
             let then = UnixTime::since_unix_epoch(Duration::from_secs(seconds));
             self.check(leaf, intermediates, name, &[], then).err()
         };

@@ -201,29 +201,59 @@ async fn a_draft_that_goes_away_while_it_is_open() {
 }
 
 #[tokio::test]
-async fn a_draft_that_was_only_opened_can_be_thrown_away() {
+async fn a_draft_of_another_device_that_was_only_looked_at_stays() {
+    for style in [Style::Folders, Style::Labels] {
+        for refused in [false, true] {
+            let mut b = Bench::new(FakeServer::new(style)).await;
+            let (id, _) = left_in_drafts(&mut b, written("Offer", "1@phone", ""), "Offer").await;
+            let d = start(&b, go_on(id)).await.unwrap();
+            let a = paste(&b, &d, "a.txt", b"a").await;
+            if refused {
+                // The store has made it the draft of that message by then.
+                let mut draft = d.clone();
+                draft.rev = 7;
+                let force = false;
+                let e = draft_save(&b.session, SaveDraftReq { draft, force });
+                assert_eq!(e.await.unwrap_err().kind, ErrorKind::Conflict);
+            }
+            let done = draft_discard(&b.session, DraftRef { draft_id: d.id })
+                .await
+                .unwrap();
+            assert_eq!((done.count, done.undo), (0, None));
+            for a in d.attachments.iter().chain([&a]) {
+                let file = b.session.store.draft_file(d.id, &a.id).await;
+                assert_eq!(file.err().map(|e| e.kind), Some(ErrorKind::NotFound));
+            }
+            b.settled().await;
+            assert_eq!(b.server.subjects("Drafts"), ["Offer"], "{style:?}");
+            assert!(b.server.subjects("Trash").is_empty(), "{style:?}");
+            // And it can be opened again.
+            let again = start(&b, go_on(id)).await.unwrap();
+            assert_eq!(again.subject, "Offer");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_draft_of_another_device_can_be_thrown_away() {
     for style in [Style::Folders, Style::Labels] {
         let mut b = Bench::new(FakeServer::new(style)).await;
         let (id, _) = left_in_drafts(&mut b, written("Offer", "1@phone", ""), "Offer").await;
-        let d = start(&b, go_on(id)).await.unwrap();
-        let done = draft_discard(&b.session, DraftRef { draft_id: d.id })
+        let draft = start(&b, go_on(id)).await.unwrap();
+        let draft_id = draft.id;
+        // First it becomes one of ours, so that it can come back as a whole.
+        draft_save(&b.session, SaveDraftReq { draft, force: true })
+            .await
+            .unwrap();
+        let done = draft_discard(&b.session, DraftRef { draft_id })
             .await
             .unwrap();
         assert_eq!(done.count, 1);
         b.settled().await;
-        assert_eq!(
-            b.server.subjects("Drafts"),
-            Vec::<String>::new(),
-            "{style:?}"
-        );
-        assert_eq!(
-            b.server.subjects("Trash"),
-            ["Offer"],
-            "what another program has written can be found again"
-        );
+        assert!(b.server.subjects("Drafts").is_empty(), "{style:?}");
         b.undo(done.undo.unwrap()).await;
-        b.settled().await;
-        assert_eq!(b.server.subjects("Drafts"), ["Offer"]);
+        uploaded(&mut b, draft_id).await;
+        assert_eq!(b.server.subjects("Drafts"), ["Offer"], "{style:?}");
     }
 }
 

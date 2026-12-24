@@ -236,7 +236,12 @@ async fn one_bad_message_does_not_stop_the_others() {
         let mut attempts = 1;
         while let Err(e) = attempt().await {
             attempts += 1;
-            assert!(attempts < 25 && e.kind == ErrorKind::Network, "{e:?}");
+            // On macOS a connection sometimes stays silent that the other side has closed. Then it takes a while longer.
+            let is_silent = cfg!(target_os = "macos") && e.kind == ErrorKind::Timeout;
+            assert!(
+                attempts < 25 && (e.kind == ErrorKind::Network || is_silent),
+                "{e:?}"
+            );
         }
         assert!(store.raws() == sorted(readable));
         // From now on they are not in the way.

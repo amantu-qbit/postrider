@@ -215,6 +215,8 @@ pub(super) fn rename_free(from: &Path, folder: &Path, name: &str) -> io::Result<
         };
         match reserved {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            // What Windows says if there is a folder with the name of the file.
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied && path.is_dir() => continue,
             r => r?,
         }
         if let Err(e) = std::fs::rename(from, &path) {

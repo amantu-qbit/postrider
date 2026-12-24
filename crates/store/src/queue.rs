@@ -18,8 +18,8 @@ use crate::rows::{Row, Spot};
 use crate::work::{Changes, Home, Work, flags};
 use pr_types::api::Action;
 use pr_types::{
-    AccountId, Error, ErrorKind, Flags, MailboxId, MailboxKind, MessageId, OpOutcome, RemoteOp,
-    RemoteRef, Result, ThreadId, Timestamp,
+    AccountId, Error, ErrorKind, Flags, MailboxId, MailboxKind, MailboxRole, MessageId, OpOutcome,
+    RemoteOp, RemoteRef, Result, ThreadId, Timestamp,
 };
 use rusqlite::{OptionalExtension, params};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -55,6 +55,8 @@ struct Item {
     message: i64,
     /// `None` for an upload.
     at: Option<RemoteRef>,
+    /// The version we know, where it matters.
+    revision: Option<String>,
     /// Since when an earlier attempt may have carried it out.
     sent: Option<i64>,
 }
@@ -74,6 +76,10 @@ enum Kind {
         to: Place,
     },
     Delete,
+    /// A draft, as long as it still is one and in this mailbox.
+    DeleteDraft {
+        mailbox: Place,
+    },
     Append(Box<Upload>),
     Create {
         mailbox: i64,
@@ -130,7 +136,7 @@ impl Operation {
             Kind::Flags { .. } => OperationKind::Flags,
             Kind::Labels { .. } => OperationKind::Labels,
             Kind::Move { .. } => OperationKind::Move,
-            Kind::Delete => OperationKind::Delete,
+            Kind::Delete | Kind::DeleteDraft { .. } => OperationKind::Delete,
             Kind::Append(_) => OperationKind::Upload,
             Kind::Create { .. } => OperationKind::CreateMailbox,
         }
@@ -181,6 +187,14 @@ impl Operation {
                 to: to.remote_id.clone(),
             },
             Kind::Delete => RemoteOp::Delete { refs: refs() },
+            Kind::DeleteDraft { mailbox } => RemoteOp::DeleteDrafts {
+                mailbox: mailbox.remote_id.clone(),
+                drafts: self
+                    .items
+                    .iter()
+                    .filter_map(|i| Some((i.at.clone()?, i.revision.clone())))
+                    .collect(),
+            },
             Kind::Append(u) => RemoteOp::Append {
                 mailbox: u.to.remote_id.clone(),
                 message: &u.file,
@@ -212,6 +226,7 @@ impl Kind {
             }
             (Self::Move { from, to }, Self::Move { from: f, to: t }) => (from, to) == (f, t),
             (Self::Delete, Self::Delete) => true,
+            (Self::DeleteDraft { mailbox }, Self::DeleteDraft { mailbox: m }) => mailbox == m,
             _ => false,
         }
     }
@@ -1195,7 +1210,17 @@ impl Work<'_> {
                         .map(|(from, to)| Kind::Move { from, to })
                 }
             }
-            Intent::Delete { .. } => Some(Kind::Delete),
+            Intent::Delete { .. } => {
+                let truth = row.truth();
+                let drafts = boxes
+                    .account(row.account)
+                    .and_then(|a| a.role(MailboxRole::Drafts))
+                    .filter(|d| truth.flags.contains(Flags::DRAFT) && truth.at.contains(d));
+                match drafts.and_then(place) {
+                    Some(mailbox) => Some(Kind::DeleteDraft { mailbox }),
+                    None => Some(Kind::Delete),
+                }
+            }
             Intent::Append { .. } | Intent::Replaced | Intent::Create { .. } => None,
         };
         let Some(kind) = kind else {
@@ -1209,6 +1234,7 @@ impl Work<'_> {
                 op: q.id,
                 message: row.id,
                 at: Some(at),
+                revision: row.revision,
                 sent: q.sent,
             },
         ))
@@ -1242,6 +1268,7 @@ impl Work<'_> {
                 op: q.id,
                 message: 0,
                 at: None,
+                revision: None,
                 sent: q.sent,
             },
         ))
@@ -1324,6 +1351,7 @@ impl Work<'_> {
                 op: q.id,
                 message: row.id,
                 at: None,
+                revision: None,
                 sent: q.sent,
             },
         ))
@@ -1378,14 +1406,14 @@ impl Work<'_> {
             if gone
                 && !matches!(
                     (&op.kind, item.sent),
-                    (Kind::Delete, _) | (Kind::Move { .. }, Some(_))
+                    (Kind::Delete | Kind::DeleteDraft { .. }, _) | (Kind::Move { .. }, Some(_))
                 )
             {
                 let e = Error::not_found("The server does not have this message any more");
                 self.failed(op, item, &q, &e, 1, report)?;
                 continue;
             }
-            if matches!(op.kind, Kind::Delete) {
+            if matches!(op.kind, Kind::Delete | Kind::DeleteDraft { .. }) {
                 if gone && item.sent.is_none() {
                     // Somebody else has deleted or moved it. If it turns up again, where it is then
                     // decides whether it still has to be deleted.
@@ -1454,7 +1482,7 @@ impl Work<'_> {
                         }
                     }
                 }
-                Kind::Delete | Kind::Create { .. } => {}
+                Kind::Delete | Kind::DeleteDraft { .. } | Kind::Create { .. } => {}
             }
         }
         Ok(())
@@ -1533,6 +1561,13 @@ impl Work<'_> {
         report: &mut Report,
     ) -> Res<()> {
         use ErrorKind as K;
+        if error.kind == K::Conflict && group == 1 && matches!(op.kind, Kind::DeleteDraft { .. }) {
+            // Another program has sent it, filed it, or written in it. That is not what was to be deleted, and what
+            // it is now the next sync tells.
+            self.drop_op(q.id)?;
+            self.stale(item.message);
+            return Ok(());
+        }
         let sure = nothing_done(error.kind);
         let sent = if sure { item.sent } else { q.sent };
         // If it was held back, a sync has told since that no attempt before this one had worked.

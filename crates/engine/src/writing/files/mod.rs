@@ -268,7 +268,11 @@ pub(super) async fn copy_whole(s: &Arc<Session>, from: &Original, name: &str) ->
     let copied = from.copy_whole(s, &mut to).await;
     to.check()?;
     copied?;
-    to.finish(name, "message/rfc822").await
+    let copy = to.finish(name, "message/rfc822").await?;
+    Ok(Copied {
+        was_encrypted: from.is_secret_draft(),
+        ..copy
+    })
 }
 
 /// A file with this content.

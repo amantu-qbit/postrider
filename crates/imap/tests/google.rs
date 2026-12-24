@@ -715,6 +715,69 @@ async fn drafts() {
     .await;
 }
 
+/// Whoever sends or files a draft may leave the message where it is, with its number, and change nothing but the labels.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_draft_that_was_sent_or_filed_meanwhile_is_not_deleted() {
+    in_time(async {
+        let (google, client) = setup(GERMAN);
+        let ids = fill(
+            &mut google.world(),
+            0..6,
+            &["\\Draft"],
+            &["\\Draft", "\\Seen"],
+        );
+        client.everything().await;
+        let refs = refs(&client, 0..6);
+        {
+            let mut w = google.world();
+            w.relabel(ids[1], &["\\Sent"], &["\\Draft"]);
+            w.relabel(ids[2], &["Work"], &["\\Draft"]);
+            w.relabel(ids[3], &["Work"], &[]);
+            w.relabel(ids[4], &["\\Sent"], &["\\Draft"]);
+            w.move_to(ids[5], Place::Trash);
+        }
+        let conflict = |out: &OpOutcome| {
+            let kinds = out.failed.iter().map(|(r, e)| (r.clone(), e.kind));
+            kinds.collect::<Vec<_>>()
+        };
+        for retry in [false, true] {
+            let op = RemoteOp::DeleteDrafts {
+                mailbox: "gl:\\Draft".into(),
+                drafts: refs[..4].iter().map(|r| (r.clone(), None)).collect(),
+            };
+            let out = client.provider.apply(op, retry).await.unwrap();
+            assert_eq!(
+                conflict(&out),
+                [1, 2].map(|n: usize| (refs[n].clone(), ErrorKind::Conflict))
+            );
+            let w = google.world();
+            let there = [0, 1, 2, 3].map(|n: usize| w.mails.contains_key(&ids[n]));
+            assert_eq!(there, [false, true, true, false]);
+            assert!(w.mails[&ids[1]].labels.contains("\\Sent"));
+        }
+        // The same when a new version is to take the place of the old one.
+        for (n, expected) in [(4, 1), (5, 0)] {
+            let message = bytes::Bytes::from(mail(100 + n));
+            let op = RemoteOp::Append {
+                mailbox: "gl:\\Draft".into(),
+                message: &message,
+                flags: Flags::DRAFT | Flags::SEEN,
+                received_at: None,
+                message_id: id_of(100 + n),
+                replace: Some((refs[n].clone(), None)),
+            };
+            let out = client.provider.apply(op, false).await.unwrap();
+            assert!(out.created.is_some());
+            assert_eq!(conflict(&out).len(), expected, "{out:?}");
+            assert_eq!(out.missing.len(), 1 - expected, "{out:?}");
+            assert!(google.world().mails.contains_key(&ids[n]), "{n}");
+        }
+        client.catch_up().await;
+        compare(&client, &google.world());
+    })
+    .await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn labels_are_made_and_changed() {
     let (google, client) = setup(ENGLISH);

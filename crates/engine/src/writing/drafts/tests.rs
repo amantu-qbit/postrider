@@ -3,7 +3,9 @@
 use super::*;
 use crate::testing::Bench;
 use crate::testing::server::{FakeServer, Style};
-use crate::writing::testing::{PNG, empty, idle, paste, person, save, stored, uploaded};
+use crate::writing::testing::{
+    END, PNG, empty, idle, long_table, paste, person, save, stored, uploaded,
+};
 use crate::writing::{Beginning, draft_discard, draft_get, draft_save};
 use pr_types::api::{AppEvent, DraftRef};
 
@@ -320,6 +322,21 @@ async fn another_account_takes_the_copy_with_it() {
             "{raw}"
         );
     }
+}
+
+/// Whoever takes a text apart stops after so many elements.
+#[tokio::test]
+async fn a_text_is_stored_to_its_end_or_not_at_all() {
+    let b = idle().await;
+    let mut d = empty(&b).await;
+    d.html = long_table(60_000);
+    save(&b, &mut d).await;
+    let before = shown(&b, d.id).await.unwrap().html;
+    assert!(before.contains(END));
+    d.html = long_table(100_000);
+    let e = try_save(&b, &d, false).await.unwrap_err();
+    assert_eq!(e.kind, ErrorKind::Quota);
+    assert_eq!(shown(&b, d.id).await.unwrap().html, before);
 }
 
 #[tokio::test]

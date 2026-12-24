@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::testing::server::{Call, Fault};
-use crate::writing::testing::{PNG, bytes, files, message, raw_part};
+use crate::writing::testing::{END, PNG, bytes, files, long_table, message, raw_part};
 use crate::writing::{draft_discard, draft_get};
 use pr_types::MessageSource;
 use pr_types::api::{AppEvent, DraftRef};
@@ -379,6 +379,33 @@ async fn messages_that_are_gone() {
     }
 }
 
+/// Whoever takes a text apart stops after so many elements.
+#[tokio::test]
+async fn a_long_original_is_passed_on_to_its_end_or_not_at_all() {
+    let mut b = Bench::new(FakeServer::new(Style::Folders)).await;
+    for (rows, fits) in [(60_000, true), (100_000, false)] {
+        let subject = format!("Rows {rows}");
+        let header = format!(
+            "From: ann@example.org\nSubject: {subject}\nMessage-ID: <{rows}@e>\nMIME-Version: 1.0\n\
+             Content-Type: text/html; charset=utf-8"
+        );
+        let id = received(&mut b, raw(&header, &long_table(rows)), &subject).await;
+        for from in [forward(id), ComposeFrom::EditAsNew { message_id: id }] {
+            match start(&b, from).await {
+                Ok(d) => {
+                    let text = d.quote_html.as_ref().unwrap_or(&d.html);
+                    assert!(fits && text.contains(END), "{subject} {:?}", d.kind);
+                }
+                Err(e) => assert!(!fits && e.kind == ErrorKind::Quota, "{subject}: {e:?}"),
+            }
+        }
+        // What an answer quotes need not be complete, and as a file everything is there.
+        for from in [reply(id), enclose(id)] {
+            start(&b, from).await.unwrap();
+        }
+    }
+}
+
 // ── What strangers can do ──
 
 #[tokio::test]
@@ -443,8 +470,9 @@ async fn hostile_originals_are_answered_in_time() {
                 started.elapsed()
             );
             let Ok(mut d) = d else {
+                let is_all = matches!(from, ComposeFrom::Reply { all: true, .. });
                 assert!(
-                    matches!(from, ComposeFrom::Forward { .. }),
+                    matches!(from, ComposeFrom::Forward { .. }) || is_all && what == "many people",
                     "{what} {from:?}: {d:?}"
                 );
                 continue;

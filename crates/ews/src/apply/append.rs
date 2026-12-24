@@ -3,8 +3,8 @@
 //! Exchange takes everything that is created for a draft, unless the property with the flags of the
 //! message says otherwise from the beginning. It cannot be changed afterwards.
 
-use super::Apply;
 use super::moves::{has_message_id, new_id};
+use super::{Apply, Fate};
 use crate::folders;
 use crate::items::{self, tag};
 use crate::soap::Call;
@@ -32,7 +32,7 @@ impl Created {
         all.insert(id, key);
     }
 
-    fn version(&self, id: &str) -> Option<String> {
+    pub(super) fn version(&self, id: &str) -> Option<String> {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -73,12 +73,13 @@ impl Apply<'_> {
             && Some(&old) != created.as_ref()
         {
             let id = crate::provider::id(&old)?;
-            let version = revision.or_else(|| self.created.version(id));
+            let is_draft = new.flags.contains(Flags::DRAFT);
+            let item = [(id, revision.as_deref())];
             // The operation has done its main part and does not fail for this.
-            match self.delete_version(id, version.as_deref()).await {
-                Ok(true) => {}
-                Ok(false) => outcome.missing.push(old),
-                Err(e) => outcome.failed.push((old, e)),
+            match self.delete_unchanged(&item, is_draft).await.pop() {
+                Some(Fate::Missing) => outcome.missing.push(old),
+                Some(Fate::Conflict(e) | Fate::Failed(e)) => outcome.failed.push((old, e)),
+                Some(Fate::Done(())) | None => {}
             }
         }
         Ok(outcome)

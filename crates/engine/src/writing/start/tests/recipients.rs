@@ -366,6 +366,8 @@ fn a_hundred_thousand_people_are_too_many() {
     };
     let r = q.recipients(true, None);
     assert!(r.to.len() + r.cc.len() <= 2000 && r.to[0].email == "ann@example.org");
+    // So nobody gets an answer that seems to be for all of them.
+    assert!(q.is_crowd(true) && !q.is_crowd(false));
     assert_eq!(q.sender().unwrap().1.email, "me@example.com");
     assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
 }

@@ -18,16 +18,19 @@ use pr_types::{
     Address, DraftId, Error, MessageHeaders, MessageSource, RemoteContent, RemotePart, Result,
 };
 use std::future::Future;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tokio::io::AsyncReadExt;
 use tokio::runtime::Handle;
 use tokio::task::JoinSet;
+use tokio::time::Instant;
 
 /// Files that are fetched or copied at the same time.
 const AT_ONCE: usize = 4;
 /// For a picture in the quote of an answer. Whoever gets it has the original.
 const PATIENCE: Duration = Duration::from_secs(10);
+/// For all others together after one that did not come. Those that are here already take much less.
+const FOR_THE_REST: Duration = Duration::from_secs(2);
 
 pub(in crate::writing) struct Written {
     text: String,
@@ -96,14 +99,15 @@ impl Written {
         let ids: Vec<String> = placed.iter().map(|p| p.content_id.clone()).collect();
 
         let (session, id, from) = (s.clone(), draft.id, original.cloned());
+        let patience = Patience::default();
         let pictures = a_few_at_a_time(placed, move |p| {
-            let (s, original) = (session.clone(), from.clone());
+            let (s, original, patience) = (session.clone(), from.clone(), patience.clone());
             async move {
                 if !matches!(p.source, PictureSource::Part { .. }) || is_forward {
                     return picture(&s, id, original, p).await.map(Some);
                 }
-                let found = tokio::time::timeout(PATIENCE, picture(&s, id, original, p)).await;
-                Ok(found.ok().and_then(Result::ok))
+                let found = patience.wait_for(picture(&s, id, original, p)).await;
+                Ok(found.and_then(Result::ok))
             }
         });
         let mut inline: Vec<Attachment> = pictures.await?.into_iter().flatten().collect();
@@ -202,6 +206,22 @@ impl Written {
             parts,
             body: read.body,
         })
+    }
+}
+
+/// A quote can have hundreds of pictures. If the server does not answer, nobody wants to wait for each of them.
+#[derive(Clone, Default)]
+struct Patience(Arc<OnceLock<Instant>>);
+
+impl Patience {
+    async fn wait_for<T>(&self, picture: impl Future<Output = T>) -> Option<T> {
+        let end = self.0.get().copied();
+        let until = end.unwrap_or_else(|| Instant::now() + PATIENCE);
+        let found = tokio::time::timeout_at(until, picture).await.ok();
+        if found.is_none() {
+            self.0.get_or_init(|| Instant::now() + FOR_THE_REST);
+        }
+        found
     }
 }
 
@@ -351,4 +371,45 @@ where
         }
     }
     Ok(done.into_iter().flatten().collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The server has stopped to answer, and a few of the pictures are here already.
+    #[tokio::test(start_paused = true)]
+    async fn many_pictures_that_do_not_come_take_no_longer_than_a_few() {
+        let started = Instant::now();
+        let patience = Patience::default();
+        let pictures = a_few_at_a_time((0..500).collect(), move |n: usize| {
+            let patience = patience.clone();
+            async move {
+                let picture = async {
+                    if !n.is_multiple_of(50) {
+                        std::future::pending::<()>().await;
+                    }
+                    n
+                };
+                Ok(patience.wait_for(picture).await)
+            }
+        });
+        let found: Vec<usize> = pictures.await.unwrap().into_iter().flatten().collect();
+        assert_eq!(found, [0, 50, 100, 150, 200, 250, 300, 350, 400, 450]);
+        assert!(started.elapsed() < PATIENCE * 2, "{:?}", started.elapsed());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn pictures_can_be_slow_as_long_as_they_come() {
+        let patience = Patience::default();
+        let pictures = a_few_at_a_time((0..50).collect(), move |n: u32| {
+            let patience = patience.clone();
+            async move {
+                let picture = tokio::time::sleep(PATIENCE - Duration::from_secs(1));
+                Ok(patience.wait_for(picture).await.map(|()| n))
+            }
+        });
+        let found: Vec<u32> = pictures.await.unwrap().into_iter().flatten().collect();
+        assert_eq!(found, (0..50).collect::<Vec<_>>());
+    }
 }

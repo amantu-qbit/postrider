@@ -36,6 +36,10 @@ impl Authority {
     pub fn new() -> Self {
         let mut params = CertificateParams::new(Vec::new()).unwrap();
         params.is_ca = IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+        // Not the name that a server has, or Windows takes that for a certificate of its own making.
+        params
+            .distinguished_name
+            .push(rcgen::DnType::CommonName, "The authority of a test");
         let key = KeyPair::generate().unwrap();
         let pem = params.self_signed(&key).unwrap().pem().into_bytes();
         Self {

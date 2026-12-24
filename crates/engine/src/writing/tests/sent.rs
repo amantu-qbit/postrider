@@ -2,10 +2,13 @@
 
 use crate::outbox;
 use crate::testing::Bench;
-use crate::testing::server::{FakeServer, Style};
+use crate::testing::server::{Call, FakeServer, Fault, Style};
+use crate::writing::draft_discard;
 use crate::writing::testing::{empty, paste, person, quiet, raw_of, save, uploaded};
-use pr_types::ErrorKind;
-use pr_types::api::{Draft, OutboxRef, SendReq};
+use pr_types::api::{Draft, DraftRef, OutboxRef, SendReq};
+use pr_types::{ErrorKind, MailboxRole};
+use std::sync::Arc;
+use tokio::sync::Notify;
 
 fn undo_period(b: &mut Bench, seconds: u32) {
     b.settings.undo_send_secs = seconds;
@@ -84,5 +87,54 @@ async fn what_is_sent_leaves_drafts_and_comes_back_with_undo() {
             sent.envelope.rcpt_to,
             ["ann@example.org", "dora@example.org"]
         );
+    }
+}
+
+/// The server may have it already, or get it only now. Nobody goes on with something that was sent or thrown away.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_that_is_on_its_way_does_not_stay() {
+    for style in [Style::Folders, Style::Labels] {
+        for n in 0..12 {
+            let (has_older, is_sent) = (n % 2 > 0, n % 4 > 1);
+            let what = format!("{style:?} {n}");
+            let mut b = Bench::new(FakeServer::new(style)).await;
+            undo_period(&mut b, 0);
+            let mut d = empty(&b).await;
+            if has_older {
+                save(&b, &mut d).await;
+                uploaded(&mut b, d.id).await;
+            }
+            let gate = Arc::new(Notify::new());
+            let fault = match n / 4 {
+                0 => Fault::Hold(gate.clone()),
+                1 => Fault::After(ErrorKind::Network),
+                _ => Fault::Before(ErrorKind::Network),
+            };
+            let before = b.server.count(Call::Apply);
+            b.server.fault(Call::Apply, fault);
+            d.html = "<div>At <b>two</b>?</div>".into();
+            save(&b, &mut d).await;
+            b.until("the copy is on its way", || async {
+                b.server.count(Call::Apply) > before
+            })
+            .await;
+            if is_sent {
+                send(&b, &d).await;
+            } else {
+                draft_discard(&b.session, DraftRef { draft_id: d.id })
+                    .await
+                    .unwrap();
+            }
+            gate.notify_one();
+            b.until("it is sent", || async {
+                b.server.submitted().len() == usize::from(is_sent)
+            })
+            .await;
+            until_drafts_are_empty(&b).await;
+            let rows = b.list(b.role(MailboxRole::Drafts)).await;
+            assert!(rows.is_empty(), "{what}: {rows:?}");
+            let sent = b.server.messages("Sent").len();
+            assert!(sent <= 1, "{what}");
+        }
     }
 }

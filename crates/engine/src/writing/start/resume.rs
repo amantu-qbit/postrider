@@ -6,6 +6,7 @@ use super::taken::{Taken, or_forget, take};
 use super::{EMPTY_LINE, Writer, empty, has_key};
 use crate::compute::compute;
 use crate::session::Session;
+use crate::writing::length::is_too_long;
 use crate::writing::original::Original;
 use crate::writing::{Beginning, drafts};
 use pr_mime::{ComposeContext, split_draft, text_to_html};
@@ -16,6 +17,10 @@ use std::sync::Arc;
 
 /// `EditAsNew`
 pub(super) async fn again(s: &Arc<Session>, id: MessageId) -> Result<Draft> {
+    if let Some(draft) = s.store.draft_of(id).await? {
+        // It is in the trash. The next save takes it out of there, with everything that belongs to it.
+        return drafts::get(s, draft).await;
+    }
     let (o, writer) = tokio::try_join!(Original::load(s, id), Writer::load(s))?;
     let begun = Beginning {
         // Somebody may have been able to read it only because of the encryption. Its text is compared with this.
@@ -41,12 +46,16 @@ pub(super) async fn go_on(s: &Arc<Session>, id: MessageId) -> Result<Draft> {
         None => None,
     };
     // What the author of the draft has encrypted is a secret of theirs. One of somebody else can be in it if it
-    // is an answer to something that was encrypted, and if that is not here, nobody knows.
-    let secret = o.is_private()
-        && match &related {
-            Some(r) => drafts::was_encrypted(s, r.id).await,
-            None => answered.is_some() || o.html().is_some_and(|h| h.contains("gmail_quote")),
-        };
+    // is an answer to something that was encrypted. Whether the other program has encrypted the draft says nothing
+    // about that: many leave drafts on the server as they are.
+    let secret = match &related {
+        Some(r) => drafts::was_encrypted(s, r.id).await,
+        // What it answers is not here, so nobody knows.
+        None => {
+            o.is_private()
+                && (answered.is_some() || o.html().is_some_and(|h| h.contains("gmail_quote")))
+        }
+    };
     let begun = Beginning {
         related: related.as_ref().map(|r| r.id),
         secret,
@@ -91,7 +100,7 @@ async fn written_before(
     if let Some(why) = o.closed() {
         return Err(why);
     }
-    if o.is_cut() {
+    if is_too_long(o).await? {
         return Err(Error::new(
             ErrorKind::Quota,
             "The text of this message is too long to be edited",
@@ -113,13 +122,14 @@ async fn written_before(
     let text = compute(move || take_apart(&original, &options.resource_base, secret)).await?;
 
     let mut draft = empty(s, &writer.settings, account, me).await?;
-    let (id, related, quote_encrypted) = (draft.id, begun.related, begun.secret);
+    let (id, related) = (draft.id, begun.related);
     s.writing.begin(id, begun);
-    let attachments = or_forget(s, id, take(s, id, o, text.taken)).await?;
+    let taken = take(s, id, o, text.taken, secret);
+    let attachments = or_forget(s, id, taken).await?;
     let people = o.people();
     draft = Draft {
         related,
-        quote_encrypted,
+        quote_encrypted: secret,
         to: people.to.clone(),
         cc: people.cc.clone(),
         bcc: h.bcc.clone(),

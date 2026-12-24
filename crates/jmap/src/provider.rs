@@ -218,6 +218,11 @@ impl MailProvider for JmapProvider {
                 self.update_messages(&refs, Patch::places(&[to], &[])).await
             }
             RemoteOp::Delete { refs } => self.delete_messages(&refs).await,
+            RemoteOp::DeleteDrafts { mailbox, drafts } => {
+                // What is in a message cannot change under its id, so there are no revisions.
+                let refs: Vec<_> = drafts.into_iter().map(|(r, _)| r).collect();
+                self.delete_unchanged(&refs, &mailbox, true).await
+            }
             RemoteOp::Discard { .. } => {
                 Err(Error::unsupported("Mail on this server is not discarded"))
             }

@@ -16,6 +16,7 @@ use pr_types::{
     RemoteMailbox, RemoteMessage, RemoteOp, RemotePart, RemoteQuery, RemoteRef, RemoteSignal,
     Result, SubmitCaps, SubmitReceipt, SyncContext, SyncReport, SyncScope, SyncState, Vacation,
 };
+use std::collections::HashSet;
 use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -39,6 +40,8 @@ pub struct GraphProvider {
     pub(crate) seen: Mutex<Seen>,
     pub(crate) kept: Mutex<Kept>,
     pub(crate) created: Created,
+    /// Drafts on their way out, see [`GraphProvider::delete_unchanged`].
+    pub(crate) leaving: Mutex<HashSet<String>>,
     pub(crate) trouble: Mutex<Trouble>,
     /// Messages to ask for at a time.
     pub(crate) page: AtomicUsize,
@@ -66,6 +69,7 @@ impl GraphProvider {
             seen: Mutex::default(),
             kept: Mutex::default(),
             created: Created::default(),
+            leaving: Mutex::default(),
             trouble: Mutex::default(),
             page: AtomicUsize::new(FIRST_PAGE),
             litter: Mutex::default(),

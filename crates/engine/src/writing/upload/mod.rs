@@ -18,6 +18,8 @@
 //! What others do to the copy meanwhile is the subject of [`elsewhere`].
 
 mod elsewhere;
+mod trace;
+mod trash;
 
 use super::build::{self, Copy};
 use super::{drafts, lock, nudge};

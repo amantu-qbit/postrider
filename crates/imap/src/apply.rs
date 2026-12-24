@@ -89,6 +89,17 @@ async fn apply(
         RemoteOp::Delete { refs } => {
             change(s, facts, refs, &|place| bins.delete_from(place), retry).await
         }
+        // A number belongs to one mailbox. What is not there any more has none, wherever it went.
+        RemoteOp::DeleteDrafts { mailbox, drafts } => {
+            let is_here =
+                |r: &RemoteRef| matches!(r, RemoteRef::Uid { mailbox: m, .. } if m == mailbox);
+            let refs = drafts.iter().map(|(r, _)| r.clone());
+            let (here, elsewhere): (Vec<_>, Vec<_>) = refs.partition(is_here);
+            let mut out = change(s, facts, &here, &|place| bins.delete_from(place), retry).await?;
+            let filed = elsewhere.into_iter().map(|r| (r, no_draft()));
+            out.failed.extend(filed);
+            Ok(out)
+        }
         RemoteOp::Discard { .. } => Err(keeps_messages()),
         RemoteOp::Append {
             mailbox,
@@ -107,6 +118,7 @@ async fn apply(
                 received_at: *received_at,
                 message_id,
                 replace: replace.as_ref().map(|(old, _)| old),
+                label: None,
                 bins: &bins,
             };
             append::append(s, facts, &new, retry).await
@@ -131,6 +143,11 @@ async fn apply(
         }
         RemoteOp::DeleteMailbox { mailbox } => mailboxes::delete(s, facts, mailbox, true).await,
     }
+}
+
+/// Somebody has sent it, or filed it, so it is not what was to be deleted.
+fn no_draft() -> Error {
+    Error::conflict("The draft was changed at the same time")
 }
 
 fn keeps_messages() -> Error {

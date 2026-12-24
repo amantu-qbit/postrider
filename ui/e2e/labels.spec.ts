@@ -115,8 +115,8 @@ test('a label called like a state is found by its name', async ({ mail }) => {
 
 test('the buttons of a note are beside its text, and below it only where there is no room for two', async ({ mail }) => {
   const note = mail.locator('.toast').last();
-  // Without what moves it while it appears.
-  const place = (of: Locator) => of.evaluate((e) => ({ y: (e as HTMLElement).offsetTop, height: (e as HTMLElement).offsetHeight }));
+  // In the note, because that moves while it appears.
+  const place = (of: Locator) => of.evaluate((e) => ({ y: Math.round(e.getBoundingClientRect().top - e.closest('.toast')!.getBoundingClientRect().top), height: (e as HTMLElement).offsetHeight }));
   await row(mail, 'Saturday?').getByRole('checkbox').click();
   await mail.keyboard.press('e');
   await expect(note).toContainText('Conversation archived');
@@ -124,7 +124,10 @@ test('the buttons of a note are beside its text, and below it only where there i
   await mail.keyboard.press('z');
   await expect(row(mail, 'Saturday?')).toBeVisible();
   await mail.setViewportSize({ width: 380, height: 700 });
+  // The window tells of its new size with the next frame, and that closes what is open.
+  await mail.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await mail.keyboard.press('v');
+  await expect(mail.getByLabel('Find a folder')).toBeFocused();
   await mail.keyboard.type('soc');
   await mail.keyboard.press('Enter');
   await expect(note).toContainText('Conversation moved to Social');

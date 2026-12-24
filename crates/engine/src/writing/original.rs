@@ -5,10 +5,11 @@
 
 pub(super) use crate::reading::Correspondents;
 
+use super::drafts;
 use super::spool::Spool;
 use crate::reading::{self, Decoded, copy_part, copy_whole};
 use crate::session::Session;
-use pr_types::api::{CryptoScheme, SignatureState};
+use pr_types::api::{CryptoScheme, Draft, SignatureState};
 use pr_types::{
     AccountId, Error, ErrorKind, MessageHeaders, MessageId, MessageSource, RemotePart, Result,
     Timestamp,
@@ -22,54 +23,77 @@ const MAX_PICTURE: u64 = 25 << 20;
 const SMALL: u64 = 1 << 20;
 
 #[derive(Clone)]
-pub(super) struct Original(Arc<Decoded>);
+pub(super) struct Original {
+    message: Arc<Decoded>,
+    /// How to encrypt it if it is a draft of this device that lies in the trash, and nobody else may read that. The
+    /// message that shows it says nothing about this.
+    secret_draft: Option<CryptoScheme>,
+}
 
 impl Original {
     /// An error if it cannot be had this time. One that nobody can read is none, see [`Self::closed`].
     pub async fn load(s: &Arc<Session>, id: MessageId) -> Result<Self> {
-        reading::decoded(s, id).await.map(Self)
+        let message = reading::decoded(s, id).await?;
+        let draft = match s.store.draft_of(id).await? {
+            Some(draft) => drafts::stored(s, draft).await?,
+            None => None,
+        };
+        let is_secret = |d: &Draft| {
+            d.encrypt || d.quote_encrypted || d.attachments.iter().any(|a| a.was_encrypted)
+        };
+        Ok(Self {
+            message,
+            secret_draft: draft.filter(is_secret).map(|d| d.scheme),
+        })
     }
 
     pub fn id(&self) -> MessageId {
-        self.0.id
+        self.message.id
     }
     pub fn account_id(&self) -> AccountId {
-        self.0.account_id
+        self.message.account_id
     }
     pub fn received_at(&self) -> Timestamp {
-        self.0.received_at
+        self.message.received_at
     }
     /// As everybody on the way could read and change them.
     pub fn headers(&self) -> &MessageHeaders {
-        &self.0.headers
+        &self.message.headers
     }
     pub fn people(&self) -> &Correspondents {
-        &self.0.correspondents
+        &self.message.correspondents
     }
-    /// It was encrypted.
+    /// It was encrypted, or has to be.
     pub fn is_private(&self) -> bool {
-        self.0.is_private()
+        self.message.is_private() || self.is_secret_draft()
+    }
+    /// It has to be encrypted, and is not yet.
+    pub fn is_secret_draft(&self) -> bool {
+        self.secret_draft.is_some()
     }
     pub fn is_signed(&self) -> bool {
-        let state = self.0.security.signature;
+        let state = self.message.security.signature;
         matches!(state, SignatureState::Trusted | SignatureState::Valid)
     }
     /// If it is signed or encrypted.
     pub fn scheme(&self) -> Option<CryptoScheme> {
-        self.0.security.scheme
+        self.message.security.scheme.or(self.secret_draft)
     }
     pub fn subject(&self) -> &str {
-        self.0.subject()
+        self.message.subject()
     }
     /// The subject, if it was only inside of the encryption.
     pub fn secret_subject(&self) -> Option<&str> {
-        let subject = self.0.protected_subject.as_deref();
+        if self.is_secret_draft() {
+            return Some(self.subject());
+        }
+        let subject = self.message.protected_subject.as_deref();
         subject.filter(|_| self.is_private())
     }
     /// Why nobody can read it.
     pub fn closed(&self) -> Option<Error> {
-        let security = &self.0.security;
-        if let Some(why) = &self.0.unreadable {
+        let security = &self.message.security;
+        if let Some(why) = &self.message.unreadable {
             return Some(why.clone());
         }
         (security.encrypted && !security.decrypted).then(|| {
@@ -82,23 +106,23 @@ impl Original {
     }
     /// Its end is missing here, because it is very long.
     pub fn is_cut(&self) -> bool {
-        self.0.truncated
+        self.message.truncated
     }
     pub fn text(&self) -> Option<&str> {
-        self.0.text.as_deref()
+        self.message.text.as_deref()
     }
     /// As it came, not cleaned.
     pub fn html(&self) -> Option<&str> {
-        self.0.html.as_deref()
+        self.message.html.as_deref()
     }
     pub fn calendar(&self) -> Option<&str> {
-        self.0.calendar.as_deref()
+        self.message.calendar.as_deref()
     }
     pub fn parts(&self) -> &[RemotePart] {
-        &self.0.parts
+        &self.message.parts
     }
     pub fn part(&self, id: &str) -> Option<&RemotePart> {
-        self.0.part(id)
+        self.message.part(id)
     }
     pub fn name_of(&self, p: &RemotePart) -> String {
         reading::file_name(p)
@@ -114,7 +138,7 @@ impl Original {
             return Ok(Arc::new(file));
         }
         let mut to = Spool::for_picture(s);
-        let copied = copy_part(s, &self.0, p, &mut to).await;
+        let copied = copy_part(s, &self.message, p, &mut to).await;
         to.check()?;
         copied?;
         to.finish().await
@@ -126,7 +150,7 @@ impl Original {
         p: &RemotePart,
         to: &mut (dyn AsyncWrite + Send + Unpin),
     ) -> Result<()> {
-        copy_part(s, &self.0, p, to).await
+        copy_part(s, &self.message, p, to).await
     }
 
     /// The complete message, as it came.

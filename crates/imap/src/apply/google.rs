@@ -11,21 +11,24 @@
 //! in `All Mail`.
 
 use super::{
-    Change,
+    Change, TOGETHER,
     append::{self, New},
-    change,
+    change, enter,
     flags::Wish,
-    keeps_messages, mailboxes, moves,
+    keeps_messages, mailboxes, moves, no_draft,
 };
 use crate::{
     facts::{Facts, Layout},
-    google::{LABEL, Special, as_label, own_name},
+    google::{LABEL, Special, as_label, labels::Labels, own_name},
     keywords::KEYWORD,
     mailboxes::role_of,
-    refs::Place,
-    session::Session,
+    refs::{Place, by_place},
+    session::{LONG, Session},
+    wire::{command::Command, fetch::Fetch, response::Response, set::parts},
 };
-use pr_types::{Error, MailboxKind, MailboxRole, OpOutcome, RemoteOp, RemoteRef, Result};
+use pr_types::{
+    Error, ErrorKind, MailboxKind, MailboxRole, OpOutcome, RemoteOp, RemoteRef, Result, UidSet,
+};
 
 /// Where messages can be deleted for good.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,6 +129,30 @@ pub(super) async fn apply(
         RemoteOp::Delete { refs } => {
             change(s, facts, refs, &|place| bins.delete_from(place), retry).await?
         }
+        RemoteOp::DeleteDrafts { mailbox, drafts } => {
+            let refs: Vec<RemoteRef> = drafts.iter().map(|(r, _)| r.clone()).collect();
+            let (mut due, mut filed) = (Vec::new(), Vec::new());
+            for (place, uids) in by_place(&refs)? {
+                let mut other = uids.clone();
+                if place.mailbox == special.all {
+                    other = match enter(s, &place).await {
+                        // They are missing, which comes out below.
+                        Err(e) if e.kind == ErrorKind::NotFound => UidSet::new(),
+                        Err(e) => return Err(e),
+                        Ok(_) => without(s, &uids, mailbox).await?,
+                    };
+                }
+                filed.extend(other.iter().map(|uid| (place.reference(uid), no_draft())));
+                due.extend(
+                    uids.difference(&other)
+                        .iter()
+                        .map(|uid| place.reference(uid)),
+                );
+            }
+            let mut out = change(s, facts, &due, &|place| bins.delete_from(place), retry).await?;
+            out.failed.extend(filed);
+            out
+        }
         RemoteOp::Discard { .. } => return Err(keeps_messages()),
         RemoteOp::Append {
             mailbox,
@@ -148,6 +175,7 @@ pub(super) async fn apply(
                 received_at: *received_at,
                 message_id,
                 replace: replace.as_ref().map(|(old, _)| old),
+                label: Some(mailbox.as_str()).filter(|m| m.starts_with(LABEL)),
                 bins,
             };
             append::append(s, facts, &new, retry).await?
@@ -202,6 +230,36 @@ pub(super) async fn apply(
             names.remove(mailbox);
         }
     });
+    Ok(out)
+}
+
+/// Those of these messages in the open mailbox that are there without this label. Whoever sends or files a draft may
+/// leave the message where it is, with its number, and change nothing but the labels.
+pub(super) async fn without(s: &mut Session, uids: &UidSet, label: &str) -> Result<UidSet> {
+    let mut out = UidSet::new();
+    let utf8 = s.utf8;
+    let commands: Vec<Command> = parts(uids, TOGETHER)
+        .map(|(_, words)| Command::new(format!("UID FETCH {words} (UID X-GM-LABELS)")))
+        .collect();
+    let outcomes = s
+        .run(&commands, LONG, &mut |_, r| {
+            if let Response::Fetch(seq, c) = r {
+                let f = Fetch::parse(seq, c);
+                // Others may be mentioned without being asked for, and then without labels.
+                if let (Some(uid), Some(labels)) = (f.uid, f.labels)
+                    && !Labels::read(&labels, utf8)
+                        .mailboxes
+                        .iter()
+                        .any(|m| m == label)
+                {
+                    out.insert(uid);
+                }
+            }
+        })
+        .await?;
+    for outcome in outcomes {
+        outcome?;
+    }
     Ok(out)
 }
 

@@ -593,6 +593,115 @@ async fn what_others_have_made_of_a_draft_stays_even_if_nobody_has_looked_since(
     assert_lawful(&server);
 }
 
+/// The user withdraws a draft, or has sent it from here, and another device was faster.
+#[tokio::test]
+async fn only_what_is_still_a_draft_is_deleted_as_one() {
+    // The service may not know the function that deletes for good, or not compare versions.
+    for (no_permanent_delete, no_if_match) in [(false, false), (true, false), (false, true)] {
+        let (server, client) = inbox_with(0).await;
+        server.quirks(|q| {
+            (q.no_permanent_delete, q.no_if_match) = (no_permanent_delete, no_if_match);
+            q.delete_moves = true;
+        });
+        let m = &client.mailbox;
+        let work = m.add_folder("msgfolderroot", "Work");
+        let mut drafts = Vec::new();
+        for n in 0..6 {
+            let name = format!("d{n}.1@here.example");
+            let stored = store_draft(&client, &draft(n, 1), &name, None, false).await;
+            let r = stored.unwrap().created.unwrap();
+            let revision = revision(&client, &r).await;
+            assert!(revision.is_some());
+            drafts.push((r, revision));
+        }
+        let raw = |n: usize| match &drafts[n].0 {
+            RemoteRef::Id(id) => id.clone(),
+            other => panic!("{other:?}"),
+        };
+        m.move_to(&raw(1), "sentitems");
+        m.move_to(&raw(2), &work);
+        m.rewrite(&raw(3), draft(9, 9));
+        m.delete(&raw(4));
+        let op = || RemoteOp::DeleteDrafts {
+            mailbox: m.folder("drafts"),
+            drafts: drafts.clone(),
+        };
+        for retry in [false, true] {
+            let outcome = client.graph.apply(op(), retry).await.unwrap();
+            let failed: Vec<_> = outcome.failed.iter().map(|(r, e)| (r, e.kind)).collect();
+            let expected = [1, 2, 3].map(|n: usize| (&drafts[n].0, ErrorKind::Conflict));
+            assert_eq!(failed, expected);
+            assert!(outcome.missing.is_empty(), "ids do not change");
+        }
+        let there = |n: usize| m.message(&raw(n)).is_some();
+        assert_eq!(
+            [0, 1, 2, 3, 4, 5].map(there),
+            [false, true, true, true, false, false]
+        );
+        assert!(m.messages("deleteditems").is_empty());
+        assert_lawful(&server);
+    }
+}
+
+/// Without a function that deletes for good, a draft goes to the deleted ones first. If the second step fails, the next
+/// attempt has to know that nobody else has thrown it away.
+#[tokio::test]
+async fn a_draft_that_was_deleted_halfway_does_not_stay_in_the_trash() {
+    let (server, client) = inbox_with(0).await;
+    server.quirks(|q| (q.no_permanent_delete, q.delete_moves) = (true, true));
+    let m = &client.mailbox;
+    let mut drafts = Vec::new();
+    for n in 0..2 {
+        let name = format!("d{n}.1@here.example");
+        let stored = store_draft(&client, &draft(n, 1), &name, None, false).await;
+        drafts.push((stored.unwrap().created.unwrap(), None));
+    }
+    let RemoteRef::Id(first) = &drafts[0].0 else {
+        unreachable!()
+    };
+    let RemoteRef::Id(second) = &drafts[1].0 else {
+        unreachable!()
+    };
+    let op = |n: usize| RemoteOp::DeleteDrafts {
+        mailbox: m.folder("drafts"),
+        drafts: vec![drafts[n].clone()],
+    };
+    let fault = Fault::status("DELETE", &first[..30], 403, "ErrorItemSave");
+    server.fail(fault.after(1));
+    let outcome = client.graph.apply(op(0), false).await;
+    assert!(outcome.is_err() || !outcome.unwrap().failed.is_empty());
+    assert_eq!(m.messages("deleteditems").len(), 1);
+    all_done(&client.graph.apply(op(0), true).await.unwrap());
+    assert!(m.message(first).is_none());
+    // Thrown away by somebody else.
+    m.move_to(second, "deleteditems");
+    let outcome = client.graph.apply(op(1), true).await.unwrap();
+    assert_eq!(outcome.failed[0].1.kind, ErrorKind::Conflict);
+    assert!(m.message(second).is_some());
+    assert_lawful(&server);
+}
+
+/// The version that was looked at goes along with the deletion, and a service that refuses it nevertheless is
+/// believed only once.
+#[tokio::test]
+async fn a_draft_is_looked_at_again_if_its_version_is_refused() {
+    for (times, versions) in [(1, true), (2, false)] {
+        let (server, client) = inbox_with(0).await;
+        let stored = store_draft(&client, &draft(1, 1), "d1.1@here.example", None, false).await;
+        let r = stored.unwrap().created.unwrap();
+        let refused = Fault::status("POST", "permanentDelete", 412, "ErrorIrresolvableConflict");
+        server.fail(refused.times(times));
+        server.requests();
+        let op = RemoteOp::DeleteDrafts {
+            mailbox: client.mailbox.folder("drafts"),
+            drafts: vec![(r, None)],
+        };
+        all_done(&apply(&client, op).await);
+        assert!(client.mailbox.messages("drafts").is_empty(), "{versions}");
+        assert_lawful(&server);
+    }
+}
+
 #[tokio::test]
 async fn a_draft_whose_answer_was_lost_is_stored_once() {
     let (server, client) = inbox_with(0).await;

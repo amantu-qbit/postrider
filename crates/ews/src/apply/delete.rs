@@ -6,6 +6,7 @@ use crate::folders;
 use crate::items::{self, LISTING, Listed};
 use crate::soap::Call;
 use crate::time;
+use crate::xml::Element;
 use pr_types::{Error, OpOutcome, RemoteRef, Result, Timestamp};
 use std::collections::HashSet;
 
@@ -115,43 +116,81 @@ pub(crate) fn received(comparison: &str, time: Timestamp) -> String {
     )
 }
 
+/// The version of an item, and whether it is a draft.
+const VERSION: &str = "<m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>\
+    <t:FieldURI FieldURI=\"item:IsDraft\"/></t:AdditionalProperties></m:ItemShape>";
+
 impl Apply<'_> {
-    /// Deletes an item if it is still this version. Used for the old version of a draft, which
-    /// somebody may have edited elsewhere: then both stay. `false` if it is not there any more: it was
-    /// deleted, or moved, which gives it another id.
-    pub(super) async fn delete_version(&self, id: &str, version: Option<&str>) -> Result<bool> {
-        if let Some(version) = version {
-            let body = format!(
-                "<m:GetItem>{}{}</m:GetItem>",
-                items::BARE,
-                items::item_ids([id])
-            );
-            let mut answer = self
-                .soap
-                .call(Self::LANE, |_| Call::new("GetItem", body.clone()))
-                .await?;
-            let reply = answer.next().await?;
-            let message = match reply.map(|reply| reply.check()) {
-                Some(Ok(message)) => message,
-                Some(Err(refusal)) if refusal.is_missing_item() => return Ok(false),
-                Some(Err(refusal)) => return Err(refusal.error()),
-                None => {
-                    return Err(Error::protocol(
-                        "The server did not say which version this is",
-                    ));
-                }
-            };
-            let now = message
+    pub(super) async fn delete_drafts(
+        &self,
+        drafts: &[(RemoteRef, Option<String>)],
+    ) -> Result<OpOutcome> {
+        let mut items = Vec::with_capacity(drafts.len());
+        for (r, revision) in drafts {
+            items.push((crate::provider::id(r)?, revision.as_deref()));
+        }
+        let mut tally = Tally::default();
+        for ((r, _), fate) in drafts.iter().zip(self.delete_unchanged(&items, true).await) {
+            tally.add(r, fate);
+        }
+        tally.finish()
+    }
+
+    /// Deletes items if they are still these versions, and still drafts if `drafts`. Somebody may have edited one
+    /// elsewhere: then it stays. It is missing if it was deleted, or moved, which gives it another id.
+    pub(super) async fn delete_unchanged(
+        &self,
+        items: &[(&str, Option<&str>)],
+        drafts: bool,
+    ) -> Vec<Fate<()>> {
+        let ids: Vec<&str> = items.iter().map(|(id, _)| *id).collect();
+        let build = |some: &[&str]| {
+            format!(
+                "<m:GetItem>{VERSION}{}</m:GetItem>",
+                items::item_ids(some.iter().copied())
+            )
+        };
+        let read = |message: Element<'_>| {
+            let key = message
                 .descendant("ItemId")
-                .and_then(|id| id.attribute("ChangeKey"));
-            if now != Some(version) {
-                return Err(Error::conflict("The draft was changed at the same time"));
-            }
+                .and_then(|id| id.attribute("ChangeKey"))
+                .map(str::to_owned);
+            let is_other = message
+                .descendant("IsDraft")
+                .is_some_and(|draft| matches!(draft.text().trim(), "false" | "0"));
+            (key, is_other)
+        };
+        let now = self.each("GetItem", &ids, build, read, true).await;
+        let mut fates = Vec::with_capacity(items.len());
+        let mut due = Vec::new();
+        for ((id, revision), now) in items.iter().zip(now) {
+            let known = revision
+                .map(str::to_owned)
+                .or_else(|| self.created.version(id));
+            fates.push(match now {
+                Fate::Done((key, is_other)) => {
+                    if known.is_some() && key != known || drafts && is_other {
+                        let e = Error::conflict("The draft was changed at the same time");
+                        Fate::Conflict(e)
+                    } else {
+                        due.push(*id);
+                        Fate::Done(())
+                    }
+                }
+                Fate::Missing => Fate::Missing,
+                Fate::Conflict(e) | Fate::Failed(e) => Fate::Failed(e),
+            });
         }
-        match self.delete_items(&[id]).await.pop() {
-            Some(Fate::Failed(e) | Fate::Conflict(e)) => Err(e),
-            Some(Fate::Missing) => Ok(false),
-            _ => Ok(true),
+        let mut deleted = self.delete_items(&due).await.into_iter();
+        for fate in fates.iter_mut().filter(|f| matches!(f, Fate::Done(()))) {
+            *fate = match deleted.next() {
+                Some(Fate::Conflict(e)) => Fate::Failed(e),
+                Some(fate) => fate,
+                None => Fate::Failed(Error::protocol(
+                    "The server did not say what became of each message",
+                )),
+            };
         }
+        fates
     }
 }

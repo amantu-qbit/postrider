@@ -90,6 +90,12 @@ impl FakeServer {
             | RemoteOp::Copy { refs, .. }
             | RemoteOp::Delete { refs }
             | RemoteOp::Discard { refs } => refs,
+            RemoteOp::DeleteDrafts { drafts, .. } => {
+                let is_change = |p: &Poison, id: &str| matches!(p, Poison::Change(c) if c == id);
+                return drafts
+                    .iter()
+                    .try_for_each(|(r, _)| self.touch(w, r, is_change));
+            }
             RemoteOp::Append { message_id, .. } => {
                 return w.hurt(|p| matches!(p, Poison::Change(c) if c == message_id));
             }

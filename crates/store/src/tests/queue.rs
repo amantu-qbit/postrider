@@ -3,7 +3,7 @@
 use super::*;
 use crate::content::{Owner, RAW};
 use crate::local::Written;
-use crate::queue::{Looked, Search};
+use crate::queue::{Looked, OperationKind, Search};
 use pr_types::{Error, ErrorKind};
 
 impl Desk {
@@ -670,6 +670,142 @@ fn a_draft_is_uploaded_and_replaces_its_older_version() {
         assert_eq!(desk.queued().await, 0);
         desk.check().await;
     });
+}
+
+/// The program ends before it hears that a move has worked, and a sync says where the message is.
+#[test]
+fn a_message_is_not_moved_to_where_it_is() {
+    for shape in SHAPES {
+        block_on(async {
+            let mut desk = Desk::new(shape).await;
+            let l = letter(1).global_id("g");
+            let id = desk.put_one(&l, &["Inbox"]).await;
+            desk.click(id, "trash").await;
+            let first = desk.next_op().await;
+            assert!(!first.retry(), "{shape:?}: {first:?}");
+            drop(first);
+            desk.store.close().await.unwrap();
+            desk.store = open(&desk.dir).await;
+            desk.sync("Trash", vec![desk.upsert(&l, &["Trash"])]).await;
+            desk.sync("Inbox", vec![desk.left("Inbox", &[])]).await;
+            let sent = desk.send().await;
+            assert!(sent.is_empty(), "{shape:?}: {sent:?}");
+            assert_eq!(desk.queued().await, 0, "{shape:?}");
+            assert_eq!(desk.show(id).await, "Trash", "{shape:?}");
+            desk.check().await;
+        });
+    }
+}
+
+/// Its folder was deleted, and the server has put what was in there into the inbox. An adapter looks for the older
+/// version where the new one goes, and what lies elsewhere it would take for something that somebody has filed.
+#[test]
+fn a_version_that_lies_elsewhere_is_deleted_by_itself() {
+    for shape in [Shape::Google, Shape::Sets] {
+        block_on(async {
+            let desk = Desk::new(shape).await;
+            let l = letter(1).mine().flags(Flags::DRAFT);
+            let old = desk.put_one(&l, &["Inbox"]).await;
+            write(&desk, &letter(2).mine(), "Drafts", Some(old)).await;
+            let op = desk.next_op().await;
+            let RemoteOp::Append { replace, .. } = op.remote() else {
+                panic!("{op:?}")
+            };
+            assert_eq!(replace, None, "{shape:?}");
+            let outcome = OpOutcome {
+                created: Some(desk.address(2, &["Drafts"])),
+                ..OpOutcome::default()
+            };
+            desk.store.complete(op, outcome).await.unwrap();
+            assert_eq!(desk.send().await, ["delete 1"], "{shape:?}");
+            assert_eq!(desk.show(old).await, "gone");
+            desk.check().await;
+        });
+    }
+}
+
+/// A draft is deleted as what it is, and only then. What has become something else stays without a word.
+#[test]
+fn a_draft_is_deleted_only_as_long_as_it_is_one() {
+    for shape in SHAPES {
+        block_on(async {
+            let desk = Desk::new(shape).await;
+            let drafts: Vec<_> = (1..=5).map(|n| letter(n).flags(Flags::DRAFT)).collect();
+            let messages = drafts
+                .iter()
+                .map(|l| {
+                    let mut m = desk.describe(l, &["Drafts"]);
+                    m.revision = Some(format!("r{}", l.n));
+                    Change::Upsert(Box::new(m))
+                })
+                .collect();
+            desk.sync("Drafts", messages).await;
+            let ids = desk
+                .find(
+                    drafts
+                        .iter()
+                        .map(|l| desk.describe(l, &["Drafts"]))
+                        .collect(),
+                )
+                .await;
+            // One is no draft, and the other one lies in the trash.
+            let received = desk.put_one(&letter(6), &["Drafts"]).await;
+            let thrown_away = letter(7).flags(Flags::DRAFT);
+            let thrown_away = desk.put_one(&thrown_away, &["Trash"]).await;
+            let all: Vec<i64> = ids
+                .iter()
+                .chain([&received, &thrown_away])
+                .map(|id| id.0)
+                .collect();
+            desk.store
+                .write(Lane::Urgent, Commit::Durable, move |w| {
+                    for id in all {
+                        let row = w.row(id)?.unwrap();
+                        w.delete_for_good(&row, None)?;
+                    }
+                    w.flush()
+                })
+                .await
+                .unwrap();
+            let op = desk.next_op().await;
+            assert_eq!(op.kind(), OperationKind::Delete);
+            let RemoteOp::DeleteDrafts { mailbox, drafts } = op.remote() else {
+                panic!("{shape:?}: {op:?}")
+            };
+            let expected = [1, 2, 3].map(|n| (desk.address(n, &["Drafts"]), Some(format!("r{n}"))));
+            assert_eq!((mailbox.as_str(), &drafts[..]), ("Drafts", &expected[..]));
+            let conflict = || Error::new(ErrorKind::Conflict, "sent");
+            let outcome = OpOutcome {
+                failed: vec![(drafts[1].0.clone(), conflict())],
+                ..OpOutcome::default()
+            };
+            let answer = desk.store.complete(op, outcome).await.unwrap();
+            assert!(answer.refused.is_empty() && answer.rest.is_none());
+            let look = desk.show_all(&ids[..3]).await;
+            assert_eq!((look[0].as_str(), look[2].as_str()), ("gone", "gone"));
+            assert!(look[1].contains("Drafts"), "{look:?}");
+            // An answer about all of them says little about each, so they are asked for one by one.
+            let op = desk.next_op().await;
+            assert_eq!(tell(&op), "delete drafts in Drafts 4 5");
+            desk.store.fail(op, &conflict()).await.unwrap();
+            let mut sent = Vec::new();
+            for _ in 0..2 {
+                let op = desk.next_op().await;
+                sent.push(tell(&op));
+                let answer = desk.store.fail(op, &conflict()).await.unwrap();
+                assert!(answer.refused.is_empty() && answer.rest.is_none());
+            }
+            assert_eq!(
+                sent,
+                ["delete drafts in Drafts 4", "delete drafts in Drafts 5"]
+            );
+            assert_eq!(desk.send().await, ["delete 6 7"]);
+            assert_eq!(desk.queued().await, 0);
+            let look = desk.show_all(&ids[1..]).await;
+            assert_eq!(look.iter().filter(|l| l.contains("Drafts")).count(), 3);
+            desk.check().await;
+        });
+    }
 }
 
 #[test]

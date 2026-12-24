@@ -72,6 +72,8 @@ impl Apply<'_> {
             RemoteOp::Move { refs, from, to } => self.move_to(&refs, &from, &to).await,
             RemoteOp::Copy { refs, to } => self.copy_to(&refs, &to, retry).await,
             RemoteOp::Delete { refs } => self.delete(&refs).await,
+            // An item gets another id in another folder, so there is no need to look where it is.
+            RemoteOp::DeleteDrafts { drafts, .. } => self.delete_drafts(&drafts).await,
             RemoteOp::Discard { .. } => Err(Error::invalid(
                 "Messages are not discarded on a server that keeps them",
             )),

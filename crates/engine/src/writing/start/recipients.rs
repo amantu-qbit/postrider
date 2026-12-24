@@ -117,6 +117,13 @@ impl<'a> Question<'a> {
         }
         out
     }
+
+    /// The answer would go to more people than one can have, and some would be left out without a word.
+    pub fn is_crowd(&self, all: bool) -> bool {
+        let p = self.people;
+        let is_long = |list: &[Address]| list.len() > MOST;
+        (all || self.is_own()) && is_long(&p.to) || all && (is_long(&p.cc) || is_long(self.bcc))
+    }
 }
 
 fn is_address(a: &Address) -> bool {

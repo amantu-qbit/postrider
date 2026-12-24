@@ -471,6 +471,10 @@ async fn pipelining_does_not_deadlock() {
 
 /// A server that does not want the message says so and hangs up while it is still being sent.
 #[tokio::test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows forgets what has arrived when the connection is reset"
+)]
 async fn the_reason_for_hanging_up_survives() {
     let port = listen(|mut s| async move {
         s.read_exact(&mut [0; 1000]).await.unwrap();
