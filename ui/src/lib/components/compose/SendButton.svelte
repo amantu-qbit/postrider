@@ -42,8 +42,8 @@
 
 <style>
   .split { display: flex; flex: none; }
-  .split .btn { border-radius: 0; border-start-start-radius: 17px; border-end-start-radius: 17px; padding-block: 0; padding-inline: 18px 14px; }
-  .split .btn + .btn { min-width: 0; padding-block: 0; padding-inline: 7px 9px; border-radius: 0; border-start-end-radius: 17px; border-end-end-radius: 17px; border-inline-start-color: color-mix(in srgb, var(--on-accent) 35%, transparent); }
+  .split .btn { border-radius: 0; border-start-start-radius: var(--r-2); border-end-start-radius: var(--r-2); padding-block: 0; padding-inline: 18px 14px; }
+  .split .btn + .btn { min-width: 0; padding-block: 0; padding-inline: 7px 9px; border-radius: 0; border-start-end-radius: var(--r-2); border-end-end-radius: var(--r-2); border-inline-start-color: color-mix(in srgb, var(--on-fill) 35%, transparent); }
   .split .btn:focus-visible { position: relative; z-index: 1; }
   .waiting { flex: none; padding: 0 4px; font-size: 13px; color: var(--text-2); }
 </style>

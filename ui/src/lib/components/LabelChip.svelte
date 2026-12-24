@@ -17,7 +17,7 @@
 
 <style>
   .chip {
-    display: inline-flex; align-items: center; gap: 2px; flex: none; max-width: 160px; height: 18px; padding: 0 6px; border-radius: 5px;
+    display: inline-flex; align-items: center; gap: 2px; flex: none; max-width: 160px; height: 18px; padding: 0 6px; border-radius: 4px;
     font-size: 11.5px; font-weight: 550; line-height: 18px;
     background: color-mix(in oklch, var(--c) 16%, var(--surface)); color: color-mix(in oklch, var(--c) 62%, var(--text));
   }

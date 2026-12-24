@@ -35,10 +35,10 @@
 <style>
   button {
     display: inline-flex; align-items: center; justify-content: center; gap: 2px;
-    min-width: 36px; height: 36px; padding: 0 8px; border-radius: 18px; color: var(--text-2); flex: none;
+    min-width: 36px; height: 36px; padding: 0 8px; border-radius: var(--r-2); color: var(--text-2); flex: none;
     transition: background-color 0.12s var(--ease);
   }
-  .small { min-width: 30px; height: 30px; padding: 0 6px; border-radius: 15px; }
+  .small { min-width: 30px; height: 30px; padding: 0 6px; border-radius: var(--r-2); }
   button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
   button:active:not(:disabled) { background: var(--press); }
   button[aria-pressed='true'] { background: var(--soft); color: var(--on-soft); }

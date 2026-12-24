@@ -37,7 +37,7 @@
 
 <style>
   button {
-    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 5px 12px; border-radius: 7px; text-align: start;
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 5px 12px; border-radius: var(--r-1); text-align: start;
   }
   button > :global(svg) { color: var(--text-2); }
   button:focus, button:focus-visible { background: var(--hover); outline: none; }

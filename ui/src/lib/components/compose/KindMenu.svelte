@@ -32,7 +32,7 @@
 <button type="button" aria-label={t('compose.kindOfAnswerKind', { kind: KINDS[kind][0] })} title={KINDS[kind][0]} aria-haspopup="menu" onclick={open}><Icon name={KINDS[kind][1]} size={17} /><span>{KINDS[kind][0]}</span><Icon name="down" size={13} /></button>
 
 <style>
-  button { display: flex; align-items: center; gap: 3px; flex: none; height: 30px; padding: 0 7px; border-radius: 8px; color: var(--text-2); }
+  button { display: flex; align-items: center; gap: 3px; flex: none; height: 30px; padding: 0 7px; border-radius: var(--r-1); color: var(--text-2); }
   button:hover { background: var(--hover); color: var(--text); }
   /* Where it has a line of its own, there is room for the word. */
   span { display: none; padding-block: 0; padding-inline: 3px 2px; }

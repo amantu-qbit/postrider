@@ -53,7 +53,7 @@
   li + li { border-top: 1px solid var(--line); }
   .head { display: grid; grid-template-columns: minmax(0, auto) auto minmax(80px, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 4px; text-align: start; }
   .head:hover b { text-decoration: underline; text-underline-offset: 3px; }
-  .head:focus-visible { outline-offset: -2px; border-radius: 8px; }
+  .head:focus-visible { outline-offset: -2px; border-radius: var(--r-1); }
   b { font-weight: 550; }
   small, .head span { font-size: 12.5px; color: var(--text-3); }
   .head span { text-align: end; }

@@ -64,14 +64,14 @@
   /* Over the other messages as well, and under the large one. */
   .scrim { position: fixed; z-index: 1; inset: 0; background: var(--scrim); pointer-events: auto; }
   .dock { position: fixed; z-index: 45; inset-inline-end: var(--margin); bottom: 0; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: var(--gap); pointer-events: none; }
-  .window { min-width: 0; border: 1px solid var(--line-2); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--surface); box-shadow: var(--shadow-3); pointer-events: auto; animation: in 0.14s var(--ease); }
+  .window { min-width: 0; border: 1px solid var(--line-2); border-bottom: 0; border-radius: var(--r-3) var(--r-3) 0 0; background: var(--surface); box-shadow: var(--shadow-3); pointer-events: auto; animation: in 0.14s var(--ease); }
   .window[hidden] { display: none; }
-  .window :global(header) { border-radius: 11px 11px 0 0; }
+  .window :global(header) { border-radius: calc(var(--r-3) - 1px) calc(var(--r-3) - 1px) 0 0; }
   .normal { height: min(560px, 100vh - 72px); }
   .minimised { height: 41px; box-shadow: var(--shadow-2); }
   .tight .minimised { order: 1; } .tight .rest { order: 2; }
-  .maximised { position: fixed; z-index: 2; inset: 36px 48px; width: auto; max-width: 1100px; margin: 0 auto; border-bottom: 1px solid var(--line-2); border-radius: 12px; }
-  .rest { display: flex; align-items: center; justify-content: center; gap: 5px; width: 64px; height: 41px; border: 1px solid var(--line-2); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--sunken); font-weight: 600; box-shadow: var(--shadow-2); pointer-events: auto; }
+  .maximised { position: fixed; z-index: 2; inset: 36px 48px; width: auto; max-width: 1100px; margin: 0 auto; border-bottom: 1px solid var(--line-2); border-radius: var(--r-3); }
+  .rest { display: flex; align-items: center; justify-content: center; gap: 5px; width: 64px; height: 41px; border: 1px solid var(--line-2); border-bottom: 0; border-radius: var(--r-3) var(--r-3) 0 0; background: var(--sunken); font-weight: 600; box-shadow: var(--shadow-2); pointer-events: auto; }
   .rest:hover { background: var(--hover); }
   @media (max-width: 700px) { .maximised { inset: 8px; } }
   @keyframes in { from { opacity: 0; transform: translateY(14px); } }

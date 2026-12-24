@@ -65,16 +65,16 @@
     :root { color-scheme: ${dark ? 'dark' : 'light'}; }
     html { overflow: auto ${blind ? 'auto' : 'hidden'}; }
     body { margin: 0; padding: 1px 0; font: 14px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Ubuntu, Cantarell, sans-serif;
-      color: ${dark ? '#e7edea' : '#16201b'}; background: transparent; overflow-wrap: break-word; }
+      color: ${dark ? '#e8eaef' : '#171a21'}; background: transparent; overflow-wrap: break-word; }
     body > :first-child { margin-top: 0; } body > :last-child { margin-bottom: 0; }
     /* Not every anchor leads somewhere. Old designs mark places with them, or have lost their address on the way here. */
-    :where(a[href]) { color: ${dark ? '#5ccca3' : '#0e6b4f'}; } img { max-width: 100%; }
+    :where(a[href]) { color: ${dark ? '#8cabff' : '#2853cc'}; } img { max-width: 100%; }
     /* A picture that is kept away takes up the room it will need. */
     :where(img.pr-blocked) { display: inline-block; }
-    pre { white-space: pre-wrap; } blockquote { margin: 0 0 0 2px; padding-left: 12px; border-left: 2px solid ${dark ? '#3a4741' : '#c9d3ce'}; color: ${dark ? '#a3b0aa' : '#51605a'}; }
+    pre { white-space: pre-wrap; } blockquote { margin: 0 0 0 2px; padding-left: 12px; border-left: 2px solid ${dark ? '#3a404b' : '#cdd2db'}; color: ${dark ? '#a7adba' : '#4a5160'}; }
     details.pr-quote { margin: 12px 0; } details.pr-quote > summary { display: inline-block; list-style: none; cursor: default; padding: 0 9px; border-radius: 8px;
-      background: ${dark ? '#2a3530' : '#e0e7e3'}; font-size: 11px; line-height: 16px; letter-spacing: 1px;
-      color: ${dark ? '#e7edea' : '#16201b'}; visibility: visible; text-indent: 0; /* A message around it can say otherwise. */ } summary::-webkit-details-marker { display: none; }
+      background: ${dark ? '#2c3039' : '#dfe2e9'}; font-size: 11px; line-height: 16px; letter-spacing: 1px;
+      color: ${dark ? '#e8eaef' : '#171a21'}; visibility: visible; text-indent: 0; /* A message around it can say otherwise. */ } summary::-webkit-details-marker { display: none; }
     details.pr-quote[open] > summary { margin-bottom: 10px; }
     /* What somebody else wrote stays in its place, and lies over nothing that was written about it. */
     blockquote, details.pr-quote { display: flow-root; overflow-y: clip; }

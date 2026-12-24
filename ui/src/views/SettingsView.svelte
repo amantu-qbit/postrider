@@ -49,7 +49,7 @@
   nav { position: relative; display: flex; flex-direction: column; gap: 1px; padding: 6px 10px; border-inline-end: 1px solid var(--line); overflow: auto; }
   .back { display: flex; align-items: center; gap: 6px; height: 44px; margin-inline-start: -4px; }
   .back b { font-size: 15px; font-weight: 650; }
-  nav > button { display: flex; align-items: center; gap: 12px; flex: none; min-height: 36px; padding: 5px 12px; border-radius: 9px; line-height: 1.3; text-align: start; color: var(--text-2); }
+  nav > button { display: flex; align-items: center; gap: 12px; flex: none; min-height: 36px; padding: 5px 12px; border-radius: var(--r-1); line-height: 1.3; text-align: start; color: var(--text-2); }
   nav > button:hover { background: var(--hover); }
   nav > .on, nav > .on:hover { background: var(--soft); color: var(--on-soft); font-weight: 650; }
   .page { padding: 20px 36px 60px; scrollbar-gutter: stable; }

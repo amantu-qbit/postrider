@@ -60,9 +60,9 @@
   small { flex: none; font-size: 12px; color: var(--text-3); }
   .about { display: grid; gap: 4px; min-width: 150px; }
   .top { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
-  .x { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; color: var(--text-2); }
+  .x { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-2); color: var(--text-2); }
   .x:hover, .again:hover { background: var(--hover); }
-  .again { flex: none; height: 26px; padding: 0 8px; border-radius: 7px; font-size: 12.5px; font-weight: 620; }
+  .again { flex: none; height: 26px; padding: 0 8px; border-radius: var(--r-1); font-size: 12.5px; font-weight: 620; }
   .failed { height: auto; min-height: 38px; max-width: 100%; border-color: var(--danger); color: var(--danger); }
   .failed .thumb { align-self: stretch; height: auto; background: var(--danger-soft); color: inherit; }
   .failed .about { gap: 0; padding: 4px 0; }

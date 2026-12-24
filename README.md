@@ -9,9 +9,9 @@
 Encrypted on your computer. Light on memory. Free and open source.
 
 [![CI](https://github.com/amantu-qbit/postrider/actions/workflows/ci.yml/badge.svg)](https://github.com/amantu-qbit/postrider/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/amantu-qbit/postrider?include_prereleases&label=release&color=0f6b50)](https://github.com/amantu-qbit/postrider/releases)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-0f6b50)](LICENSE)
-![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-0f6b50)
+[![Release](https://img.shields.io/github/v/release/amantu-qbit/postrider?include_prereleases&label=release&color=2853cc)](https://github.com/amantu-qbit/postrider/releases)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-2853cc)](LICENSE)
+![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-2853cc)
 
 [**Download**](#download) · [Features](#features) · [Privacy](#private-by-design) · [Accounts](docs/ACCOUNTS.md) · [Develop](docs/DEVELOPING.md)
 

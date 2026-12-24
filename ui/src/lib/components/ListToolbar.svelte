@@ -180,14 +180,14 @@
 
 <style>
   .bar { display: flex; align-items: center; gap: 2px; height: 48px; padding-block: 0; padding-inline: 8px 16px; border-bottom: 1px solid var(--line); flex: none; }
-  .select { display: flex; align-items: center; margin-inline-end: 6px; border-radius: 8px; color: var(--text-2); }
+  .select { display: flex; align-items: center; margin-inline-end: 6px; border-radius: var(--r-1); color: var(--text-2); }
   .select:hover { background: var(--hover); }
   /* In one line with those of the rows. */
   .check { display: grid; place-items: center; width: 30px; height: 36px; }
   .check:disabled { opacity: 0.38; }
   .tick { display: grid; place-items: center; width: 17px; height: 17px; border: 1.75px solid var(--text-3); border-radius: 4px; }
-  .on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .arrow { display: grid; place-items: center; width: 24px; height: 36px; border-radius: 6px; }
+  .on { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
+  .arrow { display: grid; place-items: center; width: 24px; height: 36px; border-radius: var(--r-1); }
   .sep { width: 1px; height: 20px; margin: 0 6px; background: var(--line); }
   .end { display: flex; justify-content: flex-end; gap: 10px; flex: 1; min-width: 0; padding-inline-start: 6px; font-size: 12.5px; color: var(--text-3); }
   .end > span { flex: none; max-width: 100%; }

@@ -267,9 +267,9 @@
   .wrap { flex-wrap: wrap; gap: 6px; }
   .size { width: 90px; }
   .tick { display: flex; align-items: baseline; gap: 9px; padding: 4px 0; }
-  .tick input { position: relative; top: 2px; flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+  .tick input { position: relative; top: 2px; flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--fill); }
   .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-  .link { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding-block: 0; padding-inline: 4px 8px; margin-inline-start: -4px; border-radius: 8px; color: var(--accent); font-weight: 600; }
+  .link { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding-block: 0; padding-inline: 4px 8px; margin-inline-start: -4px; border-radius: var(--r-1); color: var(--accent); font-weight: 600; }
   .link:hover { background: var(--hover); }
   .raw { margin: 4px 0 8px; }
   .mono, code { font-family: var(--mono); font-size: 12.5px; }

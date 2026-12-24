@@ -16,9 +16,9 @@
 
 <style>
   div { display: grid; gap: 2px; width: 100%; margin: 0 -10px; }
-  label { display: flex; align-items: flex-start; gap: 11px; padding: 7px 10px; border-radius: 9px; }
+  label { display: flex; align-items: flex-start; gap: 11px; padding: 7px 10px; border-radius: var(--r-1); }
   div:not(.disabled) label:hover { background: var(--hover); }
-  input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+  input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--fill); }
   span { max-width: 68ch; }
   small { display: block; font-size: 12.5px; line-height: 1.45; color: var(--text-3); }
   .disabled { opacity: 0.6; }

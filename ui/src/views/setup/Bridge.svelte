@@ -124,7 +124,7 @@
   p { color: var(--text-2); line-height: 1.55; overflow-wrap: anywhere; }
   .there { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--r-2); background: var(--sunken); }
   .there p[role] { display: flex; align-items: flex-start; gap: 8px; color: var(--text); font-weight: 600; }
-  .there p[role] > :global(svg) { flex: none; margin-top: 3px; color: var(--accent); }
+  .there p[role] > :global(svg) { flex: none; margin-top: 3px; color: var(--ok); }
   .small { font-size: 12.5px; }
   .link { color: var(--accent); font-weight: 600; }
   .link:hover { text-decoration: underline; }

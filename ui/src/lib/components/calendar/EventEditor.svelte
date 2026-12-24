@@ -124,11 +124,11 @@
   .single { grid-template-columns: minmax(0, 1fr); }
   .rule { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 20px; padding: 14px 16px; border-radius: var(--r-2); background: var(--sunken); }
   .days { display: flex; flex-wrap: wrap; gap: 4px; }
-  .days button { min-width: 38px; height: 34px; padding: 0 6px; border-radius: 17px; background: var(--surface); color: var(--text-2); font-size: 12px; font-weight: 600; }
-  .days .on { background: var(--accent); color: var(--on-accent); }
+  .days button { min-width: 38px; height: 34px; padding: 0 6px; border-radius: var(--r-2); background: var(--surface); color: var(--text-2); font-size: 12px; font-weight: 600; }
+  .days .on { background: var(--fill); color: var(--on-fill); }
   .reminders { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .reminders span { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding-inline-start: 12px; border-radius: 16px; background: var(--sunken); }
-  .add { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; color: var(--accent); font-weight: 600; }
+  .reminders span { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding-inline-start: 12px; border-radius: var(--r-2); background: var(--sunken); }
+  .add { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--r-2); color: var(--accent); font-weight: 600; }
   .add:hover { background: var(--hover); }
   .add:focus-within { outline: 2px solid var(--accent); }
   .add select { position: absolute; inset: 0; width: 100%; opacity: 0; }

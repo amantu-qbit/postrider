@@ -159,7 +159,7 @@ test('works with the keyboard alone', async ({ page }) => {
 
 for (const mode of ['day', 'week', 'month', 'agenda'] as const) {
   test(`fits into a small window: ${mode}`, async ({ page }) => {
-    await page.setViewportSize({ width: 420, height: 640 });
+    await page.setViewportSize({ width: 420, height: 630 });
     await page.clock.install({ time: new Date('2026-06-10T09:20:00Z') });
     await open(page, `?still#/calendar/${mode}`);
     // A small month has only room for one line and how many more there are.

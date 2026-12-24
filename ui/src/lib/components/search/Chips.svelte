@@ -80,7 +80,7 @@
 <style>
   /* In one line however little room there is, so that the list does not jump. */
   .chips { display: flex; align-items: center; gap: 8px; flex: none; height: 46px; padding-block: 0; padding-inline: 12px 16px; border-bottom: 1px solid var(--line); overflow: auto hidden; scrollbar-width: none; }
-  button { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 240px; height: 30px; padding: 0 11px; border: 1px solid var(--line-2); border-radius: 8px; color: var(--text-2); font-weight: 550; font-size: 13px; }
+  button { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 240px; height: 30px; padding: 0 11px; border: 1px solid var(--line-2); border-radius: var(--r-1); color: var(--text-2); font-weight: 550; font-size: 13px; }
   button:hover { background: var(--hover); color: var(--text); }
   button:focus-visible { outline-offset: -2px; }
   .on { background: var(--soft); border-color: transparent; color: var(--on-soft); }

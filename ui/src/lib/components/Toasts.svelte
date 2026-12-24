@@ -104,12 +104,12 @@
   .toast:first-child { margin-top: auto; }
   .toast {
     flex: none; display: flex; align-items: center; justify-content: end; gap: 0 6px; min-height: 44px; max-width: min(480px, calc(100vw - 40px)); padding-block: 6px; padding-inline: 16px 6px;
-    border-radius: 10px; background: #1d2924; color: #eef4f1; box-shadow: var(--shadow-2); pointer-events: auto; animation: in 0.16s var(--ease);
+    border-radius: var(--r-2); background: #23262e; color: #f1f2f5; box-shadow: var(--shadow-2); pointer-events: auto; animation: in 0.16s var(--ease);
   }
-  :global([data-theme='dark']) .toast { background: #e7edea; color: #16201b; }
+  :global([data-theme='dark']) .toast { background: #e8eaef; color: #171a21; }
   .toast.error { background: var(--danger); color: var(--surface); }
-  .toast > span { flex: 1 1 auto; min-width: 0; padding: 5px 0; overflow-wrap: anywhere; --bar: #84dcbb; }
-  :global([data-theme='dark']) .toast > span { --bar: #0b5a42; }
+  .toast > span { flex: 1 1 auto; min-width: 0; padding: 5px 0; overflow-wrap: anywhere; --bar: #adc2ff; }
+  :global([data-theme='dark']) .toast > span { --bar: #1f43aa; }
   .toast > span > :global(.bar) { min-width: 200px; margin-top: 6px; }
   .why { display: block; margin-top: 5px; font-size: 0.93em; opacity: 0.85; }
   /* Where there is no room for two buttons beside the text, they are below it. */
@@ -117,10 +117,10 @@
     .toast:has(.action + .action) { flex-wrap: wrap; width: calc(100vw - 40px); }
     .toast:has(.action + .action) > span { flex-basis: 160px; }
   }
-  .action { flex: none; height: 32px; padding: 0 12px; border-radius: 7px; font-weight: 650; color: #84dcbb; }
-  :global([data-theme='dark']) .toast:not(.error) .action { color: #0b5a42; }
+  .action { flex: none; height: 32px; padding: 0 12px; border-radius: var(--r-1); font-weight: 650; color: #adc2ff; }
+  :global([data-theme='dark']) .toast:not(.error) .action { color: #1f43aa; }
   .error .action { color: inherit; text-decoration: underline; }
-  .close { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 7px; opacity: 0.75; }
+  .close { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: var(--r-1); opacity: 0.75; }
   .action:hover, .close:hover { background: rgb(127 127 127 / 0.25); opacity: 1; }
   @keyframes in { from { opacity: 0; transform: translateY(8px); } }
 </style>

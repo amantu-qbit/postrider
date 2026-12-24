@@ -107,7 +107,7 @@
 <style>
   .popover {
     position: fixed; z-index: 60; min-width: 180px; max-width: min(420px, calc(100vw - 16px)); padding: 6px; visibility: hidden;
-    background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-2);
+    background: var(--raised); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-3); box-shadow: var(--shadow-2);
   }
   .popover.ready { visibility: visible; animation: in 0.1s var(--ease); }
   .popover:focus-visible { outline: none; }

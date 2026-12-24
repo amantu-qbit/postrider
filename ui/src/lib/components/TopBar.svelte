@@ -43,7 +43,7 @@
 <header data-tauri-drag-region>
   <div class="brand">
     <IconButton icon="menu" label={t('nav.mainMenu')} onclick={onmenu} />
-    <a href="#/inbox" onclick={(e) => { e.preventDefault(); router.openView(INBOX); }} aria-label={t('nav.postriderGoToInbox')}><Mark size={30} /><span class="word">{t('common.postrider')}</span></a>
+    <a href="#/inbox" onclick={(e) => { e.preventDefault(); router.openView(INBOX); }} aria-label={t('nav.postriderGoToInbox')}><Mark size={28} /><span class="word">{t('common.postrider')}</span></a>
   </div>
   <SearchBox />
   <div class="end">
@@ -62,10 +62,10 @@
 </header>
 
 <style>
-  header { display: flex; align-items: center; gap: 8px; height: 60px; padding-block: 0; padding-inline: 14px 12px; }
-  .brand { display: flex; align-items: center; gap: 6px; flex: none; width: 236px; }
-  a { display: flex; align-items: center; gap: 9px; padding-block: 3px; padding-inline: 4px 8px; border-radius: 10px; color: var(--text); text-decoration: none; }
-  .word { font-size: 19px; font-weight: 620; letter-spacing: -0.022em; }
+  header { display: flex; align-items: center; gap: 8px; height: 56px; padding-block: 0; padding-inline: 14px 12px; }
+  .brand { display: flex; align-items: center; gap: 6px; flex: none; width: 234px; }
+  a { display: flex; align-items: center; gap: 9px; padding-block: 3px; padding-inline: 4px 8px; border-radius: var(--r-2); color: var(--text); text-decoration: none; }
+  .word { font-size: 17px; font-weight: 650; letter-spacing: -0.015em; }
   .end, .roomy { display: flex; align-items: center; gap: 2px; }
   .end { flex: none; margin-inline-start: auto; padding-inline-start: 8px; }
   .account { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; }

@@ -10,6 +10,6 @@
 <div><Icon name={icon} size={26} />{@render children()}</div>
 
 <style>
-  div { display: grid; justify-items: center; gap: 12px; margin-top: 8px; padding: 48px 16px; border: 1px dashed var(--line-2); border-radius: 12px; color: var(--text-2); text-align: center; }
+  div { display: grid; justify-items: center; gap: 12px; margin-top: 8px; padding: 48px 16px; border: 1px dashed var(--line-2); border-radius: var(--r-3); color: var(--text-2); text-align: center; }
   div > :global(svg) { color: var(--text-3); }
 </style>

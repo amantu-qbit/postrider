@@ -162,15 +162,15 @@
   .tick { display: grid; place-items: center; width: 17px; height: 17px; border: 1.75px solid currentColor; border-radius: 4px; }
   .check:hover .tick, .star:hover :global(svg) { background: var(--press); box-shadow: 0 0 0 5px var(--press); }
   .star:hover :global(svg) { border-radius: 50%; }
-  .selected .tick, .selected .check:hover .tick { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .selected .tick, .selected .check:hover .tick { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
   .star.on { color: var(--star-fill); }
 
   .people { display: flex; align-items: baseline; min-width: 0; color: var(--text); }
-  .strong { font-weight: 680; }
+  .strong { font-weight: 650; }
   .to { color: var(--text-3); }
   .n { flex: none; margin-inline-start: 5px; font-size: 12px; color: var(--text-3); }
   .draft { flex: none; margin-inline-start: 5px; color: var(--danger); }
-  .leaving { flex: none; padding: 0 7px; border-radius: 5px; font-size: 11.5px; font-weight: 600; line-height: 18px; background: var(--sunken); color: var(--text-2); }
+  .leaving { flex: none; padding: 0 7px; border-radius: 4px; font-size: 11.5px; font-weight: 600; line-height: 18px; background: var(--sunken); color: var(--text-2); }
   .stuck { background: var(--danger-soft); color: var(--danger); }
 
   .text { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
@@ -178,22 +178,22 @@
   .labels { display: flex; gap: 4px; flex: none; max-width: 45%; overflow: hidden; }
   .labels :global(.chip) { flex: 0 1 auto; min-width: 44px; }
   .subject { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; color: var(--text); }
-  .unread .subject { font-weight: 680; }
+  .unread .subject { font-weight: 650; }
   /* With room for a few letters only, it goes to a line below, which cannot be seen. */
   .rest { display: flex; flex-wrap: wrap; flex: 1 1 0; min-width: 0; height: 1lh; overflow: hidden; color: var(--text-3); }
   .rest::before { content: ''; height: 100%; }
   .say { display: flex; gap: 5px; flex: 1 1 64px; min-width: 0; }
   .snippet { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
   .files { grid-column: 4; display: flex; align-items: center; gap: 6px; }
-  .files button { display: flex; align-items: center; gap: 6px; max-width: 170px; height: 24px; padding: 0 9px; border: 1px solid var(--line-2); border-radius: 12px; font-size: 12px; color: var(--text-2); }
+  .files button { display: flex; align-items: center; gap: 6px; max-width: 170px; height: 24px; padding: 0 9px; border: 1px solid var(--line-2); border-radius: var(--r-1); font-size: 12px; color: var(--text-2); }
   .files button:hover { background: var(--hover); color: var(--text); }
   .marks { grid-column: 5; display: flex; gap: 6px; color: var(--text-3); }
   .date { grid-column: 6; min-width: 58px; text-align: end; font-size: 12.5px; white-space: nowrap; }
-  .unread .date { color: var(--text); font-weight: 680; }
+  .unread .date { color: var(--text); font-weight: 650; }
   .date.when { display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--warn); }
 
   /* Wide enough to hide any date below it. */
-  .quick { position: absolute; inset-inline-end: 10px; top: 50%; transform: translateY(-50%); display: none; justify-content: flex-end; min-width: 104px; padding-inline-start: 16px; border-radius: 15px; background: inherit; }
+  .quick { position: absolute; inset-inline-end: 10px; top: 50%; transform: translateY(-50%); display: none; justify-content: flex-end; min-width: 104px; padding-inline-start: 16px; border-radius: var(--r-2); background: inherit; }
   /* A finger does not hover, and would find buttons where it has just touched the row. */
   @media (hover: hover) { .row:hover .quick { display: flex; } }
 

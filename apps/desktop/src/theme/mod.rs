@@ -15,9 +15,9 @@ use tauri::webview::Color;
 /// The ground colour of the interface, shown until it has painted for the first time.
 pub fn ground(dark: bool) -> Color {
     if dark {
-        Color(0x0e, 0x13, 0x11, 0xff)
+        Color(0x0f, 0x11, 0x15, 0xff)
     } else {
-        Color(0xee, 0xf2, 0xf0, 0xff)
+        Color(0xf3, 0xf4, 0xf7, 0xff)
     }
 }
 

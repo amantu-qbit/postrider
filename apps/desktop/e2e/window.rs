@@ -113,7 +113,7 @@ fn it_is_also_dark_where_no_sandbox_can_be_made() {
 
 fn colours_from_the_first_moment(env: &[(&str, &str)]) {
     let Some(desk) = Desk::new() else { return };
-    for (value, ground) in [("prefer-dark", "#0e1311"), ("prefer-light", "#eef2f0")] {
+    for (value, ground) in [("prefer-dark", "#0f1115"), ("prefer-light", "#f3f4f7")] {
         prefer(&desk, value);
         let mut app = desk.start_with(&[], |c| {
             c.envs(env.iter().copied());
@@ -158,7 +158,7 @@ fn what_is_not_drawn_yet_is_no_flash() {
     resize("1200,800", 1200);
     let shot = desk.screenshot("not-drawn-yet");
     let [x, y, w, h] = desk.geometry(&window);
-    assert_eq!(desk.colour_at(&shot, x + w - 100, y + h - 100), "#0e1311");
+    assert_eq!(desk.colour_at(&shot, x + w - 100, y + h - 100), "#0f1115");
     app.signal("CONT");
 }
 

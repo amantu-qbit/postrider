@@ -107,8 +107,8 @@
 </section>
 
 <style>
-  section { display: flex; gap: 18px; margin-bottom: 16px; padding: 16px; border: 1px solid var(--line-2); border-radius: 14px; }
-  .date { display: grid; align-content: center; justify-items: center; flex: none; width: 66px; height: 74px; border-radius: 10px; background: var(--soft); color: var(--on-soft); font-size: 11.5px; line-height: 1.3; }
+  section { display: flex; gap: 18px; margin-bottom: 16px; padding: 16px; border: 1px solid var(--line-2); border-radius: var(--r-3); }
+  .date { display: grid; align-content: center; justify-items: center; flex: none; width: 66px; height: 74px; border-radius: var(--r-2); background: var(--soft); color: var(--on-soft); font-size: 11.5px; line-height: 1.3; }
   .date b { font-size: 25px; font-weight: 650; line-height: 1.1; }
   .body { min-width: 0; display: grid; gap: 3px; }
   h3 { font-size: 15.5px; font-weight: 650; }
@@ -121,7 +121,7 @@
   .answer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .answer span { margin-inline-end: 4px; font-weight: 600; }
   .choices { display: flex; flex-wrap: wrap; gap: 8px; }
-  .calendar { height: 32px; padding: 0 10px; border-radius: 8px; color: var(--accent); font-weight: 600; }
+  .calendar { height: 32px; padding: 0 10px; border-radius: var(--r-1); color: var(--accent); font-weight: 600; }
   .calendar:first-child { margin-inline-start: -10px; }
   .calendar:hover { background: var(--hover); }
   .chosen { background: var(--soft); border-color: transparent; color: var(--on-soft); }

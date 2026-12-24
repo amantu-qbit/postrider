@@ -138,8 +138,8 @@
   dd button { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
   time { flex: none; font-size: 12.5px; color: var(--text-3); }
   .marks { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 12px; }
-  .mark { display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: var(--sunken); color: var(--text-2); }
-  .good { background: var(--soft); color: var(--on-soft); }
+  .mark { display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 7px; border-radius: var(--r-1); font-size: 11.5px; font-weight: 600; white-space: nowrap; background: var(--sunken); color: var(--text-2); }
+  .good { background: var(--ok-soft); color: var(--ok); }
   .warn { background: var(--warn-soft); color: var(--warn); }
   .danger { background: var(--danger-soft); color: var(--danger); }
   p { color: var(--text-2); }

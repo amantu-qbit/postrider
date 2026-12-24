@@ -46,14 +46,14 @@
   .text { flex: 1; }
   /* What is wrong has to be readable without pointing at it. */
   .warn .text, .error .text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; line-height: 1.35; overflow-wrap: anywhere; }
-  .line:not(.narrow) button { height: 26px; padding: 0 8px; border-radius: 7px; color: var(--accent); font-weight: 600; }
+  .line:not(.narrow) button { height: 26px; padding: 0 8px; border-radius: var(--r-1); color: var(--accent); font-weight: 600; }
   /* While it cannot be seen it takes no room from the text, and then it lies over the end of it. */
   .line:not(.warn, .error) button:not(.only) { position: absolute; inset-inline-end: 8px; background: var(--bg); }
   .line:not(.warn, .error, :hover, :focus-within) button:not(.only) { opacity: 0; }
   button:hover { background: var(--hover); }
   .line:not(.warn, .error) button:not(.only):hover { background: var(--hover); }
   .narrow { justify-content: center; padding: 4px 0; }
-  .only { display: grid; place-items: center; width: 44px; height: 36px; border-radius: 12px; }
+  .only { display: grid; place-items: center; width: 44px; height: 36px; border-radius: var(--r-2); }
   .spin :global(svg) { animation: spin 0.9s linear infinite; }
   .bar { position: absolute; inset-inline-start: 24px; inset-inline-end: 16px; bottom: 2px; height: 3px; border-radius: 2px; background: var(--press); overflow: hidden; }
   .narrow .bar { inset-inline-start: 14px; inset-inline-end: 14px; }

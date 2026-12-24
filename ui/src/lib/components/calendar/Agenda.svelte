@@ -50,7 +50,7 @@
   section { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
   h2 { display: flex; align-items: center; gap: 10px; height: 44px; font-size: 13px; font-weight: 600; }
   h2 b { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; font-size: 19px; font-weight: 550; }
-  .today h2 b { background: var(--accent); color: var(--on-accent); }
+  .today h2 b { background: var(--fill); color: var(--on-fill); }
   small { display: block; color: var(--text-3); font-size: 12px; font-weight: 400; }
   ul { margin: 0; padding: 0; list-style: none; }
   li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 10px; border-radius: var(--r-2); text-align: start; }

@@ -35,6 +35,6 @@
 <style>
   .box { position: relative; }
   .field { padding-inline-end: 42px; }
-  button { position: absolute; inset-inline-end: 4px; top: 4px; display: grid; place-items: center; width: 32px; height: 28px; border-radius: 7px; color: var(--text-3); }
+  button { position: absolute; inset-inline-end: 4px; top: 4px; display: grid; place-items: center; width: 32px; height: 28px; border-radius: var(--r-1); color: var(--text-3); }
   button:hover { background: var(--hover); }
 </style>

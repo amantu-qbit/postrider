@@ -59,11 +59,11 @@
   .find ~ :global(*) { border-top: 0; }
   .groups { columns: 2; column-gap: 44px; }
   section { break-inside: avoid; padding-top: 20px; }
-  h3 { padding-bottom: 7px; border-bottom: 1px solid var(--line); font-weight: 650; color: var(--accent); }
+  h3 { padding-bottom: 7px; border-bottom: 1px solid var(--line); font-weight: 650; }
   dl { margin: 5px 0 0; }
   .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 31px; break-inside: avoid; }
   dd { display: flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
-  kbd { min-width: 24px; padding: 1px 7px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; font: inherit; font-size: 12px; text-align: center; color: var(--text-2); }
+  kbd { min-width: 24px; padding: 1px 7px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: var(--r-1); font: inherit; font-size: 12px; text-align: center; color: var(--text-2); }
   .off { border-style: dashed; border-bottom-width: 1px; color: var(--text-3); text-decoration: line-through; }
   .note { font-size: 12px; color: var(--text-3); }
   .none { padding: 28px 0; color: var(--text-3); }

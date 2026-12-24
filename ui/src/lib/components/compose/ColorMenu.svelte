@@ -37,6 +37,6 @@
   button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); color: var(--c); font-weight: 700; }
   :global([data-theme='dark']) button { color: oklch(from var(--c) max(l, 0.73) c h); }
   button:hover { border-color: var(--text-3); }
-  .colors .marker { background: var(--c); color: #16201b; }
+  .colors .marker { background: var(--c); color: #171a21; }
   .colors .none { color: var(--text-3); }
 </style>

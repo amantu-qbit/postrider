@@ -74,5 +74,5 @@
   .checks { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 4px 0; }
   .checks label { display: flex; align-items: center; gap: 7px; }
   .buttons { grid-column: 1 / 3; display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-  input[type='checkbox'] { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+  input[type='checkbox'] { width: 15px; height: 15px; margin: 0; accent-color: var(--fill); }
 </style>

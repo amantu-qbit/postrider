@@ -109,20 +109,20 @@
 {/if}
 
 <style>
-  .app { display: grid; grid-template: 60px minmax(0, 1fr) / 256px minmax(0, 1fr); height: 100%; }
+  .app { display: grid; grid-template: 56px minmax(0, 1fr) / 256px minmax(0, 1fr); height: 100%; }
   .app.narrow, .app.small { grid-template-columns: 68px minmax(0, 1fr); }
   .app > :global(header) { grid-column: 1 / 3; }
   aside { display: flex; flex-direction: column; min-height: 0; grid-area: 2 / 1; }
   /* A line and no shadow: without a graphics card, a blurred edge is painted again for every step of scrolling. */
-  main { grid-area: 2 / 2; min-width: 0; margin-block: 0 12px; margin-inline: 0 12px; border-radius: var(--r-3); overflow: hidden; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+  main { grid-area: 2 / 2; min-width: 0; margin-block: 0 10px; margin-inline: 0 10px; border-radius: var(--r-3); overflow: hidden; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
   .small main { margin-block: 0 6px; margin-inline: 0 6px; }
   .app.tiny:not(.alone) { grid-template-columns: 0 minmax(0, 1fr); }
   .tiny main { margin-inline-start: 6px; }
   .app.alone { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
   .app.alone main { grid-area: 1 / 1; margin: 0; border-radius: 0; box-shadow: none; }
   main.bare { background: none; }
-  .drawer { position: fixed; z-index: 50; inset-block: 60px 0; inset-inline: 0 auto; width: 272px; background: var(--bg); box-shadow: var(--shadow-3); animation: slide 0.16s var(--ease); }
-  .scrim { position: fixed; z-index: 49; inset: 60px 0 0 0; background: var(--scrim); }
+  .drawer { position: fixed; z-index: 50; inset-block: 56px 0; inset-inline: 0 auto; width: 272px; background: var(--bg); box-shadow: var(--shadow-3); animation: slide 0.16s var(--ease); }
+  .scrim { position: fixed; z-index: 49; inset: 56px 0 0 0; background: var(--scrim); }
   :global([dir='rtl']) .drawer { animation-name: slide-left; }
   @keyframes slide-left { from { transform: translateX(100%); } }
   @keyframes slide { from { transform: translateX(-100%); } }

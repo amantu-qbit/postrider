@@ -84,7 +84,7 @@
   input { flex: 1; min-width: 0; height: 38px; border: 0; background: none; color: var(--text); }
   input:focus-visible { outline: none; }
   .options { width: 300px; max-width: 100%; max-height: 320px; }
-  button { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 12px; border-radius: 7px; text-align: start; }
+  button { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 12px; border-radius: var(--r-1); text-align: start; }
   .at, hr + button:hover { background: var(--hover); }
   .name { flex: 0 1 auto; }
   small { flex: 0 1 auto; font-size: 12.5px; color: var(--text-3); }

@@ -128,12 +128,12 @@
 
 <div bind:this={box} class={['search', mode]} role="search">
   <div class="bar">
-    <IconButton icon="search" label={t('common.search')} keys="/" onclick={() => search(text)} />
+    <IconButton small icon="search" label={t('common.search')} keys="/" onclick={() => search(text)} />
     <input bind:this={input} bind:value={text} type="text" placeholder={t('search.searchMail')} aria-label={t('search.searchMail')} autocomplete="off" autocapitalize="off" spellcheck="false"
       role="combobox" aria-expanded={mode === 'suggest' && found.length > 0} aria-controls="search-suggestions" aria-autocomplete="list"
       aria-activedescendant={at >= 0 ? `suggestion-${at}` : undefined} onfocus={suggest} oninput={suggest} {onkeydown} />
-    {#if text}<IconButton icon="close" label={t('search.clearSearch')} onclick={() => { if (view?.type === 'search') search(''); else { text = ''; input.focus(); } }} />{/if}
-    <IconButton icon="filter" label={t('search.searchOptions')} pressed={mode === 'options'} onclick={() => (mode = mode === 'options' ? 'closed' : 'options')} />
+    {#if text}<IconButton small icon="close" label={t('search.clearSearch')} onclick={() => { if (view?.type === 'search') search(''); else { text = ''; input.focus(); } }} />{/if}
+    <IconButton small icon="filter" label={t('search.searchOptions')} pressed={mode === 'options'} onclick={() => (mode = mode === 'options' ? 'closed' : 'options')} />
   </div>
 
   {#if mode === 'options'}
@@ -164,19 +164,19 @@
 <style>
   .search { position: relative; z-index: 20; width: 100%; min-width: 0; max-width: 720px; }
   .bar {
-    display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 5px; border-radius: 22px; background: var(--field);
-    border: 1px solid transparent; transition: background-color 0.12s var(--ease);
+    display: flex; align-items: center; gap: 2px; height: 38px; padding: 0 5px; border-radius: var(--r-2); background: var(--field);
+    border: 1px solid var(--line-2); transition: background-color 0.12s var(--ease);
   }
-  .suggest .bar, .options .bar, .bar:focus-within { background: var(--raised); border-color: var(--line); box-shadow: var(--shadow-1); }
-  .bar:has(input:focus-visible) { border-color: var(--accent); }
-  input { flex: 1; min-width: 0; height: 100%; padding: 0 6px; border: 0; background: none; font-size: 15px; }
+  .suggest .bar, .options .bar, .bar:focus-within { background: var(--raised); border-color: var(--line-3); box-shadow: var(--shadow-1); }
+  .bar:has(input:focus-visible) { border-color: var(--accent); outline: 1px solid var(--accent); }
+  input { flex: 1; min-width: 0; height: 100%; padding: 0 6px; border: 0; background: none; font-size: 14px; }
   input:focus-visible { outline: none; }
   input::placeholder { color: var(--text-2); }
   .drop {
     position: absolute; top: calc(100% + 6px); inset-inline-start: 0; inset-inline-end: 0; margin: 0; padding: 6px; list-style: none; background: var(--raised); border: 1px solid var(--line);
-    border-radius: 16px; box-shadow: var(--shadow-2);
+    border-radius: var(--r-2); box-shadow: var(--shadow-2);
   }
-  li { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px; border-radius: 9px; }
+  li { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px; border-radius: var(--r-1); }
   li > :global(svg) { color: var(--text-3); }
   .at { background: var(--hover); }
   li span { flex: 0 1 auto; }

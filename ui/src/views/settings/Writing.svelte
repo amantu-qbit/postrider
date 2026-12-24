@@ -78,7 +78,7 @@
   ul { margin: 0; padding: 0; list-style: none; }
   li { display: flex; align-items: center; gap: 8px; }
   li + li { border-top: 1px solid var(--line); }
-  .main { flex: 1; min-width: 0; display: grid; gap: 1px; margin-block: 4px; margin-inline: -10px 0; padding: 7px 10px; border-radius: 9px; text-align: start; }
+  .main { flex: 1; min-width: 0; display: grid; gap: 1px; margin-block: 4px; margin-inline: -10px 0; padding: 7px 10px; border-radius: var(--r-1); text-align: start; }
   .main:hover { background: var(--hover); }
   b { font-weight: 550; }
   small { font-size: 12.5px; color: var(--text-3); }

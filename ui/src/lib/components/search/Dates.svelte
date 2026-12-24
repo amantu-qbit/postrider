@@ -41,7 +41,7 @@
 {/if}
 
 <style>
-  [role='option'] { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 230px; min-height: 34px; padding: 0 12px; border-radius: 7px; text-align: start; }
+  [role='option'] { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 230px; min-height: 34px; padding: 0 12px; border-radius: var(--r-1); text-align: start; }
   [role='option']:focus { background: var(--hover); outline: none; }
   .check { width: 16px; height: 16px; color: var(--accent); }
   .end { margin-inline-start: auto; color: var(--text-3); }

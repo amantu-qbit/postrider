@@ -88,7 +88,7 @@
   input:focus-visible { outline: none; }
   .options { width: 300px; max-height: 320px; }
   .heading { padding: 8px 12px 4px; font-size: 12px; font-weight: 600; color: var(--text-3); }
-  button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 5px 12px; border-radius: 7px; text-align: start; }
+  button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 5px 12px; border-radius: var(--r-1); text-align: start; }
   .at { background: var(--hover); }
   .dot { flex: none; width: 10px; height: 10px; border-radius: 3px; }
   .name { display: grid; flex: 1; min-width: 0; line-height: 1.3; }

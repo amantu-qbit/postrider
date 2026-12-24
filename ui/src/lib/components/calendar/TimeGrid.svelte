@@ -187,7 +187,7 @@
   h2 button:hover { background: var(--hover); }
   h2 b { display: grid; place-items: center; min-width: 32px; height: 32px; border-radius: 50%; color: var(--text); font-size: 18px; font-weight: 500; }
   .today .name { color: var(--accent); }
-  .today b { background: var(--accent); color: var(--on-accent); font-weight: 650; }
+  .today b { background: var(--fill); color: var(--on-fill); font-weight: 650; }
   .corner { align-self: center; padding-inline-end: 8px; color: var(--text-3); font-size: 11px; text-align: end; }
   .all { border-bottom: 1px solid var(--line-2); }
   .above { position: relative; overflow: hidden auto; scrollbar-width: none; }

@@ -225,7 +225,7 @@
   /* What it says comes and goes, so it never decides about the lines. */
   .state { flex: 1 1 0; display: flex; justify-content: flex-end; min-width: 0; } .state > :global(span) { flex: 0 1 auto; }
   .drop { position: absolute; inset: 6px; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: var(--r-2); background: color-mix(in srgb, var(--surface) 82%, transparent); pointer-events: none; }
-  .drop span { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 20px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .drop span { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: var(--r-2); background: var(--fill); color: var(--on-fill); font-weight: 600; }
 
   /* In a conversation it is as tall as its text, and the buttons stay in reach. */
   .inline { height: auto; border: 1px solid var(--line-2); border-radius: var(--r-3); background: var(--surface); }
