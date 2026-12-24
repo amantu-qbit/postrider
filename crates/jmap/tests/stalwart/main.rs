@@ -4,6 +4,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 
+mod calendars;
 mod content;
 mod disguised;
 mod halves;

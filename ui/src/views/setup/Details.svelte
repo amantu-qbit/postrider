@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // The account works. What is left is how it presents itself, to others and here.
   import Colors from '$lib/components/form/Colors.svelte';
   import Field from '$lib/components/form/Field.svelte';
@@ -14,16 +15,16 @@
 
 {#snippet mark()}<span class="done"><Icon name="check" size={24} /></span>{/snippet}
 
-<Step title="{account.email} is set up" lead="Your mail is on its way to this computer. Meanwhile, a word about how the account appears." {mark}>
+<Step title={t('setup.emailIsSetUp', { email: account.email })} lead={t('setup.yourMailIsOnItsWay')} {mark}>
   <form onsubmit={(e) => { e.preventDefault(); void setup.save('on'); }}>
-    <Field label="Your name" autocomplete="name" autofocus disabled={setup.busy} value={setup.name} onchange={(v) => (setup.name = v)} hint={setup.name.trim() ? 'People you write to see it next to your address.' : 'Without a name, people you write to see only your address.'} />
-    <Frame group label="Colour" hint="It marks this account where mail of several accounts is shown together.">
+    <Field label={t('setup.yourName')} autocomplete="name" autofocus disabled={setup.busy} value={setup.name} onchange={(v) => (setup.name = v)} hint={setup.name.trim() ? t('setup.peopleYouWriteToSeeIt') : t('setup.withoutANamePeopleYouWrite')} />
+    <Frame group label={t('setup.colour')} hint={t('setup.itMarksThisAccountWhereMail')}>
       {#snippet children(id)}<Colors labelledby={id} value={setup.color} disabled={setup.busy} onchange={(c) => (setup.color = c)} />{/snippet}
     </Frame>
     {#if setup.problem}<Refusal problem={setup.problem} />{/if}
     <div class="buttons">
-      <button class="btn primary" disabled={setup.busy}>{setup.first ? 'Continue' : 'Open the inbox'}</button>
-      <button type="button" class="btn" disabled={setup.busy} onclick={() => setup.save('another')}>Add another account</button>
+      <button class="btn primary" disabled={setup.busy}>{setup.first ? t('common.continue') : t('setup.openTheInbox')}</button>
+      <button type="button" class="btn" disabled={setup.busy} onclick={() => setup.save('another')}>{t('action.addAnotherAccount')}</button>
     </div>
   </form>
 </Step>

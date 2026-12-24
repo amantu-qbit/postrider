@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // The settings name a server that nothing vouches for. Before a password goes there, the user has to agree.
   import Icon from '$lib/components/Icon.svelte';
   import type { Setup } from '$lib/state/setup.svelte';
@@ -8,18 +9,18 @@
 
   let { setup, hosts, onconfirm }: { setup: Setup; hosts: readonly string[]; onconfirm: () => void } = $props();
 
-  const many = $derived(hosts.length > 1);
   const domain = $derived(setup.email ? domainOf(setup.email) : '');
-  const what = $derived(setup.signIn.type === 'oauth' ? 'access to your mail' : 'your password');
+  const lead = $derived(setup.signIn.type === 'oauth'
+    ? t('setup.nothingThatPostriderCanCheckConfirms', { count: hosts.length, domain })
+    : t('setup.nothingThatPostriderCanCheckConfirms2', { count: hosts.length, domain }));
 </script>
 
-<Step title={many ? 'Are these your mail servers?' : 'Is this your mail server?'} onback={() => setup.back()}
-  lead="Nothing that Postrider can check confirms that {domain} uses {many ? 'these servers' : 'this server'}, and whoever runs {many ? 'them' : 'it'} gets {what}.">
+<Step title={t('setup.areTheseYourMailServers', { count: hosts.length })} onback={() => setup.back()} {lead}>
   <ul class="selectable">{#each hosts as h (h)}<li><Icon name="server" size={18} /><b>{h}</b></li>{/each}</ul>
-  <p>Many providers keep mail with another company, so this can be right. If you do not know the {many ? 'names' : 'name'}, look {many ? 'them' : 'it'} up at your provider first.</p>
+  <p>{t('setup.manyProvidersKeepMailWithAnother', { count: hosts.length })}</p>
   <div class="buttons">
-    <Careful primary onclick={onconfirm}>Yes, sign in there</Careful>
-    <button type="button" class="btn" onclick={() => setup.back()}>No, go back</button>
+    <Careful primary onclick={onconfirm}>{t('setup.yesSignInThere')}</Careful>
+    <button type="button" class="btn" onclick={() => setup.back()}>{t('setup.noGoBack')}</button>
   </div>
 </Step>
 

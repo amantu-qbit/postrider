@@ -10,6 +10,7 @@ pub use linux::*;
 #[cfg(not(target_os = "linux"))]
 pub use native::*;
 
+use crate::language::{fill, say};
 use pr_types::api::{OutboxItem, OutboxState};
 
 /// More does not help anybody to decide.
@@ -45,24 +46,31 @@ fn file_name(name: &str) -> String {
 /// What the user is told before unsent mail is left alone: a headline and the messages.
 fn unsent_text(items: &[OutboxItem]) -> (String, String) {
     let headline = match items.len() {
-        1 => "A message has not been sent".to_owned(),
-        n => format!("{n} messages have not been sent"),
+        1 => say("A message has not been sent").to_owned(),
+        n => fill("{n} messages have not been sent", &[("n", &n.to_string())]),
     };
     let mut text = String::new();
     for item in items.iter().take(MOST_LISTED) {
         let subject = if item.subject.trim().is_empty() {
-            "(no subject)"
+            say("(no subject)")
         } else {
             item.subject.trim()
         };
-        let to = item
-            .to
-            .first()
-            .map_or(String::new(), |a| format!(" to {}", a.email));
-        let more = if item.to.len() > 1 {
-            format!(" and {} more", item.to.len() - 1)
-        } else {
-            String::new()
+        let subject = shorten(subject, 50);
+        let line = match item.to.as_slice() {
+            [] => fill("\u{201c}{subject}\u{201d}", &[("subject", &subject)]),
+            [to] => fill(
+                "\u{201c}{subject}\u{201d} to {address}",
+                &[("subject", &subject), ("address", &to.email)],
+            ),
+            [to, others @ ..] => fill(
+                "\u{201c}{subject}\u{201d} to {address} and {n} more",
+                &[
+                    ("subject", &subject),
+                    ("address", &to.email),
+                    ("n", &others.len().to_string()),
+                ],
+            ),
         };
         let state = match item.state {
             OutboxState::Failed => "needs your attention",
@@ -71,18 +79,20 @@ fn unsent_text(items: &[OutboxItem]) -> (String, String) {
             _ => "is waiting for the connection",
         };
         text.push_str(&format!(
-            "{}\n{state}\n\n",
-            shorten(
-                &format!("\u{201c}{}\u{201d}{to}{more}", shorten(subject, 50)),
-                LONGEST_LINE
-            )
+            "{}\n{}\n\n",
+            shorten(&line, LONGEST_LINE),
+            say(state)
         ));
     }
     if items.len() > MOST_LISTED {
-        text.push_str(&format!("and {} more\n\n", items.len() - MOST_LISTED));
+        let more = (items.len() - MOST_LISTED).to_string();
+        text.push_str(&fill("and {n} more", &[("n", &more)]));
+        text.push_str("\n\n");
     }
     // Not "will be sent": some of them wait for the user and not for the program.
-    text.push_str("Nothing is lost. What is in the outbox stays there until Postrider runs again.");
+    text.push_str(say(
+        "Nothing is lost. What is in the outbox stays there until Postrider runs again.",
+    ));
     (headline, text)
 }
 

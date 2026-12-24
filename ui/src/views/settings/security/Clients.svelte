@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // The ids with which Postrider introduces itself to a provider that lets people sign in with the browser.
   import LoadError from '$lib/components/form/LoadError.svelte';
   import Section from '$lib/components/form/Section.svelte';
@@ -25,23 +26,23 @@
   let open = $state.raw<{ provider: OAuthProvider; any: boolean; client: OAuthClient | null } | null>(null);
 
   const remove = (c: OAuthClient) => offerUndo(
-    app.save({ oauth_clients: put(app.settings.oauth_clients, c, null) }), `The client ID for ${providerName(c.provider)} is removed`,
-    () => app.save({ oauth_clients: put(app.settings.oauth_clients, null, c) }), `The client ID for ${providerName(c.provider)} is back`,
+    app.save({ oauth_clients: put(app.settings.oauth_clients, c, null) }), t('security.theClientIdForNameIs', { name: providerName(c.provider) }),
+    () => app.save({ oauth_clients: put(app.settings.oauth_clients, null, c) }), t('security.theClientIdForNameIs2', { name: providerName(c.provider) }),
   );
 </script>
 
-<Section title="Client IDs for signing in" text="Google, Microsoft and some others let people sign in with their browser, but only for programs that are registered there. Where this build of Postrider is not, you can register it yourself; the steps are shown for each provider. A client ID names the program, not you, and does not contain your password.">
-  <LoadError what="What Postrider knows about the providers" of={known} />
+<Section title={t('security.clientIdsForSigningIn')} text={t('security.googleMicrosoftAndSomeOthersLet')}>
+  <LoadError what={t('security.whatPostriderKnowsAboutTheProviders')} of={known} />
   <ul>
     {#each rows as r (JSON.stringify(r.provider))}
       {const name = $derived(providerName(r.provider))}
       <li>
         <span class="name">{name}</span>
-        <span class="id ellipsis" title={r.client?.client_id}>{r.client?.client_id ?? (r.available ? 'This build of Postrider has one' : 'None')}</span>
-        <button type="button" class="btn" aria-label="{r.client ? 'Change' : 'Enter'} the client ID for {name}" onclick={() => (open = { provider: r.provider, any: r.provider.type === 'custom', client: r.client })}>{r.client ? 'Change' : r.available ? 'Use another' : 'Enter'}</button>
+        <span class="id ellipsis" title={r.client?.client_id}>{r.client?.client_id ?? (r.available ? t('security.thisBuildOfPostriderHasOne') : t('common.none'))}</span>
+        <button type="button" class="btn" aria-label={r.client ? t('security.changeTheClientIdForName', { name }) : t('security.enterTheClientIdForName', { name })} onclick={() => (open = { provider: r.provider, any: r.provider.type === 'custom', client: r.client })}>{r.client ? t('common.change') : r.available ? t('security.useAnother') : t('security.enter')}</button>
       </li>
     {/each}
-    <li><span class="name">Another provider</span><span class="id">With the address of its sign-in service</span><button type="button" class="btn" aria-label="Enter the client ID for another provider" onclick={() => (open = { provider: { type: 'custom', issuer: '' }, any: true, client: null })}>Enter</button></li>
+    <li><span class="name">{t('security.anotherProvider')}</span><span class="id">{t('security.withTheAddressOfItsSign')}</span><button type="button" class="btn" aria-label={t('security.enterTheClientIdForAnother')} onclick={() => (open = { provider: { type: 'custom', issuer: '' }, any: true, client: null })}>{t('security.enter')}</button></li>
   </ul>
 </Section>
 

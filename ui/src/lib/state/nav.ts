@@ -1,4 +1,5 @@
 // Names, icons and addresses of the places in the sidebar.
+import { t } from '$lib/i18n/i18n.svelte';
 import type { IconName } from '$lib/components/icons.gen';
 import type { Category, Mailbox, MailboxRole, Message, OutboxItem, View } from '$lib/ipc/client';
 import { named, parse } from '$lib/util/query';
@@ -20,7 +21,7 @@ export interface Place {
 }
 
 export const roleNames: Record<MailboxRole, string> = {
-  inbox: 'Inbox', archive: 'Archive', drafts: 'Drafts', sent: 'Sent', trash: 'Trash', junk: 'Spam', all: 'All mail', flagged: 'Starred', important: 'Important',
+  get inbox() { return t('mailbox.inbox'); }, get archive() { return t('mailbox.archive'); }, get drafts() { return t('mailbox.drafts'); }, get sent() { return t('mailbox.sent'); }, get trash() { return t('mailbox.trash'); }, get junk() { return t('mailbox.spam'); }, get all() { return t('mailbox.allMail'); }, get flagged() { return t('mailbox.starred'); }, get important() { return t('mailbox.important'); },
 };
 /** What a mailbox is called wherever it is mentioned. Servers have names of their own for the standard ones: `INBOX`, `Sent Items`. */
 export const nameOf = (box: Mailbox): string => (box.role ? roleNames[box.role] : box.name);
@@ -28,10 +29,12 @@ export const roleIcons: Record<MailboxRole, IconName> = {
   inbox: 'inbox', archive: 'archive', drafts: 'drafts', sent: 'sent', trash: 'trash', junk: 'junk', all: 'all', flagged: 'star', important: 'important',
 };
 export const categories: { id: Category; label: string; icon: IconName }[] = [
-  { id: 'primary', label: 'Primary', icon: 'primary' }, { id: 'social', label: 'Social', icon: 'social' },
-  { id: 'promotions', label: 'Promotions', icon: 'promotions' }, { id: 'updates', label: 'Updates', icon: 'updates' },
-  { id: 'forums', label: 'Forums', icon: 'forums' },
+  { id: 'primary', get label() { return t('mailbox.primary'); }, icon: 'primary' }, { id: 'social', get label() { return t('mailbox.social'); }, icon: 'social' },
+  { id: 'promotions', get label() { return t('mailbox.promotions'); }, icon: 'promotions' }, { id: 'updates', get label() { return t('mailbox.updates'); }, icon: 'updates' },
+  { id: 'forums', get label() { return t('mailbox.forums'); }, icon: 'forums' },
 ];
+
+export const categoryName = (c: string): string => categories.find((x) => x.id === c)?.label ?? c;
 
 const bins = new Map<string, MailboxRole>([['trash', 'trash'], ['bin', 'trash'], ['spam', 'junk'], ['junk', 'junk']]);
 /** Whoever searches in Trash or in Spam sees a part of it, and can do there what can be done in all of it. */
@@ -68,16 +71,16 @@ export function places(account_id: number | null): Place[] {
   const lost = mine.filter(stuck).length;
   return [
     role('inbox', app.unread('inbox', account_id), true),
-    plain('starred', 'Starred', 'star'),
-    plain('snoozed', 'Snoozed', 'snooze'),
+    plain('starred', t('mailbox.starred'), 'star'),
+    plain('snoozed', t('mailbox.snoozed'), 'snooze'),
     // Mail that could not be sent must not go unnoticed.
-    ...(lost > 0 ? [{ ...plain('outbox', 'Outbox', 'outbox', lost), strong: true }] : []),
+    ...(lost > 0 ? [{ ...plain('outbox', t('mailbox.outbox'), 'outbox', lost), strong: true }] : []),
     role('sent', 0),
     role('drafts', app.total('drafts', account_id)),
-    plain('scheduled', 'Scheduled', 'scheduled', scheduled, scheduled === 0),
+    plain('scheduled', t('mailbox.scheduled'), 'scheduled', scheduled, scheduled === 0),
     role('important', 0, false, true),
     ...(has('archive') ? [role('archive', 0, false, true)] : []),
-    plain('all', 'All mail', 'all', 0, true),
+    plain('all', t('mailbox.allMail'), 'all', 0, true),
     role('junk', app.unread('junk', account_id), false, true),
     role('trash', 0, false, true),
   ];
@@ -108,8 +111,8 @@ export const namedPath = (box: Mailbox): string => named(path(box, (b) => b.name
 
 /** Where a search can look, by the words that stand behind `in:`. */
 export const searchPlaces: readonly { value: string; label: string }[] = [
-  { value: '', label: 'All mail' }, { value: 'inbox', label: 'Inbox' }, { value: 'sent', label: 'Sent' }, { value: 'drafts', label: 'Drafts' }, { value: 'archive', label: 'Archive' },
-  { value: 'spam', label: 'Spam' }, { value: 'trash', label: 'Trash' }, { value: 'anywhere', label: 'All mail, spam and trash' },
+  { value: '', get label() { return t('mailbox.allMail'); } }, { value: 'inbox', get label() { return t('mailbox.inbox'); } }, { value: 'sent', get label() { return t('mailbox.sent'); } }, { value: 'drafts', get label() { return t('mailbox.drafts'); } }, { value: 'archive', get label() { return t('mailbox.archive'); } },
+  { value: 'spam', get label() { return t('mailbox.spam'); } }, { value: 'trash', get label() { return t('mailbox.trash'); } }, { value: 'anywhere', get label() { return t('nav.allMailSpamAndTrash'); } },
 ];
 /** The labels and folders among them. By what the search calls them: two accounts can have the same label. */
 export const searchBoxes = (account_id: number | null = null): { value: string; label: string }[] =>
@@ -142,13 +145,13 @@ export function viewTitle(v: View): string {
     case 'role': return roleNames[v.role];
     case 'mailbox': {
       const box = app.mailboxById.get(v.mailbox_id);
-      return box ? nameOf(box) : 'Folder';
+      return box ? nameOf(box) : t('mailbox.folder');
     }
-    case 'starred': return 'Starred';
-    case 'snoozed': return 'Snoozed';
-    case 'scheduled': return 'Scheduled';
-    case 'outbox': return 'Outbox';
-    case 'all': return 'All mail';
-    case 'search': return v.query ? `Search: ${v.query}` : 'Search';
+    case 'starred': return t('mailbox.starred');
+    case 'snoozed': return t('mailbox.snoozed');
+    case 'scheduled': return t('mailbox.scheduled');
+    case 'outbox': return t('mailbox.outbox');
+    case 'all': return t('mailbox.allMail');
+    case 'search': return v.query ? t('nav.searchQuery', { query: v.query }) : t('common.search');
   }
 }

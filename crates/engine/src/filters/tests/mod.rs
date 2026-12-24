@@ -1,5 +1,6 @@
 //! Tests that need more than one of the files.
 
+mod absence;
 mod composing;
 mod computer;
 pub mod desk;

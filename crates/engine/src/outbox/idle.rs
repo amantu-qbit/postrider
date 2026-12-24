@@ -56,6 +56,9 @@ pub(super) async fn look(s: &Session) -> Option<Timestamp> {
 }
 
 async fn find(s: &Session) -> Result<Option<Timestamp>> {
+    // Nobody may take a message back between the look at it and the word about it, or it would be in the list
+    // again.
+    let _desk = s.outbox.desk.lock().await;
     let mut items = s.store.outbox().await?;
     let off = switched_off(s, &items).await?;
     items.retain(|i| off.contains(&i.account_id) && is_idle(i));

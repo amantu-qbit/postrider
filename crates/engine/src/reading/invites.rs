@@ -6,7 +6,7 @@ use super::refresh;
 use crate::compute::compute;
 use crate::session::Session;
 use pr_mime::{Content, InviteAnswer, OutgoingHeaders};
-use pr_types::api::{Invite, InviteResponse, RespondInviteReq};
+use pr_types::api::{Invite, InviteResponse, RespondInviteReq, RespondInviteRes};
 use pr_types::{AccountId, Error, PartRole, RemotePart, Result};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -37,6 +37,7 @@ pub(super) fn read(calendar: &str, parts: &[RemotePart], own: &[String]) -> Opti
 /// Fill in the user's own answer, if one was given here. It is more recent than what the organizer
 /// knew when writing the invitation.
 pub(super) async fn add_answer(s: &Session, account: AccountId, invite: &mut Invite) {
+    invite.in_calendar = crate::calendar::place_of(s, &invite.uid, invite.start).await;
     let Ok(Some(note)) = s.store.note(Some(account), &note_name(&invite.uid)).await else {
         return;
     };
@@ -80,7 +81,7 @@ fn occasion(i: &Invite) -> String {
 }
 
 /// `messages.respond_invite`
-pub(super) async fn respond(s: &Arc<Session>, req: RespondInviteReq) -> Result<()> {
+pub(super) async fn respond(s: &Arc<Session>, req: RespondInviteReq) -> Result<RespondInviteRes> {
     let d = decoded(s, req.message_id).await?;
     if d.is_private() {
         // The answer repeats what was in the message, and would go out for everybody to read.
@@ -97,7 +98,11 @@ pub(super) async fn respond(s: &Arc<Session>, req: RespondInviteReq) -> Result<(
     .await
 }
 
-async fn answer(s: &Arc<Session>, d: &Arc<Decoded>, req: RespondInviteReq) -> Result<()> {
+async fn answer(
+    s: &Arc<Session>,
+    d: &Arc<Decoded>,
+    req: RespondInviteReq,
+) -> Result<RespondInviteRes> {
     let m = s.store.message(d.id).await?;
     let account = s.store.account(m.account_id).await?;
     let own: Vec<String> = account.identities.iter().map(|i| i.email.clone()).collect();
@@ -148,6 +153,14 @@ async fn answer(s: &Arc<Session>, d: &Arc<Decoded>, req: RespondInviteReq) -> Re
     s.store
         .set_note(Some(m.account_id), &note_name(&invite.uid), Some(&note))
         .await?;
+    // The organizer has the answer already, so an error here must not look as if that had failed.
+    if let Some(text) = d.calendar.as_deref()
+        && let Err(error) = crate::calendar::answered(s, text, req.response, req.calendar_id).await
+    {
+        tracing::warn!(%error, "an invitation could not be put into the calendar");
+    }
     refresh(s, &m);
-    Ok(())
+    Ok(RespondInviteRes {
+        in_calendar: crate::calendar::place_of(s, &invite.uid, invite.start).await,
+    })
 }

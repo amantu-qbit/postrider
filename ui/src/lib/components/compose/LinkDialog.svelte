@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // The text and the address of a link: a new one, or the one at the cursor.
   import { openLink } from '$lib/state/links';
   import type { Editor } from '$lib/util/editor';
@@ -31,17 +32,17 @@
   }
 </script>
 
-<Popover {anchor} {onclose} label="Link">
+<Popover {anchor} {onclose} label={t('compose.link')}>
   <form onsubmit={save}>
-    <label>Text<input class="field" bind:value={text} data-autofocus={before === '' || undefined} autocomplete="off" /></label>
-    <label>Address<input class="field" bind:value={address} data-autofocus={before !== '' || undefined} placeholder="example.org or name@example.org" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={tried && !url ? 'true' : undefined} aria-describedby="link-wrong" /></label>
-    <small id="link-wrong" role={tried && !url ? 'alert' : undefined}>{tried && !url ? (address.trim() === '' ? 'Where should it lead?' : 'This is not an address a link can lead to.') : ''}</small>
+    <label>{t('compose.text')}<input class="field" bind:value={text} data-autofocus={before === '' || undefined} autocomplete="off" /></label>
+    <label>{t('common.address')}<input class="field" bind:value={address} data-autofocus={before !== '' || undefined} placeholder={t('compose.exampleOrgOrNameExampleOrg')} autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={tried && !url ? 'true' : undefined} aria-describedby="link-wrong" /></label>
+    <small id="link-wrong" role={tried && !url ? 'alert' : undefined}>{tried && !url ? (address.trim() === '' ? t('compose.whereShouldItLead') : t('compose.thisIsNotAnAddressA')) : ''}</small>
     <div class="actions">
       {#if old}
-        <button type="button" class="btn quiet" onclick={() => { onclose(); editor.unlink(); }}>Remove</button>
-        <button type="button" class="btn quiet" disabled={!url} onclick={() => { if (url) void openLink(url, text); }}>Open</button>
+        <button type="button" class="btn quiet" onclick={() => { onclose(); editor.unlink(); }}>{t('common.remove')}</button>
+        <button type="button" class="btn quiet" disabled={!url} onclick={() => { if (url) void openLink(url, text); }}>{t('common.open')}</button>
       {/if}
-      <button class="btn primary">{old ? 'Save' : 'Insert'}</button>
+      <button class="btn primary">{old ? t('common.save') : t('compose.insert')}</button>
     </div>
   </form>
 </Popover>

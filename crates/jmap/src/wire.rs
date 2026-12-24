@@ -6,7 +6,7 @@
 //! tree of a whole response in memory.
 
 use crate::errors::MethodError;
-use crate::session::{BLOB, CORE, MAIL, QUOTA, SUBMISSION, Session, VACATION};
+use crate::session::{BLOB, CALENDARS, CORE, MAIL, QUOTA, SUBMISSION, Session, VACATION};
 use bytes::Bytes;
 use pr_types::{Error, Result};
 use serde::de::{DeserializeOwned, Deserializer, IgnoredAny, SeqAccess, Visitor};
@@ -40,16 +40,21 @@ impl Request {
 
     /// Adds a call. `arguments` is an object without the account.
     pub fn call(&mut self, method: &'static str, mut arguments: Value) -> Call {
-        if let Value::Object(members) = &mut arguments {
-            members.insert("accountId".into(), self.session.account.clone().into());
-        }
         let capability = match method.split('/').next().unwrap_or_default() {
             "EmailSubmission" | "Identity" => SUBMISSION,
             "VacationResponse" => VACATION,
             "Quota" => QUOTA,
             "Blob" => BLOB,
+            "Calendar" | "CalendarEvent" => CALENDARS,
             _ => MAIL,
         };
+        let session = &self.session;
+        let calendars = session.calendars.as_ref();
+        let account = calendars.filter(|_| capability == CALENDARS);
+        if let Value::Object(members) = &mut arguments {
+            let account = account.unwrap_or(&session.account).clone();
+            members.insert("accountId".into(), account.into());
+        }
         self.uses(capability);
         self.calls.push((method, arguments));
         self.calls.len().saturating_sub(1)

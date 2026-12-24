@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // An address to send from, with everything that goes out with it.
   import Field from '$lib/components/form/Field.svelte';
   import FormDialog from '$lib/components/form/FormDialog.svelte';
@@ -40,7 +42,7 @@
   // ── Keys ──
 
   const keys = loaded(() => rpc('keys.list'), 'keys_changed');
-  const title = (k: Key) => `…${groups(k.fingerprint).slice(-2).join(' ')}, created ${day(k.created)}`;
+  const title = (k: Key) => t('accounts.fingerprintCreatedDate', { fingerprint: groups(k.fingerprint).slice(-2).join(' '), date: day(k.created) });
   function choices(scheme: CryptoScheme, chosen: string): { value: string; label: string }[] {
     const all = (keys.value ?? []).filter((k) => k.scheme === scheme && k.private);
     const own = all.filter((k) => usable(k) && k.emails.some((e) => e.toLowerCase() === email.trim().toLowerCase()));
@@ -48,12 +50,12 @@
     // The present one stays visible, even if it should not be used any more.
     if (chosen && !own.some((k) => k.fingerprint === chosen)) {
       const k = all.find((x) => x.fingerprint === chosen);
-      out.push({ value: chosen, label: k ? `${title(k)} (${usable(k) ? 'for another address' : 'no longer valid'})` : 'A key that is not on this computer' });
+      out.push({ value: chosen, label: k ? `${title(k)} (${usable(k) ? t('accounts.forAnotherAddress') : t('accounts.noLongerValid')})` : t('accounts.aKeyThatIsNotOn') });
     }
     return out;
   }
   /** It can have been deleted, or was never moved here from another computer. Then nothing can be signed with it. */
-  const missing = (chosen: string) => (chosen && keys.value && !keys.value.some((k) => k.private && k.fingerprint === chosen) ? 'This key is not on this computer. Choose another one or None.' : null);
+  const missing = (chosen: string) => (chosen && keys.value && !keys.value.some((k) => k.private && k.fingerprint === chosen) ? t('accounts.thisKeyIsNotOnThis') : null);
   const pgpKeys = $derived(choices('open_pgp', pgp));
   const smimeKeys = $derived(choices('smime', smime));
 
@@ -65,8 +67,8 @@
   const valid = (address: string) => isAddress(address) && (whole(address) || !whole(account.email));
   const twice = $derived(account.identities.some((i) => i.id !== old?.id && i.email.toLowerCase() === email.trim().toLowerCase() && i.name === name.trim()));
   const wrong = $derived({
-    email: email.trim() === '' ? 'Enter the address.' : !valid(email.trim()) ? 'This is not a mail address.' : twice ? 'This name and address are there already.' : null,
-    replyTo: replyTo.trim() !== '' && !valid(replyTo.trim()) ? 'This is not a mail address.' : null,
+    email: email.trim() === '' ? t('accounts.enterTheAddress') : !valid(email.trim()) ? t('accounts.thisIsNotAMailAddress') : twice ? t('accounts.thisNameAndAddressAreThere') : null,
+    replyTo: replyTo.trim() !== '' && !valid(replyTo.trim()) ? t('accounts.thisIsNotAMailAddress') : null,
     pgp: missing(pgp), smime: missing(smime),
   });
   async function save(): Promise<boolean> {
@@ -77,31 +79,31 @@
   }
 </script>
 
-<FormDialog title={old ? 'Edit address' : 'Add an address'} confirm="Save" {dirty} wide onsubmit={save} {onclose}>
+<FormDialog title={old ? t('accounts.editAddress') : t('accounts.addAnAddress')} confirm={t('common.save')} {dirty} wide onsubmit={save} {onclose}>
   <div class="two">
-    <Field label="Name" bind:value={name} hint="Recipients see it next to the address." autofocus={old === null && name === ''} />
-    <Field label="Address" bind:value={email} inputmode="email" autofocus={old === null && name !== ''} error={tried ? wrong.email : null}
-      hint={email.trim() !== '' && email.trim().toLowerCase() !== account.email.toLowerCase() ? 'Your mail server has to allow sending from it.' : null} />
+    <Field label={t('common.name')} bind:value={name} hint={t('accounts.recipientsSeeItNextToThe')} autofocus={old === null && name === ''} />
+    <Field label={t('common.address')} bind:value={email} inputmode="email" autofocus={old === null && name !== ''} error={tried ? wrong.email : null}
+      hint={email.trim() !== '' && email.trim().toLowerCase() !== account.email.toLowerCase() ? t('accounts.yourMailServerHasToAllow') : null} />
   </div>
-  <Field label="Replies go to" bind:value={replyTo} inputmode="email" placeholder="The same address" error={tried ? wrong.replyTo : null} />
-  <RichField label="Signature" html={old?.signature_html ?? ''} placeholder="No signature" hint="Added below what you write." onchange={(html) => (signature = html)} />
+  <Field label={t('accounts.repliesGoTo')} bind:value={replyTo} inputmode="email" placeholder={t('accounts.theSameAddress')} error={tried ? wrong.replyTo : null} />
+  <RichField label={t('accounts.signature')} html={old?.signature_html ?? ''} placeholder={t('accounts.noSignature')} hint={t('accounts.addedBelowWhatYouWrite')} onchange={(html) => (signature = html)} />
 
   <div class="rows">
     {#if account.identities.some((i) => i.id !== old?.id)}
       <!-- One of them always is: another one is chosen by switching it on there. -->
-      <Toggle label="Use it unless I choose another" hint={old?.is_default ? 'To change this, switch it on for another address.' : undefined} checked={isDefault} disabled={old?.is_default === true} onchange={(on) => (isDefault = on)} />
+      <Toggle label={t('accounts.useItUnlessIChooseAnother')} hint={old?.is_default ? t('accounts.toChangeThisSwitchItOn') : undefined} checked={isDefault} disabled={old?.is_default === true} onchange={(on) => (isDefault = on)} />
     {/if}
-    <LoadError what="Your keys" of={keys} />
+    <LoadError what={t('accounts.yourKeys')} of={keys} />
     {#if keys.value}
       {#if pgpKeys.length + smimeKeys.length === 0}
-        <p>There is no key for signing and encrypting from this address yet. One is made when you first encrypt a message. If you already have one from another program, <button type="button" class="inline-link" onclick={() => router.settings('security')}>import it</button> instead.</p>
+        <p><T k="accounts.thereIsNoKeyForSigning">{#snippet link(text: string)}<button type="button" class="inline-link" onclick={() => router.settings('security')}>{text}</button>{/snippet}</T></p>
       {:else}
         <div class="two keys">
-          {#if pgpKeys.length}<SelectField label="OpenPGP key" value={pgp} options={[{ value: '', label: 'None' }, ...pgpKeys]} error={wrong.pgp} onchange={(k) => (pgp = k)} />{/if}
-          {#if smimeKeys.length}<SelectField label="S/MIME certificate" value={smime} options={[{ value: '', label: 'None' }, ...smimeKeys]} error={wrong.smime} onchange={(k) => (smime = k)} />{/if}
+          {#if pgpKeys.length}<SelectField label={t('accounts.openpgpKey')} value={pgp} options={[{ value: '', label: t('common.none') }, ...pgpKeys]} error={wrong.pgp} onchange={(k) => (pgp = k)} />{/if}
+          {#if smimeKeys.length}<SelectField label={t('accounts.smimeCertificate')} value={smime} options={[{ value: '', label: t('common.none') }, ...smimeKeys]} error={wrong.smime} onchange={(k) => (smime = k)} />{/if}
         </div>
-        <Toggle label="Sign messages" hint={hasKey ? 'Recipients can check that a message comes from you and was not changed. It can still be switched off for each one.' : 'Needs a key.'} checked={sign && hasKey} disabled={!hasKey} onchange={(on) => (sign = on)} />
-        <Toggle label="Encrypt when possible" hint={hasKey ? 'If there is a key for every recipient, only they and you can read the message.' : 'Needs a key of your own. Otherwise you could not read what you sent.'} checked={encrypt && hasKey} disabled={!hasKey} onchange={(on) => (encrypt = on)} />
+        <Toggle label={t('accounts.signMessages')} hint={hasKey ? t('accounts.recipientsCanCheckThatAMessage') : t('accounts.needsAKey')} checked={sign && hasKey} disabled={!hasKey} onchange={(on) => (sign = on)} />
+        <Toggle label={t('accounts.encryptWhenPossible')} hint={hasKey ? t('accounts.ifThereIsAKeyFor') : t('accounts.needsAKeyOfYourOwn')} checked={encrypt && hasKey} disabled={!hasKey} onchange={(on) => (encrypt = on)} />
       {/if}
     {/if}
   </div>

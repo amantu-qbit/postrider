@@ -25,6 +25,7 @@ mod host;
 mod image;
 mod instance;
 mod keychain;
+mod language;
 mod logging;
 mod main_thread;
 mod memory;
@@ -78,6 +79,8 @@ fn main() -> ExitCode {
         }
     };
     logging::start();
+    // Until the settings can be read.
+    language::choose("");
     match run(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(text) => {

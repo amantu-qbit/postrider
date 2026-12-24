@@ -99,7 +99,18 @@ pub(super) async fn service(net: &NetContext, config: &AccountConfig) -> Result<
     }
 }
 
-/// <https://developers.google.com/identity/protocols/oauth2/native-app>
+/// The same for access to calendars, and to nothing else.
+pub(super) async fn for_calendars(net: &NetContext, config: &AccountConfig) -> Result<Service> {
+    let provider = provider(config)?;
+    let scope = crate::calendars::scope(provider)?.to_owned();
+    let service = match provider {
+        OAuthProvider::Google => google_service(),
+        OAuthProvider::Microsoft => microsoft(config)?,
+        _ => service(net, config).await?,
+    };
+    Ok(Service { scope, ..service })
+}
+
 fn google(config: &AccountConfig) -> Result<Service> {
     if !matches!(
         config.incoming,
@@ -109,7 +120,12 @@ fn google(config: &AccountConfig) -> Result<Service> {
             "Google offers mail over IMAP and POP3 only",
         ));
     }
-    Ok(Service {
+    Ok(google_service())
+}
+
+/// <https://developers.google.com/identity/protocols/oauth2/native-app>
+fn google_service() -> Service {
+    Service {
         host: "accounts.google.com".into(),
         authorize: "https://accounts.google.com/o/oauth2/v2/auth".into(),
         token: "https://oauth2.googleapis.com/token".into(),
@@ -130,7 +146,7 @@ fn google(config: &AccountConfig) -> Result<Service> {
         hosts: Vec::new(),
         returns_to: ("127.0.0.1", ""),
         repeats_scope: false,
-    })
+    }
 }
 
 /// <https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow>

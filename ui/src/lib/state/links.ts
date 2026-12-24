@@ -1,5 +1,7 @@
 // Links in mail. The frame that shows a message only knows internal addresses, `pr-link:<message>/<n>`:
 // WebKit connects to the host of a real one as soon as it is clicked, before anyone can object.
+import { engine } from '$lib/i18n/engine';
+import { t } from '$lib/i18n/i18n.svelte';
 import { rpc, RpcError, type BodyLink } from '$lib/ipc/client';
 import { composeRequests } from './app.svelte';
 import { attached } from './attached.svelte';
@@ -42,13 +44,13 @@ export async function openLink(url: string, text: string | null = null, message_
     // or may have been hidden. So whoever wants to go there sees where that is.
     if (message_id !== null && message_id >= DRAFTS) {
       const shown = url.length > 400 ? `${url.slice(0, 400)}…` : url;
-      if (await dialogs.confirm({ title: 'Open this link?', text: `It leads to ${shown}`, confirm: 'Open', cancel: 'Stay here' })) await rpc('app.open_url', { url, text, message_id: null, confirmed: true });
+      if (await dialogs.confirm({ title: t('message.openThisLink'), text: t('message.itLeadsToShown', { shown }), confirm: t('common.open'), cancel: t('message.stayHere') })) await rpc('app.open_url', { url, text, message_id: null, confirmed: true });
       return;
     }
     const r = await rpc('app.open_url', { url, text, message_id, confirmed: false });
     if (r.opened) return;
     const go = await dialogs.confirm({
-      title: 'This link may not lead where you expect', text: r.warning ?? `It leads to ${r.host}.`, confirm: `Open ${r.host}`, cancel: 'Stay here', danger: true,
+      title: t('message.thisLinkMayNotLeadWhere'), text: r.warning ? engine(r.warning) : t('message.itLeadsToHost', { host: r.host }), confirm: t('message.openHost', { host: r.host }), cancel: t('message.stayHere'), danger: true,
     });
     if (go) await rpc('app.open_url', { url, text, message_id, confirmed: true });
   } catch (e) {

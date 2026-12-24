@@ -1,3 +1,4 @@
+import { along } from '$lib/i18n/i18n.svelte';
 /**
  * A toolbar is one stop for the Tab key. Inside, the arrow keys move from button to button. With
  * `data-columns`, the buttons stand in rows, and the keys for up and down move between those.
@@ -20,7 +21,7 @@ export function roving(node: HTMLElement): () => void {
       list[at + (e.key === 'ArrowDown' ? columns : -columns)]?.focus();
       return;
     }
-    const next = e.key === 'ArrowRight' ? at + 1 : e.key === 'ArrowLeft' ? at - 1 + list.length : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : -1;
+    const next = along(e.key) === 'ArrowRight' ? at + 1 : along(e.key) === 'ArrowLeft' ? at - 1 + list.length : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : -1;
     if (next < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
     list[next % list.length]?.focus();

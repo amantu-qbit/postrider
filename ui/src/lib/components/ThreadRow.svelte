@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // One conversation in the list. Rendered dozens of times on every scroll, so it stays plain:
   // no timers, no listeners beyond its own, nothing measured.
   import type { ThreadRow } from '$lib/ipc/client';
@@ -51,7 +52,7 @@
   const entry = $derived(row.outbox_id === null ? undefined : app.outbox.find((o) => o.id === row.outbox_id));
   /** Outgoing mail that is not simply waiting for its time. */
   const leaving = $derived(!entry || entry.state === 'cancelled' || row.scheduled_at !== null ? null
-    : { scheduled: 'Sending', sending: 'Sending', waiting: 'Not sent yet', failed: 'Not sent', uncertain: 'Perhaps not sent', sent: 'Not delivered to all' }[entry.state]);
+    : { scheduled: t('list.sending'), sending: t('list.sending'), waiting: t('list.notSentYet'), failed: t('list.notSent'), uncertain: t('list.perhapsNotSent'), sent: t('list.notDeliveredToAll') }[entry.state]);
 </script>
 
 <!-- Keyboard use goes through the list, which owns the focus. That is why nothing in here is a stop for Tab. -->
@@ -62,11 +63,11 @@
   {#if account}<span class="account" style="background:{account.color}" title={account.name}></span>{/if}
 
   <div class="lead" role="gridcell">
-    <button type="button" tabindex="-1" class="check" role="checkbox" aria-checked={selected} aria-label="Select" onclick={(e) => { e.stopPropagation(); onselect(e); }}>
+    <button type="button" tabindex="-1" class="check" role="checkbox" aria-checked={selected} aria-label={t('list.select')} onclick={(e) => { e.stopPropagation(); onselect(e); }}>
       <span class="tick">{#if selected}<Icon name="check" size={13} />{/if}</span>
     </button>
     {#if unsent === null}
-      <button type="button" tabindex="-1" class={['star', { on: row.starred }]} aria-pressed={row.starred} aria-label={row.starred ? 'Remove star' : 'Add star'}
+      <button type="button" tabindex="-1" class={['star', { on: row.starred }]} aria-pressed={row.starred} aria-label={row.starred ? t('action.removeStar') : t('action.addStar')}
         onclick={(e) => { e.stopPropagation(); void act({ type: row.starred ? 'unstar' : 'star' }, target, { quiet: true }); }}>
         <Icon name="star" size={18} fill={row.starred} />
       </button>
@@ -75,18 +76,18 @@
 
   <div class="people" role="gridcell" title={row.people.map((p) => p.email).join(', ')}>
     <span class="names ellipsis">
-      {#if unread}<span class="visually-hidden">Unread, </span>{/if}
-      {#if outgoing && row.people.length}<span class="to">To:{' '}</span>{/if}
-      {#each people as p, i (i)}{#if p === null}<span class="to">{' … '}</span>{:else}{#if i > 0 && people[i - 1]}{', '}{/if}<bdi class={{ strong: p.unread }}>{visible(p.name)}</bdi>{/if}{:else}<span class="to">{outgoing || row.message_count === 0 ? '(no recipients)' : 'Unknown sender'}</span>{/each}
+      {#if unread}<span class="visually-hidden">{t('list.unreadBefore')} </span>{/if}
+      {#if outgoing && row.people.length}<span class="to">{t('list.toBefore')}{' '}</span>{/if}
+      {#each people as p, i (i)}{#if p === null}<span class="to">{' … '}</span>{:else}{#if i > 0 && people[i - 1]}{', '}{/if}<bdi class={{ strong: p.unread }}>{p.name === 'me' ? (outgoing ? t('message.meAsRecipient') : t('message.meAsSender')) : visible(p.name)}</bdi>{/if}{:else}<span class="to">{outgoing || row.message_count === 0 ? t('list.noRecipients') : t('common.unknownSender')}</span>{/each}
     </span>
     {#if unsent === null}
-      {#if row.message_count > 1}<span class="n num"><span class="visually-hidden">, messages: </span>{row.message_count}</span>{/if}
-      {#if row.draft_id !== null && row.message_count > 0}<span class="draft">Draft</span>{/if}
+      {#if row.message_count > 1}<span class="n num"><span class="visually-hidden">, {t('list.messages')} </span>{row.message_count}</span>{/if}
+      {#if row.draft_id !== null && row.message_count > 0}<span class="draft">{t('list.draft')}</span>{/if}
     {/if}
   </div>
 
   <div class="text" role="gridcell">
-    {#if leaving}<span class={['leaving', { stuck: leaving !== 'Sending' }]}>{leaving}</span>{/if}
+    {#if leaving}<span class={['leaving', { stuck: entry?.state !== 'scheduled' && entry?.state !== 'sending' }]}>{leaving}</span>{/if}
     {#if labels.length > 0}<span class="labels" title={labels.map(nameOf).join(', ')}>{#each labels as m (m.id)}<LabelChip mailbox={m} />{/each}</span>{/if}
     <span class="subject" dir="auto">{topic(row.subject, row.encrypted)}</span>
     {#if row.snippet}<span class="rest"><span class="say"><span>–</span><span class="snippet" dir="auto">{row.snippet}</span></span></span>{/if}
@@ -95,25 +96,25 @@
   {#if chips && row.attachments.length > 0}
     <div class="files" role="gridcell">
       {#each row.attachments.slice(0, 2) as a (`${a.message_id}/${a.part}`)}
-        <button type="button" tabindex="-1" title="Open {a.name}" onclick={(e) => { e.stopPropagation(); once(() => openAttachment(a))(e); }}><Icon name={a.dangerous ? 'warning' : fileIcon(a.mime, a.name)} size={14} /><span class="ellipsis" dir="auto">{a.name}</span></button>
+        <button type="button" tabindex="-1" title={t('list.openName', { name: a.name })} onclick={(e) => { e.stopPropagation(); once(() => openAttachment(a))(e); }}><Icon name={a.dangerous ? 'warning' : fileIcon(a.mime, a.name)} size={14} /><span class="ellipsis" dir="auto">{a.name}</span></button>
       {/each}
       {#if row.attachment_count > 2}<span class="n num">+{row.attachment_count - 2}</span>{/if}
     </div>
   {/if}
 
   <div class="marks" role="gridcell">
-    {#if row.encrypted}<span title="Encrypted"><Icon name="lock" size={15} /></span>{/if}
-    {#if row.invite}<span title="Invitation"><Icon name="calendar" size={15} /></span>{/if}
-    {#if row.muted}<span title="Muted"><Icon name="mute" size={15} /></span>{/if}
-    {#if row.attachment_count > 0 && !chips}<span title="{row.attachment_count} attached"><Icon name="attach" size={15} /></span>{/if}
+    {#if row.encrypted}<span title={t('list.encrypted')}><Icon name="lock" size={15} /></span>{/if}
+    {#if row.invite}<span title={t('list.invitation')}><Icon name="calendar" size={15} /></span>{/if}
+    {#if row.muted}<span title={t('list.muted')}><Icon name="mute" size={15} /></span>{/if}
+    {#if row.attachment_count > 0 && !chips}<span title={t('list.countAttached', { count: row.attachment_count })}><Icon name="attach" size={15} /></span>{/if}
   </div>
 
   {#if row.scheduled_at !== null && unsent === 'outbox'}
-    <div class="date num when" role="gridcell" title="Will be sent on {fullDate(row.scheduled_at)}">{dateAndTime(row.scheduled_at)}</div>
+    <div class="date num when" role="gridcell" title={t('list.willBeSentOnDate', { date: fullDate(row.scheduled_at) })}>{dateAndTime(row.scheduled_at)}</div>
   {:else if row.snoozed_until !== null}
-    <div class="date num when" role="gridcell" title="Comes back on {fullDate(row.snoozed_until)}">{relative(row.snoozed_until) || rowDate(row.snoozed_until)}</div>
+    <div class="date num when" role="gridcell" title={t('list.comesBackOnDate', { date: fullDate(row.snoozed_until) })}>{relative(row.snoozed_until) || rowDate(row.snoozed_until)}</div>
   {:else if row.returned_at !== null}
-    <div class="date num when" role="gridcell" title="Snoozed until {fullDate(row.returned_at)}. The message is from {fullDate(row.date)}."><Icon name="snooze" size={13} />{rowDate(row.returned_at)}</div>
+    <div class="date num when" role="gridcell" title={t('list.snoozedUntilDateTheMessageIs', { date: fullDate(row.returned_at), date2: fullDate(row.date) })}><Icon name="snooze" size={13} />{rowDate(row.returned_at)}</div>
   {:else}
     <div class="date num" role="gridcell" title={fullDate(row.date)}>{rowDate(row.date)}</div>
   {/if}
@@ -123,19 +124,19 @@
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
     <div class="quick" role="gridcell" onclick={(e) => e.stopPropagation()} onclickcapture={(e) => { if (e.detail > 0 && e.detail % 2 === 0) e.stopPropagation(); }}>
       {#if unsent === 'drafts'}
-        <IconButton small tabindex={-1} icon="trash" label="Discard draft" keys="#" onclick={() => act({ type: 'trash' }, target)} />
+        <IconButton small tabindex={-1} icon="trash" label={t('action.discardDraft')} keys="#" onclick={() => act({ type: 'trash' }, target)} />
       {:else if unsent === 'outbox'}
         {#each entry ? choices(entry) : [] as c (c.label)}<IconButton small tabindex={-1} icon={c.icon} label={c.label} onclick={() => c.run([entry!.id])} />{/each}
       {:else}
         {#if bin}
-          <IconButton small tabindex={-1} icon="restore" label={bin === 'junk' ? 'Not spam' : 'Move to Inbox'} onclick={() => act({ type: bin === 'junk' ? 'not_junk' : 'move_to_inbox' }, target)} />
+          <IconButton small tabindex={-1} icon="restore" label={bin === 'junk' ? t('action.notSpam') : t('action.moveToInbox')} onclick={() => act({ type: bin === 'junk' ? 'not_junk' : 'move_to_inbox' }, target)} />
         {:else}
-          {#if inInbox(row, list.view)}<IconButton small tabindex={-1} icon="archive" label="Archive" keys="E" onclick={() => act({ type: 'archive' }, target)} />
-          {:else}<IconButton small tabindex={-1} icon="inbox" label="Move to Inbox" onclick={() => act({ type: 'move_to_inbox' }, target)} />{/if}
-          <IconButton small tabindex={-1} icon="trash" label="Delete" keys="#" onclick={() => act({ type: 'trash' }, target)} />
+          {#if inInbox(row, list.view)}<IconButton small tabindex={-1} icon="archive" label={t('action.archive')} keys="E" onclick={() => act({ type: 'archive' }, target)} />
+          {:else}<IconButton small tabindex={-1} icon="inbox" label={t('action.moveToInbox')} onclick={() => act({ type: 'move_to_inbox' }, target)} />{/if}
+          <IconButton small tabindex={-1} icon="trash" label={t('common.delete')} keys="#" onclick={() => act({ type: 'trash' }, target)} />
         {/if}
-        <IconButton small tabindex={-1} icon={unread ? 'read' : 'unread'} label={unread ? 'Mark as read' : 'Mark as unread'} onclick={() => act({ type: unread ? 'mark_read' : 'mark_unread' }, target, { quiet: true })} />
-        {#if !bin}<IconButton small tabindex={-1} icon="snooze" label="Snooze" keys="B" onclick={(e) => onsnooze(e.currentTarget)} />{/if}
+        <IconButton small tabindex={-1} icon={unread ? 'read' : 'unread'} label={unread ? t('action.markAsRead') : t('action.markAsUnread')} onclick={() => act({ type: unread ? 'mark_read' : 'mark_unread' }, target, { quiet: true })} />
+        {#if !bin}<IconButton small tabindex={-1} icon="snooze" label={t('action.snooze')} keys="B" onclick={(e) => onsnooze(e.currentTarget)} />{/if}
       {/if}
     </div>
   {/if}
@@ -143,7 +144,7 @@
 
 <style>
   .row {
-    position: absolute; inset: 0 0 auto 0; height: var(--row); display: grid; align-items: center; column-gap: 8px; padding: 0 16px 0 8px;
+    position: absolute; inset: 0 0 auto 0; height: var(--row); display: grid; align-items: center; column-gap: 8px; padding-block: 0; padding-inline: 8px 16px;
     grid-template-columns: auto minmax(110px, 190px) minmax(0, 1fr) auto auto auto; background: var(--read); color: var(--text-2);
     border-bottom: 1px solid var(--line); contain: strict;
   }
@@ -154,7 +155,7 @@
   .row.current::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--accent); }
   .row:focus-visible { outline: none; }
 
-  .account { position: absolute; left: 4px; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 2px; }
+  .account { position: absolute; inset-inline-start: 4px; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 2px; }
   /* As high as the row, so that they are hard to miss. */
   .lead { display: flex; align-self: stretch; }
   .check, .star { display: grid; place-items: center; width: 30px; height: 100%; color: var(--text-3); }
@@ -167,8 +168,8 @@
   .people { display: flex; align-items: baseline; min-width: 0; color: var(--text); }
   .strong { font-weight: 680; }
   .to { color: var(--text-3); }
-  .n { flex: none; margin-left: 5px; font-size: 12px; color: var(--text-3); }
-  .draft { flex: none; margin-left: 5px; color: var(--danger); }
+  .n { flex: none; margin-inline-start: 5px; font-size: 12px; color: var(--text-3); }
+  .draft { flex: none; margin-inline-start: 5px; color: var(--danger); }
   .leaving { flex: none; padding: 0 7px; border-radius: 5px; font-size: 11.5px; font-weight: 600; line-height: 18px; background: var(--sunken); color: var(--text-2); }
   .stuck { background: var(--danger-soft); color: var(--danger); }
 
@@ -187,12 +188,12 @@
   .files button { display: flex; align-items: center; gap: 6px; max-width: 170px; height: 24px; padding: 0 9px; border: 1px solid var(--line-2); border-radius: 12px; font-size: 12px; color: var(--text-2); }
   .files button:hover { background: var(--hover); color: var(--text); }
   .marks { grid-column: 5; display: flex; gap: 6px; color: var(--text-3); }
-  .date { grid-column: 6; min-width: 58px; text-align: right; font-size: 12.5px; white-space: nowrap; }
+  .date { grid-column: 6; min-width: 58px; text-align: end; font-size: 12.5px; white-space: nowrap; }
   .unread .date { color: var(--text); font-weight: 680; }
   .date.when { display: flex; align-items: center; justify-content: flex-end; gap: 4px; color: var(--warn); }
 
   /* Wide enough to hide any date below it. */
-  .quick { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: none; justify-content: flex-end; min-width: 104px; padding-left: 16px; border-radius: 15px; background: inherit; }
+  .quick { position: absolute; inset-inline-end: 10px; top: 50%; transform: translateY(-50%); display: none; justify-content: flex-end; min-width: 104px; padding-inline-start: 16px; border-radius: 15px; background: inherit; }
   /* A finger does not hover, and would find buttons where it has just touched the row. */
   @media (hover: hover) { .row:hover .quick { display: flex; } }
 
@@ -202,11 +203,13 @@
   .narrow .check { grid-area: 1 / 1 / 3 / 2; width: 100%; }
   .narrow .star { grid-area: 2 / 4; justify-self: end; place-items: start center; width: 42px; padding-top: 1px; }
   .narrow .people { grid-area: 1 / 2; align-self: end; }
-  .narrow .marks { grid-area: 1 / 3; align-self: end; padding: 0 0 2px 6px; }
-  .narrow .date { grid-area: 1 / 4; align-self: end; min-width: 0; padding: 0 13px 0 8px; }
+  .narrow .marks { grid-area: 1 / 3; align-self: end; padding-block: 0 2px; padding-inline: 6px 0; }
+  .narrow .date { grid-area: 1 / 4; align-self: end; min-width: 0; padding-block: 0; padding-inline: 8px 13px; }
   .narrow .text { grid-area: 2 / 2 / 3 / 4; align-self: start; height: 21px; }
   /* Those that fit. The others are on a line below, which cannot be seen. */
-  .narrow .labels { order: 1; flex-wrap: wrap; justify-content: flex-end; height: 18px; max-width: 45%; margin-left: auto; }
+  .narrow .labels { order: 1; flex-wrap: wrap; justify-content: flex-end; height: 18px; max-width: 45%; margin-inline-start: auto; }
   .narrow .labels :global(.chip) { flex: none; max-width: 100%; }
-  .narrow .quick { top: 3px; right: 6px; transform: none; }
+  .narrow .quick { top: 3px; inset-inline-end: 6px; transform: none; }
+  /* The side of a subject depends on the program, not on what it is written in. */
+  :global([dir='rtl']) :is(.subject, .snippet) { text-align: right; }
 </style>

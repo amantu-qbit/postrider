@@ -8,7 +8,7 @@ use pr_types::{AccountId, Address};
 use std::collections::HashMap;
 
 /// For each of the lists. Nobody writes to more people like this on purpose.
-const MOST: usize = 1000;
+pub(super) const MOST: usize = 1000;
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Recipients {

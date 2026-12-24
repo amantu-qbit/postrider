@@ -12,15 +12,16 @@
 // While an answer is waited for, the user can go back or cancel. `#run` tells whether an answer still
 // belongs to what is on the screen: it has to be looked at after every `await`, before anything else is
 // sent or shown.
+import { t } from '$lib/i18n/i18n.svelte';
 import {
   RpcError,
   type Account, type AccountConfig, type BridgeSearch, type Candidate, type CertificateProblem, type OAuthClient, type OAuthProvider, type SignIn,
 } from '$lib/ipc/client';
 import { domainOf, isShort, meantDomain, nameFrom, readAddress, sameAddress } from '$lib/util/address';
-import { PROTON, configFor, isOwn, leadsToBridge, replaced, serversFor } from '$lib/util/bridge';
+import { configFor, isOwn, leadsToBridge, replaced, serversFor } from '$lib/util/bridge';
 import { sameProvider } from '$lib/util/provider';
 import { blank, canonicalHost, check, configWithUsername, fromConfigs, hostOf, nameWithAddress, serversOf, settle, signInOf, toConfig, withAddress, withOneUsername, withUsername, type Errors, type Servers } from '$lib/util/servers';
-import { cleanSecret, cleanSending, explain, explainOAuth, fieldFor, secrets as names, sentence, wantsClient, type Problem, type Secrets } from '$lib/util/signin';
+import { cleanSecret, cleanSending, explain, explainOAuth, fieldFor, secretMissing, sentence, wantsClient, type Problem, type Secrets } from '$lib/util/signin';
 import { app } from './app.svelte';
 import { BrowserSignIn, engine, type Engine } from './oauth.svelte';
 import { router } from './router.svelte';
@@ -58,9 +59,9 @@ const real: Backend = {
   ...engine,
   accounts: () => app.accounts,
   late: (email, error) => {
-    if (error) toasts.error(new RpcError({ ...error, message: `${email} was not added. ${sentence(error.message)}` }));
+    if (error) toasts.error(new RpcError({ ...error, message: t('setup.emailWasNotAddedWhy', { email, why: sentence(error.message) }) }));
     // Its owner has not seen the page about the name and the colour.
-    else toasts.show(`${email} was added`, { action: { label: 'Settings', run: () => router.settings('accounts') } });
+    else toasts.show(t('setup.emailWasAdded', { email }), { action: { label: t('common.settings'), run: () => router.settings('accounts') } });
   },
   complain: (error) => toasts.error(error),
 };
@@ -462,7 +463,7 @@ export class Setup {
     const config = this.#config();
     if (!config) return;
     const missing = config.sign_in.type !== 'oauth' && !secrets[fieldFor(config.sign_in)];
-    if (missing) this.#refuse(plain(`Enter the ${names[config.sign_in.type]}.`, 'password'));
+    if (missing) this.#refuse(plain(secretMissing(config.sign_in), 'password'));
     // Everything that is missing is pointed out at once.
     const known = !(manual || bridge) || this.#address() !== null;
     if (manual && Object.keys(check(this.servers)).length > 0) return void this.refused++;
@@ -648,8 +649,8 @@ export class Setup {
     const problem = explain(error, config);
     if (error.kind === 'auth') {
       return this.#refuse({
-        ...problem, at: 'password', text: `${PROTON} did not accept this password.`,
-        reasons: ['It is not the password of your Proton account. Copy the one that Bridge shows for this address, under “Mailbox details”.'],
+        ...problem, at: 'password', text: t('setup.protonMailBridgeDidNotAccept'),
+        reasons: [t('setup.itIsNotThePasswordOf')],
       });
     }
     // There are no fields here for a port or a kind of encryption.

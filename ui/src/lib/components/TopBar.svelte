@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   import { app } from '$lib/state/app.svelte';
   import { INBOX, router } from '$lib/state/router.svelte';
   import { floating, toasts } from '$lib/state/ui.svelte';
@@ -21,36 +22,36 @@
   function accountMenu(e: MouseEvent & { currentTarget: HTMLButtonElement }): void {
     const items: MenuItem[] = [];
     if (app.multi) {
-      items.push({ label: 'All accounts', icon: 'users', chosen: scope === null, run: () => router.openView(INBOX) });
+      items.push({ label: t('common.allAccounts'), icon: 'users', chosen: scope === null, run: () => router.openView(INBOX) });
       for (const a of app.active) items.push({ label: a.name, hint: a.name === a.email ? undefined : a.email, color: a.color, chosen: scope === a.id, run: () => router.openView({ ...INBOX, account_id: a.id }) });
       items.push('separator');
     } else if (app.active[0]) {
       items.push({ heading: app.active[0].email });
     }
     items.push(
-      { label: 'Add another account', icon: 'adduser', run: () => router.go({ page: 'add_account' }) },
-      { label: 'Manage accounts', icon: 'users', run: () => router.settings('accounts') },
+      { label: t('action.addAnotherAccount'), icon: 'adduser', run: () => router.go({ page: 'add_account' }) },
+      { label: t('nav.manageAccounts'), icon: 'users', run: () => router.settings('accounts') },
     );
     // Their own buttons are only there if the window has room for them.
-    if (innerWidth <= 620) items.push('separator', { label: 'Settings', icon: 'settings', run: () => router.settings() }, { label: 'Keyboard shortcuts', icon: 'help', keys: '?', run: () => (floating.overlay = 'shortcuts') });
+    if (innerWidth <= 620) items.push('separator', { label: t('common.settings'), icon: 'settings', run: () => router.settings() }, { label: t('action.keyboardShortcuts'), icon: 'help', keys: '?', run: () => (floating.overlay = 'shortcuts') });
     // Locking without a passphrase would lock nothing.
-    if (app.passphrase) items.push('separator', { label: 'Lock now', icon: 'lock', keys: app.platform === 'macos' ? '⌘L' : 'Ctrl+L', run: () => void app.lock().catch((e) => toasts.error(e)) });
-    floating.openMenu(e.currentTarget, 'Accounts', items, 'end');
+    if (app.passphrase) items.push('separator', { label: t('action.lockNow'), icon: 'lock', keys: app.platform === 'macos' ? '⌘L' : 'Ctrl+L', run: () => void app.lock().catch((e) => toasts.error(e)) });
+    floating.openMenu(e.currentTarget, t('nav.accounts'), items, 'end');
   }
 </script>
 
 <header data-tauri-drag-region>
   <div class="brand">
-    <IconButton icon="menu" label="Main menu" onclick={onmenu} />
-    <a href="#/inbox" onclick={(e) => { e.preventDefault(); router.openView(INBOX); }} aria-label="Postrider, go to Inbox"><Mark size={30} /><span class="word">Postrider</span></a>
+    <IconButton icon="menu" label={t('nav.mainMenu')} onclick={onmenu} />
+    <a href="#/inbox" onclick={(e) => { e.preventDefault(); router.openView(INBOX); }} aria-label={t('nav.postriderGoToInbox')}><Mark size={30} /><span class="word">{t('common.postrider')}</span></a>
   </div>
   <SearchBox />
   <div class="end">
     <span class="roomy">
-      <IconButton icon="help" label="Keyboard shortcuts" keys="?" onclick={() => (floating.overlay = 'shortcuts')} />
-      <IconButton icon="settings" label="Settings" onclick={() => router.settings()} />
+      <IconButton icon="help" label={t('action.keyboardShortcuts')} keys="?" onclick={() => (floating.overlay = 'shortcuts')} />
+      <IconButton icon="settings" label={t('common.settings')} onclick={() => router.settings()} />
     </span>
-    <button type="button" class="account" onclick={accountMenu} aria-haspopup="menu" aria-label="Accounts" title={scope === null && app.multi ? 'All accounts' : shown?.email}>
+    <button type="button" class="account" onclick={accountMenu} aria-haspopup="menu" aria-label={t('nav.accounts')} title={scope === null && app.multi ? t('common.allAccounts') : shown?.email}>
       {#if scope === null && app.multi}
         <span class="all"><Icon name="users" size={18} /></span>
       {:else if shown}
@@ -61,12 +62,12 @@
 </header>
 
 <style>
-  header { display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 12px 0 14px; }
+  header { display: flex; align-items: center; gap: 8px; height: 60px; padding-block: 0; padding-inline: 14px 12px; }
   .brand { display: flex; align-items: center; gap: 6px; flex: none; width: 236px; }
-  a { display: flex; align-items: center; gap: 9px; padding: 3px 8px 3px 4px; border-radius: 10px; color: var(--text); text-decoration: none; }
+  a { display: flex; align-items: center; gap: 9px; padding-block: 3px; padding-inline: 4px 8px; border-radius: 10px; color: var(--text); text-decoration: none; }
   .word { font-size: 19px; font-weight: 620; letter-spacing: -0.022em; }
   .end, .roomy { display: flex; align-items: center; gap: 2px; }
-  .end { flex: none; margin-left: auto; padding-left: 8px; }
+  .end { flex: none; margin-inline-start: auto; padding-inline-start: 8px; }
   .account { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; }
   .account:hover { background: var(--hover); }
   .all { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--soft); color: var(--on-soft); }
@@ -76,6 +77,6 @@
   }
   @media (max-width: 620px) {
     .roomy, .brand a { display: none; }
-    .end { padding-left: 0; }
+    .end { padding-inline-start: 0; }
   }
 </style>

@@ -1,4 +1,5 @@
 // Recipients as people type and paste them: one at a time, or a whole list from another program.
+import { t } from '$lib/i18n/i18n.svelte';
 import type { Address } from '$lib/ipc/client';
 
 /** Marks for the direction of text and other invisible things that come along when copying. */
@@ -11,24 +12,22 @@ const LITERAL = /^\[(?:\d{1,3}(?:\.\d{1,3}){3}|IPv6:[\da-f:.]+)\]$/i;
 const LOCAL = /^[^\s@<>()[\]\\,;:"\p{Cc}]+$/u;
 const QUOTED = /^"(?:[^"\\\p{Cc}]|\\.)+"$/u;
 
-const quote = (s: string) => `“${s}”`;
-
 /** What is wrong with an address, for the person who typed it. `null` if nothing is. */
 export function objection(email: string): string | null {
   const at = email.lastIndexOf('@');
-  if (email === '') return 'There is a name but no address.';
-  if (at < 0) return `${quote(email)} is not an address: it has no @.`;
+  if (email === '') return t('compose.thereIsANameButNo');
+  if (at < 0) return t('compose.textIsNotAnAddressIt', { text: email });
   const local = email.slice(0, at);
   const domain = email.slice(at + 1);
-  if (local === '') return `${quote(email)} has nothing before the @.`;
-  if (domain === '') return `${quote(email)} has nothing after the @.`;
-  if (/\s/.test(email) && !QUOTED.test(local)) return `${quote(email)} contains a space.`;
-  if (local.includes('@') && !QUOTED.test(local)) return `${quote(email)} has more than one @.`;
-  if (!LOCAL.test(local) && !QUOTED.test(local)) return `${quote(email)} contains a character that is not allowed.`;
-  if (local.length > 64 || email.length > 254) return `${quote(`${email.slice(0, 24)}…`)} is too long for an address.`;
+  if (local === '') return t('compose.textHasNothingBeforeThe', { text: email });
+  if (domain === '') return t('compose.textHasNothingAfterThe', { text: email });
+  if (/\s/.test(email) && !QUOTED.test(local)) return t('compose.textContainsASpace', { text: email });
+  if (local.includes('@') && !QUOTED.test(local)) return t('compose.textHasMoreThanOne', { text: email });
+  if (!LOCAL.test(local) && !QUOTED.test(local)) return t('compose.textContainsACharacterThatIs', { text: email });
+  if (local.length > 64 || email.length > 254) return t('compose.textIsTooLongForAn', { text: `${email.slice(0, 24)}…` });
   if (LITERAL.test(domain) || DOMAIN.test(domain)) return null;
-  if (!domain.includes('.')) return `${quote(email)} is incomplete: something like “.com” is missing at the end.`;
-  return `${quote(domain)} cannot be the name of a mail provider.`;
+  if (!domain.includes('.')) return t('compose.textIsIncompleteSomethingLikeCom', { text: email });
+  return t('compose.textCannotBeTheNameOf', { text: domain });
 }
 export const isAddress = (email: string): boolean => objection(email) === null;
 

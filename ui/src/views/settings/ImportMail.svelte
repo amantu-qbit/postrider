@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Mail that another program has written into files: from an old computer, or from an archive.
   import Field from '$lib/components/form/Field.svelte';
   import FormDialog from '$lib/components/form/FormDialog.svelte';
@@ -11,16 +12,20 @@
   import { importing, suggestedName } from '$lib/state/import.svelte';
   import { labelColors } from '$lib/state/mailboxes';
   import { nameOf, pathOf } from '$lib/state/nav';
-  import { count, plural } from '$lib/util/format';
+  import { sentences } from '$lib/util/format';
   import { standstill } from '$lib/util/waits';
 
   let { account }: { account: Account } = $props();
   const now = $derived(importing.running);
   const mine = $derived(now?.account_id === account.id ? now : null);
+  /** What is going on, how far it is, and why it waits. */
+  const doing = $derived(mine && sentences(
+    mine.total ? t('transfer.importingIntoWhatDoneOfTotal', { what: mine.what, done: mine.done, total: mine.total }) : t('transfer.importingIntoWhat', { what: mine.what }),
+    mine.waits && standstill(mine.waits), t('transfer.youCanDoSomethingElseMeanwhile')));
   const hint = $derived(
-    mine ? `Importing into ${mine.what}${mine.total ? `: ${count(mine.done)} of ${count(mine.total)} messages` : ''}. ${mine.waits ? `${standstill(mine.waits)} ` : ''}You can do something else meanwhile.`
-    : now ? 'Another import is running. This one can start when it is finished.'
-    : `Reads mbox files, which most mail programs can write, and single messages (.eml).${account.caps.drop_box ? '' : ' The mail is put on the server, so all your devices have it.'}`,
+    doing ? doing
+    : now ? t('transfer.anotherImportIsRunningThisOne')
+    : sentences(t('transfer.readsMboxFilesWhichMostMail'), !account.caps.drop_box && t('transfer.theMailIsPutOnThe')),
   );
 
   /** The files that were chosen, until it is settled where their mail goes. */
@@ -33,11 +38,11 @@
   const boxes = $derived(app.mailboxes.filter((m) => m.account_id === account.id && importing.takes(account, m)));
   // Your own first, as when mail is moved.
   const places = $derived(boxes.map((m) => ({ value: m.id, label: m.role ? nameOf(m) : pathOf(m), own: !m.role })).sort((a, b) => Number(b.own) - Number(a.own) || a.label.localeCompare(b.label)));
-  const options = $derived([...(account.caps.create_mailboxes ? [{ value: 0, label: `A new ${kind}` }] : []), ...places]);
+  const options = $derived([...(account.caps.create_mailboxes ? [{ value: 0, label: kind === 'label' ? t('transfer.aNewLabel') : t('transfer.aNewFolder') }] : []), ...places]);
   const error = $derived.by(() => {
     const wanted = name.trim().toLowerCase();
-    if (!wanted) return tried ? 'Give it a name.' : null;
-    return app.mailboxes.some((m) => m.account_id === account.id && m.kind === kind && m.parent_id === null && nameOf(m).toLowerCase() === wanted) ? `There is a ${kind} with this name already. Choose it above, or another name.` : null;
+    if (!wanted) return tried ? t('transfer.giveItAName') : null;
+    return app.mailboxes.some((m) => m.account_id === account.id && m.kind === kind && m.parent_id === null && nameOf(m).toLowerCase() === wanted) ? (kind === 'label' ? t('transfer.thereIsALabelWithThis') : t('transfer.thereIsAFolderWithThis')) : null;
   });
 
   async function begin(): Promise<void> {
@@ -61,21 +66,21 @@
   }
 </script>
 
-<Setting group label="Bring mail along" {hint}>
+<Setting group label={t('transfer.bringMailAlong')} {hint}>
   {#snippet children(id)}
     {#if mine}
-      <div class="run"><Progress label="Importing into {mine.what}" done={mine.done} total={mine.total} /></div>
-      <button type="button" class="btn" disabled={mine.stopping} onclick={() => importing.stop()}>{mine.stopping ? 'Stopping…' : 'Stop'}</button>
+      <div class="run"><Progress label={t('transfer.importingIntoPlace', { place: mine.what })} done={mine.done} total={mine.total} /></div>
+      <button type="button" class="btn" disabled={mine.stopping} onclick={() => importing.stop()}>{mine.stopping ? t('transfer.stopping') : t('common.stop')}</button>
     {:else}
-      <button type="button" class="btn" aria-describedby={id} disabled={now !== null} onclick={begin}><Icon name="upload" size={17} />Import mail</button>
+      <button type="button" class="btn" aria-describedby={id} disabled={now !== null} onclick={begin}><Icon name="upload" size={17} />{t('action.importMail')}</button>
     {/if}
   {/snippet}
 </Setting>
 
 {#if files.length > 0}
-  <FormDialog title="Import {files.length === 1 ? 'mail from a file' : `mail from ${plural(files.length, 'file')}`}" confirm="Import" dirty={false} onsubmit={start} onclose={() => (files = [])}>
-    <SelectField label="Into" value={into} {options} onchange={(v) => (into = v)} />
-    {#if into === 0}<Field label="Name" bind:value={name} {error} autofocus />{/if}
+  <FormDialog title={t('transfer.importMailFromCountFiles', { count: files.length })} confirm={t('common.import')} dirty={false} onsubmit={start} onclose={() => (files = [])}>
+    <SelectField label={t('transfer.into')} value={into} {options} onchange={(v) => (into = v)} />
+    {#if into === 0}<Field label={t('common.name')} bind:value={name} {error} autofocus />{/if}
   </FormDialog>
 {/if}
 

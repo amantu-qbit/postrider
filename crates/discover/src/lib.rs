@@ -40,6 +40,7 @@
 
 mod address;
 mod bridge;
+mod calendars;
 #[cfg(test)]
 mod damage;
 mod dns;
@@ -51,11 +52,12 @@ mod session;
 mod web;
 
 pub use bridge::{FoundBridge, find_bridge};
+pub use calendars::{Calendars, calendar_config, find_calendars, known_calendars};
 pub use dns::{Dns, Mx, Srv, SystemDns};
 pub use manual::{Keys, try_settings};
 pub use oauth::{
     Flow, Grant, OAuthCredentials, SignInRequest, SignedIn, TokenStore, oauth_providers, revoke,
-    shipped_clients, start,
+    shipped_clients, start, start_for_calendars,
 };
 pub use providers::{Authserv, Provider, is_authserv, known, known_host, provider_names};
 pub use search::{discover, hosts};

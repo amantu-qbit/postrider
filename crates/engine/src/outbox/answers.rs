@@ -14,18 +14,19 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tokio::sync::MutexGuard;
 
 /// A message that waits for the connection is made due as soon as that is back. If that should be missed
 /// for whatever reason, it is looked at again after this many seconds.
 const AT_THE_LATEST: Timestamp = 3600;
 /// After one copy was refused for good, the others have so long to arrive before the message has failed.
 pub(super) const OTHERS: Duration = Duration::from_secs(20);
-/// Between attempts to store an answer.
+/// Between attempts to store an answer. The last one is repeated.
 const PAUSES: [Duration; 4] = [
-    Duration::ZERO,
     Duration::from_millis(200),
     Duration::from_secs(2),
     Duration::from_secs(15),
+    Duration::from_secs(60),
 ];
 
 /// Only the user may send all of it again: they have to decide about one of its copies, or about some of
@@ -84,7 +85,7 @@ pub(super) async fn accepted(
 /// Store that the message has arrived, and who does not get it. Returns whether that was all of it.
 async fn has_arrived(s: &Arc<Session>, sending: &Sending, receipt: &SubmitReceipt) -> Option<bool> {
     let (account, id) = (sending.account_id, sending.outbox_id);
-    let mut sent = persist(s, || s.store.sent(sending, receipt.clone())).await;
+    let mut sent = persist(s, None, || s.store.sent(sending, receipt.clone())).await;
     if let Some(sent) = &mut sent {
         some_were_refused(s, sent).await;
     }
@@ -120,7 +121,7 @@ async fn has_arrived(s: &Arc<Session>, sending: &Sending, receipt: &SubmitReceip
 async fn some_were_refused(s: &Session, sent: &mut Sent) {
     for (sending, words) in s.outbox.refused.take(sent.item.id) {
         let receipt = all_refused(&sending, &words);
-        if let Some(now) = persist(s, || s.store.sent(&sending, receipt.clone())).await {
+        if let Some(now) = persist(s, None, || s.store.sent(&sending, receipt.clone())).await {
             sent.changes.merge(now.changes);
             (sent.item, sent.finished) = (now.item, now.finished);
         }
@@ -176,11 +177,11 @@ pub(super) async fn in_doubt(
     let desk = s.outbox.desk.lock().await;
     // Whoever has clicked on "Send now" a moment ago did not know this.
     lock(&s.outbox.doubts).insert(sending.outbox_id, Some(Instant::now()));
-    let mut put = persist(s, || s.store.sending_uncertain(sending, &error)).await;
+    let write = || s.store.sending_uncertain(sending, &error);
+    let mut put = persist(s, Some(desk), write).await;
     if let Some(put) = &mut put {
         some_were_refused(s, put).await;
     }
-    drop(desk);
     {
         let mut roads = lock(&s.outbox.roads);
         roads.lost(account, Now::in_session(s));
@@ -193,8 +194,15 @@ pub(super) async fn in_doubt(
     diary::tell_refused(s, &put.item).await;
 }
 
-/// For certain nobody has it. Decide what happens to it.
-pub(super) async fn put_back(s: &Arc<Session>, mut sending: Sending, mut error: Error, next: Next) {
+/// For certain nobody has it. Decide what happens to it. `desk`: held by whoever has not even tried, so that
+/// nobody who takes the message back in this moment hears that it is too late.
+pub(super) async fn put_back(
+    s: &Arc<Session>,
+    mut sending: Sending,
+    mut error: Error,
+    next: Next,
+    desk: Option<MutexGuard<'_, ()>>,
+) {
     let (account, id, now) = (sending.account_id, sending.outbox_id, s.now());
     // Rounded up, or a short wait would be none.
     let after = |wait: Duration| now.saturating_add(wait.as_secs_f64().ceil() as Timestamp);
@@ -228,7 +236,8 @@ pub(super) async fn put_back(s: &Arc<Session>, mut sending: Sending, mut error: 
         has_arrived(s, &sending, &all_refused(&sending, &words)).await;
         return;
     }
-    let put = persist(s, || s.store.sending_failed(&sending, &error, retry_at)).await;
+    let write = || s.store.sending_failed(&sending, &error, retry_at);
+    let put = persist(s, desk, write).await;
     let Some(Sent { item, changes, .. }) = put else {
         return;
     };
@@ -269,22 +278,34 @@ fn tell_later(s: &Arc<Session>, id: OutboxId) {
     });
 }
 
-/// Store an answer. If it was lost, the message would count as uncertain at the next start.
-async fn persist<F>(s: &Session, mut write: impl FnMut() -> F) -> Option<Sent>
+/// Store an answer. If it was lost, the message would count as uncertain at the next start, and nobody could do
+/// anything with it before. So this goes on until it has worked, or the session ends: a full disk is not full for
+/// ever. `desk` is held until then, but not by somebody who has to wait, because others need it, too.
+pub(super) async fn persist<F>(
+    s: &Session,
+    mut desk: Option<MutexGuard<'_, ()>>,
+    mut write: impl FnMut() -> F,
+) -> Option<Sent>
 where
     F: Future<Output = Result<Sent>>,
 {
-    for pause in PAUSES {
-        tokio::time::sleep(s.pace(pause)).await;
+    let end = s.tasks.end();
+    let mut pauses = PAUSES.iter();
+    let mut pause = Duration::ZERO;
+    loop {
         match write().await {
             Ok(sent) => return Some(sent),
             // Its account was removed meanwhile.
             Err(e) if is_gone(&e) => return None,
             Err(error) => tracing::error!(%error, "what became of a message could not be stored"),
         }
+        drop(desk.take());
+        pause = pauses.next().copied().unwrap_or(pause);
         if s.tasks.stopping() {
-            break;
+            return None;
         }
+        let wait = tokio::time::sleep(s.pace(pause));
+        // The next attempt is the last one if it is over.
+        end.run_until_cancelled(wait).await;
     }
-    None
 }

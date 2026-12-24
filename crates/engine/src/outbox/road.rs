@@ -6,8 +6,9 @@
 //! when it does, everything that has waited goes out.
 //!
 //! A server that lets us in and fails with a message right afterwards is another matter. That message
-//! waits for a while of its own, and the others go on. If several fail one after the other, it is the
-//! server after all, and nothing is tried for a while.
+//! waits for a while of its own, and the others go on. That is so as well if the server says when to come
+//! back: it can mean one recipient, whose server turns away everybody it has not seen before. If several
+//! fail one after the other, it is the server after all, and nothing is tried for a while.
 
 use crate::account::Account;
 use crate::session::Session;
@@ -199,10 +200,8 @@ impl Road {
         let let_in = self.let_in.take();
         let was_there = let_in.is_some_and(|at| now.is_within(JUST_NOW, at));
         let connection = about(error.kind) == About::Connection;
-        // The server was there a moment ago, so it may be this message that it cannot stand. One that
-        // names a time means us and not the message.
-        let waits_for_road =
-            connection && (is_refused(error.kind) || !was_there) || error.retry_after.is_some();
+        // The server was there a moment ago, so it may be this message that it cannot stand.
+        let waits_for_road = connection && (is_refused(error.kind) || !was_there);
         if waits_for_road || self.misses >= MANY {
             self.close(account, error, now);
         }

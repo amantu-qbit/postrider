@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { language } from '$lib/i18n/i18n.svelte';
   import { composing } from '$lib/util/events';
   import { keepFocus, topmost } from '$lib/util/focus';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
@@ -40,7 +41,7 @@
     const up = side === 'above' ? above >= Math.min(h, 160) || above > below : h > below && above > below;
     const maxHeight = Math.max(120, up ? above : below);
     const height = Math.min(h, maxHeight);
-    const left = align === 'end' ? a.right - w : a.left;
+    const left = (align === 'end') !== language.rtl ? a.right - w : a.left;
     pos = {
       left: Math.max(EDGE, Math.min(left, innerWidth - w - EDGE)),
       top: up ? a.top - GAP - height : a.bottom + GAP,

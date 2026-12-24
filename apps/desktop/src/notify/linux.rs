@@ -3,6 +3,7 @@
 //! arrives as a signal of its own.
 
 use super::{Note, Place, Reaction, react};
+use crate::language::say;
 use futures_util::StreamExt as _;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -181,14 +182,15 @@ impl Desktop {
         };
         let mut actions = Vec::new();
         if has("actions") {
-            actions.extend(["default", "Open"]);
+            actions.extend(["default", say("Open")]);
             if note.buttons {
-                actions.extend(["archive", "Archive", "read", "Mark as read"]);
+                actions.extend(["archive", say("Archive"), "read", say("Mark as read")]);
             }
         }
         let category = match note.place {
             Place::Account(_, super::Occasion::SendFailed) => "email.bounced",
             Place::Account(..) => "email.arrived",
+            Place::Event(_) => "x-postrider.calendar.reminder",
             Place::App => "im",
         };
         let mut hints: HashMap<&str, Value<'_>> = HashMap::from([

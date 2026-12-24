@@ -1,6 +1,7 @@
 // Mail as files that other programs can read.
+import { engine } from '$lib/i18n/engine';
+import { t } from '$lib/i18n/i18n.svelte';
 import { rpc, RpcError, shell, type Account, type Mailbox, type Waits } from '$lib/ipc/client';
-import { plural } from '$lib/util/format';
 import { app } from './app.svelte';
 import { nameOf } from './nav';
 import { attempt, toasts } from './ui.svelte';
@@ -16,24 +17,24 @@ class Export {
   /** Asks for a folder and writes one file for each mailbox into it. Without a mailbox, all of the account. */
   async start(account: Account, box: Mailbox | null): Promise<void> {
     if (this.#choosing || this.running) return;
-    const what = box ? nameOf(box) : `all mail of ${account.name}`;
+    const what = box ? nameOf(box) : t('transfer.allMailOfAccount', { account: account.name });
     let toast = 0;
     let quiet = () => {};
     try {
       this.#choosing = true;
-      const path = await shell().pickFolder(`Export ${what} to`).finally(() => (this.#choosing = false));
+      const path = await shell().pickFolder(t('transfer.exportWhatTo', { what })).finally(() => (this.#choosing = false));
       if (!path) return;
       this.running = { account_id: account.id, what, done: 0, total: 0, waits: null, stopping: false };
       quiet = app.on((e) => { if (e.type === 'export_progress' && this.running) this.running = { ...this.running, done: e.done, total: e.total, waits: e.waits }; });
-      toast = toasts.show(`Exporting ${what}`, { seconds: 0, progress: () => this.running, action: { label: 'Cancel', run: () => this.stop() } });
+      toast = toasts.show(t('transfer.exportingWhat', { what }), { seconds: 0, progress: () => this.running, action: { label: t('common.cancel'), run: () => this.stop() } });
       const { paths } = await rpc('mailboxes.export', { account_id: account.id, mailbox_id: box?.id ?? null, path });
-      const file = paths.length === 1 ? paths[0]!.split(/[\\/]/).at(-1)! : plural(paths.length, 'file');
-      toasts.show(paths.length === 0 ? 'There was no mail to export' : `Exported ${what} to ${file}`, { seconds: 10 });
+      const file = paths[0]?.split(/[\\/]/).at(-1);
+      toasts.show(paths.length === 0 ? t('transfer.thereWasNoMailToExport') : t('transfer.exportedWhatToCountFiles', { count: paths.length, what, file }), { seconds: 10 });
     } catch (x) {
       const e = RpcError.from(x);
-      if (e.kind === 'cancelled') toasts.show('Export stopped. Files that were complete have been kept.');
+      if (e.kind === 'cancelled') toasts.show(t('transfer.exportStoppedFilesThatWereComplete'));
       // By then its beginning may be long ago.
-      else toasts.error({ ...e, message: `Could not export ${what}. ${e.message}` });
+      else toasts.error({ ...e, message: t('transfer.couldNotExportWhatWhy', { what, why: engine(e.message) }) });
     } finally {
       this.running = null;
       quiet();

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // One filter: which mail it is for, with what it would find now, and what happens to that mail.
   import Form from '$lib/components/form/Form.svelte';
   import Select from '$lib/components/form/Select.svelte';
@@ -13,7 +16,7 @@
   import { discard, holdWhile } from '$lib/state/unsaved.svelte';
   import { isAddress } from '$lib/util/address';
   import { composing } from '$lib/util/events';
-  import { plural, rowDate } from '$lib/util/format';
+  import { listed, rowDate } from '$lib/util/format';
   import { build, megabytes, type Fields } from '$lib/util/query';
   import { actionsOf, addresses, deeds, filterFields, filterName, type Deeds } from '$lib/util/rule';
   import { topic } from '$lib/util/subject';
@@ -47,14 +50,14 @@
   /** What was asked last, with what came of it. It stays in sight until the next answer, but a mistake is one only in the query it was found in. */
   let answer = $state.raw<{ to: string; found: ThreadPage | null; failure: string | null } | null>(null);
   const question = $derived(JSON.stringify([query, account]));
-  const mistake = $derived(answer?.to === question ? (answer.found?.query_error ?? null) : null);
+  const mistake = $derived(answer?.to === question ? (answer.found?.query_error ? engine(answer.found.query_error) : null) : null);
   async function look(): Promise<void> {
     const to = question;
     const answered = (found: ThreadPage | null, failure: string | null) => { if (to === question) answer = { to, found, failure }; };
     try {
       answered(await rpc('threads.list', { view: { type: 'search', query, account_id: account }, offset: 0, limit: 3, preview: true }), null);
     } catch (e) {
-      answered(null, RpcError.from(e).message);
+      answered(null, engine(RpcError.from(e).message));
     }
   }
   let again = $state(0);
@@ -71,11 +74,11 @@
   const noSize = $derived(f.size.trim() !== '' && megabytes(f.size) === null);
   const gone = (id: number) => !app.mailboxById.has(id);
   const wrong = $derived({
-    query: noSize ? 'Enter the size as a number, for example 5 or 2.5.' : !query ? 'Fill in at least one of these fields. For all mail, enter in:anywhere as the words.' : mistake,
-    place: typeof d.place === 'number' && gone(d.place) ? 'This folder no longer exists. Choose where the mail goes instead.' : null,
-    labels: d.labels.some(gone) ? 'Remove the label that no longer exists.' : null,
-    deeds: result.actions.length > 0 || d.forward !== null ? null : stop ? 'Skipping the filters below is not enough on its own. Choose something else to do as well.' : 'Choose at least one thing to do.',
-    forward: d.forward === null ? null : addresses(d.forward).length === 0 ? 'Enter an address.' : (addresses(d.forward).filter((a) => !isAddress(a)).map((a) => `${a} is not a mail address.`)[0] ?? null),
+    query: noSize ? t('filters.enterTheSizeAsANumber') : !query ? t('filters.fillInAtLeastOneOf') : mistake,
+    place: typeof d.place === 'number' && gone(d.place) ? t('filters.thisFolderNoLongerExistsChoose') : null,
+    labels: d.labels.some(gone) ? t('filters.removeTheLabelThatNoLonger') : null,
+    deeds: result.actions.length > 0 || d.forward !== null ? null : stop ? t('filters.skippingTheFiltersBelowIsNot') : t('filters.chooseAtLeastOneThingTo'),
+    forward: d.forward === null ? null : addresses(d.forward).length === 0 ? t('filters.enterAnAddress') : (addresses(d.forward).filter((a) => !isAddress(a)).map((a) => t('filters.addressIsNotAMailAddress', { address: a }))[0] ?? null),
   });
 
   // ── Labels and folders ──
@@ -98,14 +101,14 @@
   }
   type Place = Deeds['place'];
   const folders = $derived(scope.map((a) => ({
-    label: scope.length > 1 ? `Folders in ${a.name}` : 'Folders',
+    label: scope.length > 1 ? t('filters.foldersInName', { name: a.name }) : t('filters.folders'),
     options: [...foldersOf(a.id, true).filter((m) => !m.role), ...(a.caps.multi_mailbox ? labelsOf(a.id, true) : [])].map((b): { value: Place; label: string } => ({ value: b.id, label: pathOf(b) })),
   })).filter((g) => g.options.length > 0));
   const places = $derived.by((): { value: Place; label: string }[] => {
-    const standard: { value: Place; label: string }[] = [{ value: 'inbox', label: 'To the inbox, as usual' }, { value: 'archive', label: 'To the archive, not to the inbox' }, { value: 'trash', label: 'To Trash' }];
+    const standard: { value: Place; label: string }[] = [{ value: 'inbox', label: t('filters.toTheInboxAsUsual') }, { value: 'archive', label: t('filters.toTheArchiveNotToThe') }, { value: 'trash', label: t('filters.toTrash') }];
     const elsewhere = typeof d.place === 'number' && !folders.some((g) => g.options.some((o) => o.value === d.place));
     const box = app.mailboxById.get(d.place as number);
-    return elsewhere ? [...standard, { value: d.place, label: box ? nameOf(box) : 'A folder that no longer exists' }] : standard;
+    return elsewhere ? [...standard, { value: d.place, label: box ? nameOf(box) : t('filters.aFolderThatNoLongerExists') }] : standard;
   });
   /** The button that opened the list of labels. */
   let picking = $state.raw<Element | null>(null);
@@ -118,7 +121,7 @@
     const before = start.actions.flatMap((a) => (a.type === 'forward' ? [a.to] : []));
     const added = addresses(d.forward ?? '').filter((a) => !before.includes(a));
     if (added.length && !(await dialogs.confirm({
-      title: `Forward mail to ${added.join(' and ')}?`, text: 'From now on a copy of every new message that matches goes there, without asking again. What has been sent cannot be taken back.', confirm: 'Forward it', danger: true,
+      title: t('filters.forwardMailToNames', { names: listed(added) }), text: t('filters.fromNowOnACopyOf'), confirm: t('filters.forwardIt'), danger: true,
     }))) return false;
     onsaved(await rpc('rules.save', $state.snapshot(result)));
     return true;
@@ -145,104 +148,106 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="editor" onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && !composing(e)) { e.preventDefault(); void cancel(); } }}>
-  <h2>{start.id ? 'Edit filter' : 'New filter'}</h2>
-  {#if start.server_note}<p class="note">{start.server_note}</p>{/if}
-  <Form label={start.id ? 'Edit filter' : 'New filter'} confirm={start.id ? 'Save' : 'Create filter'} bind:busy onsubmit={save} ondone={onclose} oncancel={cancel}>
+  <h2>{start.id ? t('filters.editFilter') : t('filters.newFilter')}</h2>
+  {#if start.server_note}<p class="note">{engine(start.server_note)}</p>{/if}
+  <Form label={start.id ? t('filters.editFilter') : t('filters.newFilter')} confirm={start.id ? t('common.save') : t('filters.createFilter')} bind:busy onsubmit={save} ondone={onclose} oncancel={cancel}>
     <section aria-labelledby="{id}-which">
-      <h3 id="{id}-which">Which mail</h3>
+      <h3 id="{id}-which">{t('filters.whichMail')}</h3>
       <div class="grid">
-        {@render text('from', 'From', 'A name, an address, or everything after the @. Separate several with OR.')}
-        {@render text('to', 'To')}
-        {@render text('subject', 'Subject')}
-        {@render text('words', 'Has the words')}
-        {@render text('without', "Doesn’t have")}
-        <label for="{id}-size">Size</label>
+        {@render text('from', t('filters.from'), t('filters.aNameAnAddressOrEverything'))}
+        {@render text('to', t('filters.to'))}
+        {@render text('subject', t('common.subject'))}
+        {@render text('words', t('filters.hasTheWords'))}
+        {@render text('without', t('filters.doesntHave'))}
+        <label for="{id}-size">{t('filters.size')}</label>
         <div class="line">
-          <Select label="Compare the size" value={f.sizeOp} options={[{ value: 'larger', label: 'larger than' }, { value: 'smaller', label: 'smaller than' }]} onchange={(v) => { f.sizeOp = v; typed = null; }} />
+          <Select label={t('filters.compareTheSize')} value={f.sizeOp} options={[{ value: 'larger', label: t('filters.largerThan') }, { value: 'smaller', label: t('filters.smallerThan') }]} onchange={(v) => { f.sizeOp = v; typed = null; }} />
           <!-- Not a field for numbers: that one hides what it does not understand, and turns at the wheel of the mouse. -->
           <input id="{id}-size" class="field size" inputmode="decimal" autocomplete="off" bind:value={() => f.size, (v) => { f.size = v; typed = null; }}
             aria-invalid={tried && culprit === 'size' ? 'true' : undefined} aria-describedby={tried && culprit === 'size' ? `${id}-wrong` : `${id}-mb`} /> <span id="{id}-mb">MB</span>
         </div>
         <span></span>
-        {@render tick('Has an attachment', f.attachment, (on) => { f.attachment = on; typed = null; })}
+        {@render tick(t('filters.hasAnAttachment'), f.attachment, (on) => { f.attachment = on; typed = null; })}
         {#if app.multi || (account !== null && app.accounts.length > 1)}
-          <label for="{id}-account">In the account</label>
-          <div><Select id="{id}-account" value={account ?? 0} options={[{ value: 0, label: 'All accounts' }, ...app.accounts.map((a) => ({ value: a.id, label: a.name }))]} onchange={(v) => choose(v || null)} /></div>
+          <label for="{id}-account">{t('filters.inTheAccount')}</label>
+          <div><Select id="{id}-account" value={account ?? 0} options={[{ value: 0, label: t('common.allAccounts') }, ...app.accounts.map((a) => ({ value: a.id, label: a.name }))]} onchange={(v) => choose(v || null)} /></div>
         {/if}
       </div>
-      <button type="button" class="link" aria-expanded={raw} aria-controls="{id}-query" onclick={() => (raw = !raw)}><Icon name={raw ? 'down' : 'right'} size={15} />Show as a search</button>
+      <button type="button" class="link" aria-expanded={raw} aria-controls="{id}-query" onclick={() => (raw = !raw)}><Icon name={raw ? 'down' : 'right'} size={15} />{t('filters.showAsASearch')}</button>
       <div id="{id}-query" hidden={!raw} class="raw">
-        <input class="field mono" aria-label="Search" bind:value={() => typed ?? build(f), (v) => { typed = v; f = filterFields(v); }} autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={tried && culprit === 'raw' ? 'true' : undefined} aria-describedby={tried && culprit === 'raw' ? `${id}-wrong` : `${id}-raw`} />
-        <small id="{id}-raw">Written as in the search box, for example <code>filename:pdf</code> or <code>-from:dana</code>. What has no field of its own appears under “Has the words”, and what begins with a minus under “Doesn’t have”.</small>
+        <input class="field mono" aria-label={t('common.search')} bind:value={() => typed ?? build(f), (v) => { typed = v; f = filterFields(v); }} autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={tried && culprit === 'raw' ? 'true' : undefined} aria-describedby={tried && culprit === 'raw' ? `${id}-wrong` : `${id}-raw`} />
+        <small id="{id}-raw"><T k="filters.writtenAsInTheSearchBox">{#snippet code(text: string)}<code>{text}</code>{/snippet}</T></small>
       </div>
       <div class="found">
         {#if wrong.query}
           <p id="{id}-wrong" class={{ error: tried || mistake }} role={tried || mistake ? 'alert' : undefined}>{wrong.query}</p>
         {:else if answer?.failure}
-          <p>Whether something here matches could not be checked. {answer.failure}</p>
+          <p>{t('filters.whetherSomethingHereMatchesCould', { why: answer.failure })}</p>
         {:else if answer?.found && !answer.found.query_error}
           {const found = $derived(answer.found)}
-          <p role="status">{found.total === 0 ? 'No conversation' : plural(found.total, 'conversation')} on this device {found.total > 1 ? 'match' : 'matches'}{found.total === 0 ? ' at the moment' : ''}{found.items.length < found.total ? ', for example' : ''}</p>
+          <p role="status">{found.total === 0 ? t('filters.noConversationOnThisDeviceMatches')
+            : found.items.length < found.total ? t('filters.countConversationsOnThisDeviceMatch', { count: found.total })
+            : t('filters.countConversationsOnThisDeviceMatch2', { count: found.total })}</p>
           {#if found.items.length}
-            <ul aria-label="Examples">
-              {#each found.items as t (t.id)}
-                <li><span class="who ellipsis">{t.people.map((p) => p.name).join(', ')}</span><span class="ellipsis">{topic(t.subject, t.encrypted)}</span><time class="num">{rowDate(t.date)}</time></li>
+            <ul aria-label={t('filters.examples')}>
+              {#each found.items as x (x.id)}
+                <li><span class="who ellipsis">{x.people.map((p) => (p.name === 'me' ? t('message.meAsSender') : p.name)).join(', ')}</span><span class="ellipsis">{topic(x.subject, x.encrypted)}</span><time class="num">{rowDate(x.date)}</time></li>
               {/each}
             </ul>
           {/if}
         {:else}
-          <p>Looking for mail that matches…</p>
+          <p>{t('filters.lookingForMailThatMatches')}</p>
         {/if}
       </div>
     </section>
 
     <section aria-labelledby="{id}-what">
-      <h3 id="{id}-what">What to do with it</h3>
+      <h3 id="{id}-what">{t('filters.whatToDoWithIt')}</h3>
       <div class="grid">
-        <label for="{id}-place">Where it goes</label>
+        <label for="{id}-place">{t('filters.whereItGoes')}</label>
         <div>
           <Select id="{id}-place" value={d.place} options={places} groups={folders} onchange={(v) => { d.place = v; const box = typeof v === 'number' && app.mailboxById.get(v); if (box) settle(box); }} />
-          {#if d.place === 'trash'}<small>It is deleted for good when the trash is emptied.</small>{/if}
+          {#if d.place === 'trash'}<small>{t('filters.itIsDeletedForGoodWhen')}</small>{/if}
           {#if tried && wrong.place}<small class="error" role="alert">{wrong.place}</small>{/if}
         </div>
-        <span id="{id}-labels">Labels</span>
+        <span id="{id}-labels">{t('action.labels')}</span>
         <div class="line wrap" role="group" aria-labelledby="{id}-labels">
           {#each d.labels as l (l)}
             {const box = $derived(app.mailboxById.get(l))}
             {#if box}<LabelChip mailbox={box} onremove={() => (d.labels = d.labels.filter((x) => x !== l))} />
-            {:else}<span class="gone">A label that no longer exists <button type="button" class="link" onclick={() => (d.labels = d.labels.filter((x) => x !== l))}>Remove</button></span>{/if}
+            {:else}<span class="gone">{t('filters.aLabelThatNoLongerExists')} <button type="button" class="link" onclick={() => (d.labels = d.labels.filter((x) => x !== l))}>{t('common.remove')}</button></span>{/if}
           {/each}
-          <button type="button" class="btn small" aria-haspopup="dialog" aria-expanded={picking !== null} onclick={(e) => (picking = picking ? null : e.currentTarget)}><Icon name="plus" size={15} />Add a label</button>
+          <button type="button" class="btn small" aria-haspopup="dialog" aria-expanded={picking !== null} onclick={(e) => (picking = picking ? null : e.currentTarget)}><Icon name="plus" size={15} />{t('filters.addALabel')}</button>
           {#if tried && wrong.labels}<small class="error all" role="alert">{wrong.labels}</small>{/if}
         </div>
-        <label for="{id}-tab">Inbox tab</label>
-        <div><Select id="{id}-tab" value={d.category} options={[{ value: '', label: 'Decided as usual' }, ...categories.map((c) => ({ value: c.id, label: c.label }))]} onchange={(v) => (d.category = v)} /></div>
+        <label for="{id}-tab">{t('filters.inboxTab')}</label>
+        <div><Select id="{id}-tab" value={d.category} options={[{ value: '', label: t('filters.decidedAsUsual') }, ...categories.map((c) => ({ value: c.id, label: c.label }))]} onchange={(v) => (d.category = v)} /></div>
         <span></span>
         <div class="ticks">
-          {@render tick('Mark it as read', d.read, (on) => (d.read = on))}
-          {@render tick('Star it', d.star, (on) => (d.star = on))}
-          {@render tick('Mark it as important', d.important, (on) => (d.important = on))}
-          {@render tick('Never treat it as spam', d.safe, (on) => (d.safe = on))}
-          {@render tick('Do not notify me', d.quiet, (on) => (d.quiet = on))}
-          {@render tick('Skip the filters below for it', stop, (on) => (stop = on))}
-          {@render tick('Forward it', d.forward !== null, (on) => (d.forward = on ? '' : null))}
+          {@render tick(t('filters.markItAsRead2'), d.read, (on) => (d.read = on))}
+          {@render tick(t('filters.starIt2'), d.star, (on) => (d.star = on))}
+          {@render tick(t('filters.markItAsImportant2'), d.important, (on) => (d.important = on))}
+          {@render tick(t('filters.neverTreatItAsSpam2'), d.safe, (on) => (d.safe = on))}
+          {@render tick(t('filters.doNotNotifyMe'), d.quiet, (on) => (d.quiet = on))}
+          {@render tick(t('filters.skipTheFiltersBelowForIt'), stop, (on) => (stop = on))}
+          {@render tick(t('filters.forwardIt'), d.forward !== null, (on) => (d.forward = on ? '' : null))}
         </div>
         {#if d.forward !== null}
-          <label for="{id}-forward">Forward to</label>
+          <label for="{id}-forward">{t('filters.forwardTo')}</label>
           <div>
             <input id="{id}-forward" class="field" type="text" inputmode="email" bind:value={d.forward} autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={tried && wrong.forward ? 'true' : undefined} aria-describedby="{id}-forward-note" {@attach (node) => { if (!node.value) node.focus(); }} />
-            {#if tried && wrong.forward}<small id="{id}-forward-note" class="error" role="alert">{wrong.forward}</small>{:else}<small id="{id}-forward-note">Separate several addresses with commas.</small>{/if}
+            {#if tried && wrong.forward}<small id="{id}-forward-note" class="error" role="alert">{wrong.forward}</small>{:else}<small id="{id}-forward-note">{t('filters.separateSeveralAddressesWithCommas')}</small>{/if}
           </div>
           <span></span>
-          <Notice icon="warning" tone="warn">A copy of every message that matches leaves your account, also password resets and private mail. People who break into an account set up such filters to keep reading along. Only forward mail if this was your own idea.</Notice>
+          <Notice icon="warning" tone="warn">{t('filters.aCopyOfEveryMessageThat')}</Notice>
         {/if}
         {#if tried && wrong.deeds}<span></span><p class="error" role="alert">{wrong.deeds}</p>{/if}
       </div>
     </section>
 
     <section class="grid">
-      <label for="{id}-name">Name</label>
-      <input id="{id}-name" class="field" bind:value={name} placeholder={query ? filterName(query) : 'Named after the mail it is for'} autocomplete="off" />
+      <label for="{id}-name">{t('common.name')}</label>
+      <input id="{id}-name" class="field" bind:value={name} placeholder={query ? filterName(query) : t('filters.namedAfterTheMailItIs')} autocomplete="off" />
     </section>
   </Form>
 </div>
@@ -264,7 +269,7 @@
   .tick { display: flex; align-items: baseline; gap: 9px; padding: 4px 0; }
   .tick input { position: relative; top: 2px; flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
   .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-  .link { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px 0 4px; margin-left: -4px; border-radius: 8px; color: var(--accent); font-weight: 600; }
+  .link { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding-block: 0; padding-inline: 4px 8px; margin-inline-start: -4px; border-radius: 8px; color: var(--accent); font-weight: 600; }
   .link:hover { background: var(--hover); }
   .raw { margin: 4px 0 8px; }
   .mono, code { font-family: var(--mono); font-size: 12.5px; }

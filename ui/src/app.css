@@ -152,7 +152,7 @@ svg { display: block; flex: none; }
 .field:focus { border-color: var(--accent); outline: 1px solid var(--accent); outline-offset: 0; }
 .field::placeholder { color: var(--text-3); }
 .field[aria-invalid='true'] { border-color: var(--danger); outline-color: var(--danger); }
-[type='search']::-webkit-search-cancel-button { appearance: none; width: 11px; height: 11px; margin-left: 6px; background: var(--text-2); mask: linear-gradient(45deg, transparent 43%, #000 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, #000 43% 57%, transparent 57%); }
+[type='search']::-webkit-search-cancel-button { appearance: none; width: 11px; height: 11px; margin-inline-start: 6px; background: var(--text-2); mask: linear-gradient(45deg, transparent 43%, #000 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, #000 43% 57%, transparent 57%); }
 
 /* The contrast themes of Windows take all backgrounds and shadows away. Colours that somebody chose stay, and what is chosen, or where the keyboard is, gets a line. */
 @media (forced-colors: active) {

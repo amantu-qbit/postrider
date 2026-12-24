@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // A password or passphrase, with a button to look at it.
   import Frame from './form/Frame.svelte';
   import Icon from './Icon.svelte';
@@ -26,14 +27,14 @@
       <!-- svelte-ignore a11y_autofocus -->
       <input {id} bind:this={field} bind:value class="field" type={visible ? 'text' : 'password'} {autocomplete} {autofocus} {disabled} spellcheck="false" autocapitalize="off" aria-invalid={error ? 'true' : undefined} aria-describedby={note} />
       <!-- The name stays the same: whether it is on is said by `aria-pressed`, and “Hide it, pressed” would say the opposite. -->
-      <button type="button" aria-label="Show what is typed" aria-pressed={visible} title={visible ? 'Hide' : 'Show'} onclick={() => (visible = !visible)}><Icon name={visible ? 'eyeoff' : 'eye'} size={18} /></button>
+      <button type="button" aria-label={t('app.showWhatIsTyped')} aria-pressed={visible} title={visible ? t('app.hide') : t('common.show')} onclick={() => (visible = !visible)}><Icon name={visible ? 'eyeoff' : 'eye'} size={18} /></button>
     </span>
   {/snippet}
 </Frame>
 
 <style>
   .box { position: relative; }
-  .field { padding-right: 42px; }
-  button { position: absolute; right: 4px; top: 4px; display: grid; place-items: center; width: 32px; height: 28px; border-radius: 7px; color: var(--text-3); }
+  .field { padding-inline-end: 42px; }
+  button { position: absolute; inset-inline-end: 4px; top: 4px; display: grid; place-items: center; width: 32px; height: 28px; border-radius: 7px; color: var(--text-3); }
   button:hover { background: var(--hover); }
 </style>

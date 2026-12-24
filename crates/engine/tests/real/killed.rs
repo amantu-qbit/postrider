@@ -50,6 +50,23 @@ impl Host for Disk {
     }
 }
 
+/// The engine with everything it keeps in this folder.
+pub async fn engine_in(tb: &Testbed, dir: &Path) -> Engine {
+    let options = EngineOptions {
+        data_dir: dir.join("data"),
+        opened_dir: dir.join("opened"),
+        downloads_dir: dir.join("downloads"),
+        resource_base: "pr-resource://localhost".into(),
+        platform: Platform::Linux,
+        version: "0.0.0-test".into(),
+        oauth_clients: Vec::new(),
+        extra_roots: std::fs::read(tb.ca_file()).unwrap(),
+    };
+    Engine::start(options, Arc::new(Disk(dir.join("key"))))
+        .await
+        .unwrap()
+}
+
 /// What the user does as long as the program runs. Everything they can see is a line.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "a part of the test below"]
@@ -63,19 +80,7 @@ async fn the_program() {
         name: me,
         ..tb.user("nobody")
     };
-    let options = EngineOptions {
-        data_dir: dir.join("data"),
-        opened_dir: dir.join("opened"),
-        downloads_dir: dir.join("downloads"),
-        resource_base: "pr-resource://localhost".into(),
-        platform: Platform::Linux,
-        version: "0.0.0-test".into(),
-        oauth_clients: Vec::new(),
-        extra_roots: std::fs::read(tb.ca_file()).unwrap(),
-    };
-    let e = Engine::start(options, Arc::new(Disk(dir.join("key"))))
-        .await
-        .unwrap();
+    let e = engine_in(&tb, &dir).await;
     let known = e.app_bootstrap(Empty {}).await.unwrap().accounts;
     let id = match known.first() {
         Some(a) => a.id,
@@ -130,7 +135,7 @@ fn pr_request(tb: &Testbed, me: &User) -> AddAccountReq {
     crate::desk::request(me, imap(tb, me))
 }
 
-async fn come_to_rest(e: &Engine) {
+pub async fn come_to_rest(e: &Engine) {
     use OutboxState::*;
     let start = Instant::now();
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
@@ -224,7 +229,7 @@ impl Drop for Run {
     }
 }
 
-fn words(lines: &[String], first: &str) -> BTreeSet<String> {
+pub fn words(lines: &[String], first: &str) -> BTreeSet<String> {
     let of = |l: &String| {
         let rest = l.strip_prefix(first)?.strip_prefix(' ')?;
         Some(rest.to_owned())

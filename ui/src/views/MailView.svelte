@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { along, language, t } from '$lib/i18n/i18n.svelte';
   import type { Target, ThreadRow as Row } from '$lib/ipc/client';
   import CategoryTabs from '$lib/components/CategoryTabs.svelte';
   import EmptyView from '$lib/components/EmptyView.svelte';
@@ -19,7 +21,6 @@
   import { prefs } from '$lib/state/prefs.svelte';
   import { INBOX, router, sameView } from '$lib/state/router.svelte';
   import { attempt, floating, selection } from '$lib/state/ui.svelte';
-  import { plural } from '$lib/util/format';
   import { quote } from '$lib/util/query';
   import { topic } from '$lib/util/subject';
   import { visible } from '$lib/util/visible';
@@ -75,7 +76,7 @@
     cursor.reveal = (i) => scroller?.reveal(i);
     return app.on((e) => {
       if (e.type === 'coverage_changed' && list.covers(e.account_id)) {
-        list.problem = e.error?.message ?? null;
+        list.problem = e.error ? engine(e.error.message) : null;
         void list.refresh();
       } else if ((e.type === 'threads_changed' && list.concerns(e)) || e.type === 'mailboxes_changed' || (e.type === 'outbox' && writing === 'outbox')) void list.refresh();
     });
@@ -115,19 +116,19 @@
     if (writing === 'drafts') {
       // One of another device is a message of its conversation as well.
       const theirs = draft_id === null;
-      return floating.openMenu(at, 'Draft', [
-        { label: 'Continue writing', icon: 'edit', run: () => composeRequests.open(theirs ? { type: 'foreign', thread_id: row.id } : { type: 'draft', draft_id }) },
-        ...(row.message_count > (theirs ? 1 : 0) ? [{ label: 'Open the conversation', icon: 'read' as const, run: () => router.openThread(row.id) }] : []),
+      return floating.openMenu(at, t('list.draft'), [
+        { label: t('list.continueWriting'), icon: 'edit', run: () => composeRequests.open(theirs ? { type: 'foreign', thread_id: row.id } : { type: 'draft', draft_id }) },
+        ...(row.message_count > (theirs ? 1 : 0) ? [{ label: t('list.openTheConversation'), icon: 'read' as const, run: () => router.openThread(row.id) }] : []),
         'separator',
-        { label: 'Discard draft', icon: 'trash', keys: '#', danger: true, run: () => void act({ type: 'trash' }, { type: 'threads', ids: [row.id], view }) },
+        { label: t('action.discardDraft'), icon: 'trash', keys: '#', danger: true, run: () => void act({ type: 'trash' }, { type: 'threads', ids: [row.id], view }) },
       ]);
     }
     if (writing === 'outbox' && outbox_id !== null) {
       const can = shared([outbox_id], app.outbox);
-      return floating.openMenu(at, 'Outgoing message', [
-        { label: 'Open', icon: 'read', run: () => openRow(row) },
+      return floating.openMenu(at, t('list.outgoingMessage'), [
+        { label: t('common.open'), icon: 'read', run: () => openRow(row) },
         ...can.map((c) => ({ label: c.label, icon: c.icon, run: () => void c.run([outbox_id]) })),
-        ...(can.includes(stop) ? [{ label: 'Cancel and edit', icon: 'edit' as const, run: () => void takeBack(outbox_id) }] : []),
+        ...(can.includes(stop) ? [{ label: t('list.cancelAndEdit'), icon: 'edit' as const, run: () => void takeBack(outbox_id) }] : []),
       ]);
     }
     const target = about(row);
@@ -138,28 +139,28 @@
     const run = (type: 'archive' | 'trash' | 'junk' | 'not_junk' | 'move_to_inbox' | 'mark_read' | 'mark_unread' | 'mute' | 'unmute' | 'delete_forever') => () => void act({ type }, target);
     const gone = isBin(role);
     const answer = (what: (c: ConversationHandle) => void) => () => { openRow(row); conversation.ask(what); };
-    floating.openMenu(at, 'Conversation', [
-      { label: 'Open', icon: 'read', run: () => openRow(row) },
+    floating.openMenu(at, t('list.conversation'), [
+      { label: t('common.open'), icon: 'read', run: () => openRow(row) },
       ...(rows.length === 1 && !selection.all && !gone && row.message_count > 0 ? [
-        { label: 'Reply', icon: 'reply' as const, run: answer((c) => c.reply(false)) },
-        { label: 'Reply to all', icon: 'replyall' as const, run: answer((c) => c.reply(true)) },
-        { label: 'Forward', icon: 'forward' as const, run: answer((c) => c.forward()) },
+        { label: t('action.reply'), icon: 'reply' as const, run: answer((c) => c.reply(false)) },
+        { label: t('action.replyToAll'), icon: 'replyall' as const, run: answer((c) => c.reply(true)) },
+        { label: t('action.forward'), icon: 'forward' as const, run: answer((c) => c.forward()) },
       ] : []),
       'separator',
       ...(gone
-        ? [{ label: role === 'junk' ? 'Not spam' : 'Move to Inbox', icon: 'restore' as const, run: run(role === 'junk' ? 'not_junk' : 'move_to_inbox') }, { label: 'Delete forever', icon: 'trash' as const, danger: true, run: run('delete_forever') }]
+        ? [{ label: role === 'junk' ? t('action.notSpam') : t('action.moveToInbox'), icon: 'restore' as const, run: run(role === 'junk' ? 'not_junk' : 'move_to_inbox') }, { label: t('action.deleteForever'), icon: 'trash' as const, danger: true, run: run('delete_forever') }]
         : [
-            selection.all || rows.some((r) => inInbox(r, view)) ? { label: 'Archive', icon: 'archive' as const, keys: 'E', run: run('archive') } : { label: 'Move to Inbox', icon: 'inbox' as const, run: run('move_to_inbox') },
-            { label: 'Delete', icon: 'trash' as const, keys: '#', run: run('trash') },
-            { label: 'Report spam', icon: 'junk' as const, keys: '!', run: run('junk') },
+            selection.all || rows.some((r) => inInbox(r, view)) ? { label: t('action.archive'), icon: 'archive' as const, keys: 'E', run: run('archive') } : { label: t('action.moveToInbox'), icon: 'inbox' as const, run: run('move_to_inbox') },
+            { label: t('common.delete'), icon: 'trash' as const, keys: '#', run: run('trash') },
+            { label: t('action.reportSpam'), icon: 'junk' as const, keys: '!', run: run('junk') },
           ]),
-      unread ? { label: 'Mark as read', icon: 'read', keys: 'Shift+I', run: run('mark_read') } : { label: 'Mark as unread', icon: 'unread', keys: 'Shift+U', run: run('mark_unread') },
+      unread ? { label: t('action.markAsRead'), icon: 'read', keys: 'Shift+I', run: run('mark_read') } : { label: t('action.markAsUnread'), icon: 'unread', keys: 'Shift+U', run: run('mark_unread') },
       'separator',
-      { label: 'Snooze', icon: 'snooze', keys: 'B', run: () => floating.openPicker({ kind: 'snooze', anchor: at, target }) },
-      { label: 'Move to', icon: 'move', keys: 'V', run: () => floating.openPicker({ kind: 'move', anchor: at, target }) },
-      { label: 'Labels', icon: 'label', keys: 'L', run: () => floating.openPicker({ kind: 'label', anchor: at, target }) },
-      row.muted ? { label: 'Unmute', icon: 'unmute', run: run('unmute') } : { label: 'Mute', icon: 'mute', keys: 'M', run: run('mute') },
-      ...(sender ? ['separator' as const, { label: `Find mail from ${visible(sender.name)}`, icon: 'search' as const, run: () => router.openView({ type: 'search', query: `from:${quote(sender.email)}`, account_id: null }) }] : []),
+      { label: t('action.snooze'), icon: 'snooze', keys: 'B', run: () => floating.openPicker({ kind: 'snooze', anchor: at, target }) },
+      { label: t('action.moveTo'), icon: 'move', keys: 'V', run: () => floating.openPicker({ kind: 'move', anchor: at, target }) },
+      { label: t('action.labels'), icon: 'label', keys: 'L', run: () => floating.openPicker({ kind: 'label', anchor: at, target }) },
+      row.muted ? { label: t('action.unmute'), icon: 'unmute', run: run('unmute') } : { label: t('action.mute'), icon: 'mute', keys: 'M', run: run('mute') },
+      ...(sender ? ['separator' as const, { label: t('list.findMailFromName', { name: visible(sender.name) }), icon: 'search' as const, run: () => router.openView({ type: 'search', query: `from:${quote(sender.email)}`, account_id: null }) }] : []),
     ]);
   }
   function drag(e: DragEvent, row: Row): void {
@@ -169,7 +170,7 @@
     const ghost = document.createElement('div');
     ghost.className = 'drag-ghost';
     const n = sizeOf(target);
-    ghost.textContent = n === 1 ? topic(row.subject, row.encrypted) : plural(n, 'conversation');
+    ghost.textContent = n === 1 ? topic(row.subject, row.encrypted) : t('list.countConversations2', { count: n });
     document.body.append(ghost);
     e.dataTransfer.setDragImage(ghost, 14, 18);
     setTimeout(() => ghost.remove());
@@ -181,7 +182,7 @@
     e.currentTarget.setPointerCapture(e.pointerId);
     const move = (m: PointerEvent) => {
       const r = grid.getBoundingClientRect();
-      const share = pane === 'right' ? (m.clientX - r.left) / r.width : (m.clientY - r.top) / r.height;
+      const share = pane === 'right' ? (language.rtl ? r.right - m.clientX : m.clientX - r.left) / r.width : (m.clientY - r.top) / r.height;
       prefs.set({ split: Math.round(Math.min(0.75, Math.max(0.25, share)) * 100) });
     };
     const bar = e.currentTarget;
@@ -218,13 +219,13 @@
   </section>
   {#if split}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
-    <div class="splitter" role="separator" aria-orientation={pane === 'right' ? 'vertical' : 'horizontal'} aria-label="Resize the list" aria-valuenow={prefs.value.split} aria-valuemin={25} aria-valuemax={75} tabindex="0" onpointerdown={resize}
-      onkeydown={(e) => { const by = { ArrowLeft: -2, ArrowUp: -2, ArrowRight: 2, ArrowDown: 2 }[e.key]; if (by) { e.preventDefault(); e.stopPropagation(); prefs.set({ split: Math.min(75, Math.max(25, prefs.value.split + by)) }); } }}></div>
+    <div class="splitter" role="separator" aria-orientation={pane === 'right' ? 'vertical' : 'horizontal'} aria-label={t('list.resizeTheList')} aria-valuenow={prefs.value.split} aria-valuemin={25} aria-valuemax={75} tabindex="0" onpointerdown={resize}
+      onkeydown={(e) => { const by = { ArrowLeft: -2, ArrowUp: -2, ArrowRight: 2, ArrowDown: 2 }[along(e.key)]; if (by) { e.preventDefault(); e.stopPropagation(); prefs.set({ split: Math.min(75, Math.max(25, prefs.value.split + by)) }); } }}></div>
   {/if}
   {#if open !== null}
-    <section class="pane" aria-label="Conversation">{#key open}{@render thread(open)}{/key}</section>
+    <section class="pane" aria-label={t('list.conversation')}>{#key open}{@render thread(open)}{/key}</section>
   {:else if split}
-    <section class="pane none"><p>{list.total > 0 ? 'Select a conversation to read it here.' : ''}</p></section>
+    <section class="pane none"><p>{list.total > 0 ? t('list.selectAConversationToReadIt') : ''}</p></section>
   {/if}
 </div>
 

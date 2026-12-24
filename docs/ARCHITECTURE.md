@@ -22,7 +22,7 @@ crates/net        TLS dialing, SASL, buffered protocol I/O, HTTP client
 crates/mime       parse, sanitise, render, build messages; invitations
 crates/crypto     vault, OpenPGP, S/MIME
 crates/store      encrypted SQLite, threads, search, operation queue, blobs
-crates/imap pop3 smtp sieve jmap graph ews   one protocol family each
+crates/imap pop3 smtp sieve jmap graph ews caldav   one protocol family each
 crates/discover   server settings from an address; OAuth
 crates/engine     account workers, queue, outbox, rules, snooze; implements `types::api::Api`
 apps/desktop      Tauri shell: window, tray, notifications, keychain, resource protocol
@@ -573,6 +573,53 @@ being answered or forwarded, and `{resource_base}/draft/<id>/…` only for the d
   to `dispatch`, events back, and serves `Engine::resource`.
 * `apps/bridge` offers the same as `POST /rpc/{method}` and a WebSocket at `/events`. It binds to
   127.0.0.1, demands a random token per start, checks Host and Origin, and is not part of releases.
+
+## Calendars
+
+The same idea as for mail: the store keeps what the server last said and what the user wants, and the interface
+sees one laid over the other. Everything works without a connection. The types are in
+`crates/types/src/calendar.rs`.
+
+**An event is a text.** Every event is stored as iCalendar, a series with its rule and its exceptions as one text and
+one version, as CalDAV has it. `pr_mime::calendar` is the only code that reads or changes it. A change touches the lines
+it is about; everything else, known to us or not, stays as it was. JMAP and Graph hand over and take an `EventData`
+instead, and write only the difference to what the server had.
+
+**Truth and intent.** A row has the text of the server with its version, and next to it the user's own if there is a
+change that has not arrived. There is one change per event, not a list of them: what counts is how it is to look in the
+end. It is sent with the version that it was made from (`If-Match`), so nothing that somebody else has written is ever
+overwritten unseen.
+
+* K1 A change is stored durably before the method returns, and is sent until the server has said yes or no.
+* K2 If the server has another version, both changes are laid over the one they have in common, line by line. If they
+  do not touch the same thing, the result is sent. If they do, both versions are kept, and the user chooses
+  (`EventConflict`). Until then the user's own shows, and is not lost whatever comes from the server.
+* K3 One that was changed elsewhere is not deleted by somebody who has not seen that. It comes back, with a word about it.
+* K4 A refusal takes the change back, and `EventFailed` says which one and why.
+* K5 An event is created under a name that is made before the first attempt, so that an answer that got lost does not
+  make two of it.
+
+**Repeating.** Only the part of a series that is on the screen is worked out, never stored. Each rule may take a bounded
+number of steps, whatever it says, and a page has at most 5 000 events. Rules without a count skip what lies before
+the range. Whole days are midnight UTC everywhere, as in invitations. Time zones are those of the IANA by name; one that
+nobody knows is read from its `VTIMEZONE`.
+
+**Where a password goes.** X1 holds here, too. The calendars of an account are looked for without signing in
+(`/.well-known/caldav`, SRV records, the table of providers). If they are at the server of the mail, one click is enough.
+If they are at another one, the interface names it and asks, even if it is in the table. A server may point
+to others below its own domain, because it knows the password anyway, but nowhere else. Google and Microsoft want a
+sign-in of their own for calendars. It is a second one, kept apart from that of the mail, asked for when somebody
+wants to see calendars and not before. Google does not let a program in with an app password.
+
+**Invitations** are answered by mail as before. An event that is in a calendar already, because the server has put it
+there, gets the answer in that place; otherwise it is added to the calendar the user has chosen, once per `UID`. Servers that
+answer by themselves (RFC 6638) are told that this has been done: `SCHEDULE-AGENT=CLIENT`, `sendResponse: false`.
+
+**Looking for news**: every five minutes while somebody uses the interface, every fifteen otherwise, after each change,
+and when the user asks. If the server has a version for a whole calendar (`getctag`), only those that differ are read.
+
+**Reminders** come from the events themselves (`VALARM`). One that was due while the program did not run is given as long
+as the event is not over. Those of hidden calendars are not.
 
 ## Budgets
 

@@ -2,6 +2,27 @@
 
 What is new for people who use Postrider. `release.yml` shows the part about a version with its release.
 
+## 0.2.0
+
+**New**
+
+- **Calendar.** Your calendars next to your mail, in both directions: CalDAV, Google, Microsoft 365 and JMAP. Day, week,
+  month and agenda, repeating events, reminders, and invitations that go into the calendar when you accept.
+- **Fifteen more languages:** Arabic, Chinese (Simplified), Dutch, French, German, Hindi, Indonesian, Italian, Japanese,
+  Korean, Polish, Portuguese (Brazil), Russian, Spanish and Turkish. Postrider speaks the language of your system, or the
+  one you choose under *Settings → General*. The translations were made with AI and no native speaker has checked them:
+  [corrections are welcome](https://github.com/amantu-qbit/postrider/blob/main/docs/TRANSLATING.md).
+
+**Better**
+
+- A draft that was changed on another device while it is open here is never replaced without asking.
+- One recipient, server or account in trouble does not hold up other messages that wait to be sent.
+- Filters notice when another device has arranged them, and when they would forward mail to an address you never entered.
+
+**Not there yet**
+
+- Inviting guests to your own events, and contacts from the server.
+
 ## 0.1.0
 
 The first version. It works, but it is young: keep another way to your mail for now, and

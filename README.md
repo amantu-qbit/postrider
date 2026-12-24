@@ -91,6 +91,22 @@ Keyboard shortcuts for almost everything, drag and drop, and a dark mode.
 
 </td>
 </tr>
+<tr>
+<td valign="top">
+
+### 📅 Your calendar, too
+
+Day, week, month and agenda, synced in both directions. Accept an invitation, and it is in your calendar.
+
+</td>
+<td valign="top">
+
+### 🌍 In your language
+
+English and fifteen others, from Arabic to Turkish. [Help to improve them](docs/TRANSLATING.md).
+
+</td>
+</tr>
 </table>
 
 <div align="center">
@@ -112,6 +128,7 @@ Keyboard shortcuts for almost everything, drag and drop, and a dark mode.
 |:--|:--|
 | **Receiving** | IMAP · POP3 · JMAP · Microsoft Graph · Exchange Web Services |
 | **Sending** | SMTP · JMAP · Microsoft Graph · Exchange Web Services |
+| **Calendars** | CalDAV · Google · Microsoft 365 · JMAP |
 | **Filters on the server** | ManageSieve · JMAP · Google · Microsoft 365 · Exchange |
 | **Signing in** | Password · app password · browser (OAuth) |
 
@@ -122,8 +139,8 @@ Google and Microsoft accounts need a short preparation: see [**Setting up accoun
 This is an early version. The most important gaps:
 
 - It is tested against real mail servers (Dovecot, Postfix, Stalwart), but not yet with the big providers.
-- Calendars and contacts are not synced. Invitations can be answered.
-- The interface is in English only.
+- Contacts are not synced. Calendars are, but you cannot invite guests to your own events yet.
+- The translations were made with AI, and no native speaker has checked them yet.
 
 The [full list](docs/DEVELOPING.md#known-gaps) is in the documentation. Found something else?
 [Open an issue](https://github.com/amantu-qbit/postrider/issues).

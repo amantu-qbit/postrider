@@ -237,3 +237,28 @@ fn the_answer_to_a_secret_message_does_not_give_it_away() {
         assert!(!raw.contains(SECRET) && !raw.contains("Our plan"), "{raw}");
     });
 }
+
+/// Every hidden recipient gets a copy that is as large as the others, and the user looks at a window that does
+/// not close.
+#[test]
+fn a_silent_server_is_asked_about_a_large_secret_once_and_not_for_every_copy() {
+    run(async {
+        let (ann, bob) = (Friend::new(ANN).await, Friend::new(BOB).await);
+        let b = hasty(FakeServer::new(Style::Folders)).await;
+        key_for(&b.session, b.id).await;
+        know(&b, &ann.key).await;
+        know(&b, &bob.key).await;
+        let mut d = secret(&b, &[ANN], &[BOB]).await;
+        // Nothing makes this smaller.
+        let noise = (0..500_000).map(|_| format!("{:08x}", rand::random::<u32>()));
+        d.html = format!("<div>{}</div>", noise.collect::<Vec<_>>().join(" "));
+        for _ in 0..4 {
+            let silent = Fault::Hold(Arc::new(Notify::new()));
+            b.server.fault(Call::Ready, silent);
+        }
+        send(&b.session, request(d)).await.unwrap();
+        assert_eq!(b.server.count(Call::Ready), 1);
+        until_submitted(&b, 2).await;
+        assert!(b.server.submitted().iter().all(|s| s.raw.len() > 3_000_000));
+    });
+}

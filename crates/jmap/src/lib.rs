@@ -37,6 +37,7 @@
 mod append;
 mod backfill;
 mod blob;
+mod calendar;
 mod client;
 mod content;
 mod dates;
@@ -67,4 +68,5 @@ mod watch;
 mod websocket;
 mod wire;
 
+pub use calendar::JmapCalendars;
 pub use provider::JmapProvider;

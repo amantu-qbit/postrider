@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // One conversation: its messages, the answers that were begun, and what can be done with it. Made anew for
   // each one that is opened. It hears of changes at any time, and may be closed while an answer is on its way.
   import { rpc, RpcError, type Action, type Mailbox, type Message, type ThreadDetail } from '$lib/ipc/client';
@@ -23,7 +26,6 @@
   import { router } from '$lib/state/router.svelte';
   import { floating, toasts } from '$lib/state/ui.svelte';
   import { whenSeen } from '$lib/util/anchor';
-  import { count } from '$lib/util/format';
   import { laterWord } from '$lib/util/invite';
   import { printMessages } from '$lib/util/print';
   import { quote } from '$lib/util/query';
@@ -284,19 +286,19 @@
     const d = detail;
     const anchor = e.currentTarget as Element;
     const items: MenuItem[] = [
-      ...(tight && !gone ? [{ label: 'Report spam', icon: 'junk' as const, keys: '!', run: () => void act({ type: 'junk' }) }] : []),
+      ...(tight && !gone ? [{ label: t('action.reportSpam'), icon: 'junk' as const, keys: '!', run: () => void act({ type: 'junk' }) }] : []),
       ...(tight ? [
-        ...(d.snoozed_until ? [{ label: 'Unsnooze', icon: 'inbox' as const, run: () => void act({ type: 'unsnooze' }) }] : gone ? [] : [{ label: 'Snooze', icon: 'snooze' as const, keys: 'B', run: pick('snooze', anchor) }]),
-        { label: 'Move to', icon: 'move' as const, keys: 'V', run: pick('move', anchor) }, { label: 'Labels', icon: 'label' as const, keys: 'L', run: pick('label', anchor) }, 'separator' as const,
+        ...(d.snoozed_until ? [{ label: t('action.unsnooze'), icon: 'inbox' as const, run: () => void act({ type: 'unsnooze' }) }] : gone ? [] : [{ label: t('action.snooze'), icon: 'snooze' as const, keys: 'B', run: pick('snooze', anchor) }]),
+        { label: t('action.moveTo'), icon: 'move' as const, keys: 'V', run: pick('move', anchor) }, { label: t('action.labels'), icon: 'label' as const, keys: 'L', run: pick('label', anchor) }, 'separator' as const,
       ] : []),
-      { label: d.starred ? 'Remove star' : 'Add star', icon: 'star', keys: 'S', run: () => void act({ type: d.starred ? 'unstar' : 'star' }, undefined, { quiet: true }) },
-      { label: d.important ? 'Mark as not important' : 'Mark as important', icon: 'important', keys: d.important ? '−' : '+', run: () => void act({ type: d.important ? 'not_important' : 'important' }) },
-      { label: d.muted ? 'Unmute' : 'Mute', icon: d.muted ? 'unmute' : 'mute', keys: 'M', run: () => void act({ type: d.muted ? 'unmute' : 'mute' }) },
+      { label: d.starred ? t('action.removeStar') : t('action.addStar'), icon: 'star', keys: 'S', run: () => void act({ type: d.starred ? 'unstar' : 'star' }, undefined, { quiet: true }) },
+      { label: d.important ? t('action.markAsNotImportant') : t('action.markAsImportant'), icon: 'important', keys: d.important ? '−' : '+', run: () => void act({ type: d.important ? 'not_important' : 'important' }) },
+      { label: d.muted ? t('action.unmute') : t('action.mute'), icon: d.muted ? 'unmute' : 'mute', keys: 'M', run: () => void act({ type: d.muted ? 'unmute' : 'mute' }) },
       'separator',
-      ...(newest && !newest.outgoing ? [{ label: 'Filter mail like this', icon: 'filter' as const, run: () => { drafted.query = `from:${quote(newest.from.email)}`; router.settings('filters'); } }] : []),
-      { label: 'Print all', icon: 'print', run: () => print(messages) },
+      ...(newest && !newest.outgoing ? [{ label: t('action.filterMailLikeThis'), icon: 'filter' as const, run: () => { drafted.query = `from:${quote(newest.from.email)}`; router.settings('filters'); } }] : []),
+      { label: t('action.printAll'), icon: 'print', run: () => print(messages) },
     ];
-    floating.openMenu(anchor, 'More', items);
+    floating.openMenu(anchor, t('common.more'), items);
   }
 </script>
 
@@ -307,57 +309,57 @@
 {#snippet tools()}
   <span class="sep"></span>
   {#if gone}
-    <IconButton icon="restore" label={spam ? 'Not spam' : 'Move to Inbox'} onclick={() => act({ type: spam ? 'not_junk' : 'move_to_inbox' })} />
-    <IconButton icon="trash" label="Delete forever" keys="#" onclick={() => act({ type: 'delete_forever' })} />
+    <IconButton icon="restore" label={spam ? t('action.notSpam') : t('action.moveToInbox')} onclick={() => act({ type: spam ? 'not_junk' : 'move_to_inbox' })} />
+    <IconButton icon="trash" label={t('action.deleteForever')} keys="#" onclick={() => act({ type: 'delete_forever' })} />
   {:else}
-    {#if inInbox || detail === null}<IconButton icon="archive" label="Archive" keys="E" onclick={() => act({ type: 'archive' })} />{:else}<IconButton icon="inbox" label="Move to Inbox" onclick={() => act({ type: 'move_to_inbox' })} />{/if}
-    {#if !tight}<IconButton icon="junk" label="Report spam" keys="!" onclick={() => act({ type: 'junk' })} />{/if}
-    <IconButton icon="trash" label="Delete" keys="#" onclick={() => act({ type: 'trash' })} />
+    {#if inInbox || detail === null}<IconButton icon="archive" label={t('action.archive')} keys="E" onclick={() => act({ type: 'archive' })} />{:else}<IconButton icon="inbox" label={t('action.moveToInbox')} onclick={() => act({ type: 'move_to_inbox' })} />{/if}
+    {#if !tight}<IconButton icon="junk" label={t('action.reportSpam')} keys="!" onclick={() => act({ type: 'junk' })} />{/if}
+    <IconButton icon="trash" label={t('common.delete')} keys="#" onclick={() => act({ type: 'trash' })} />
   {/if}
   {#if !tight}<span class="sep"></span>{/if}
-  <IconButton icon="unread" label="Mark as unread" keys="Shift+U" onclick={() => act({ type: 'mark_unread' }, undefined, { quiet: true })} />
+  <IconButton icon="unread" label={t('action.markAsUnread')} keys="Shift+U" onclick={() => act({ type: 'mark_unread' }, undefined, { quiet: true })} />
   {#if !tight}
-    {#if detail?.snoozed_until}<IconButton icon="inbox" label="Unsnooze" onclick={() => act({ type: 'unsnooze' })} />{:else if !gone}<span data-picker-anchor="snooze"><IconButton icon="snooze" label="Snooze" keys="B" onclick={(e) => pick('snooze', e.currentTarget)()} /></span>{/if}
-    <span data-picker-anchor="move"><IconButton icon="move" label="Move to" keys="V" onclick={(e) => pick('move', e.currentTarget)()} /></span>
-    <span data-picker-anchor="label"><IconButton icon="label" label="Labels" keys="L" onclick={(e) => pick('label', e.currentTarget)()} /></span>
-    <IconButton icon="more" label="More" onclick={more} />
+    {#if detail?.snoozed_until}<IconButton icon="inbox" label={t('action.unsnooze')} onclick={() => act({ type: 'unsnooze' })} />{:else if !gone}<span data-picker-anchor="snooze"><IconButton icon="snooze" label={t('action.snooze')} keys="B" onclick={(e) => pick('snooze', e.currentTarget)()} /></span>{/if}
+    <span data-picker-anchor="move"><IconButton icon="move" label={t('action.moveTo')} keys="V" onclick={(e) => pick('move', e.currentTarget)()} /></span>
+    <span data-picker-anchor="label"><IconButton icon="label" label={t('action.labels')} keys="L" onclick={(e) => pick('label', e.currentTarget)()} /></span>
+    <IconButton icon="more" label={t('common.more')} onclick={more} />
   {:else}
-    <span data-picker-anchor><IconButton icon="more" label="More" onclick={more} /></span>
+    <span data-picker-anchor><IconButton icon="more" label={t('common.more')} onclick={more} /></span>
   {/if}
 {/snippet}
 
 <div class="thread" bind:clientWidth={width}>
-  <div class="bar" role="toolbar" aria-label="Conversation">
-    <IconButton icon={beside ? 'close' : 'back'} label={beside ? 'Close' : 'Back to the list'} keys="U" onclick={() => router.openThread(null)} />
+  <div class="bar" role="toolbar" aria-label={t('message.conversation')}>
+    <IconButton icon={beside ? 'close' : 'back'} label={beside ? t('common.close') : t('message.backToTheList')} keys="U" onclick={() => router.openThread(null)} />
     {#if detail === null ? !failure : newest}{@render tools()}{/if}
     {#if place >= 0 && !beside}
-      <span class="end num">{#if position >= 0 && !tight}{count(position + 1)} of {count(list.total)}{/if}</span>
+      <span class="end num">{#if position >= 0 && !tight}{t('message.positionInList', { position: position + 1, total: list.total })}{/if}</span>
       <span data-steps>
-        <IconButton icon="left" label="Newer" keys="K" disabled={!newer} onclick={() => handle.go(-1)} />
-        <IconButton icon="right" label="Older" keys="J" disabled={!older} onclick={() => handle.go(1)} />
+        <IconButton icon="left" label={t('message.newer')} keys="K" disabled={!newer} onclick={() => handle.go(-1)} />
+        <IconButton icon="right" label={t('message.older')} keys="J" disabled={!older} onclick={() => handle.go(1)} />
       </span>
     {/if}
   </div>
 
   <div bind:this={scroller} class="scroll body">
     {#if detail}
-      {#if failure}<div class="stale"><Notice icon="offline" tone="warn"><b>This may be out of date.</b> {failure.message}{#snippet actions()}<button type="button" onclick={load}>Try again</button>{/snippet}</Notice></div>{/if}
+      {#if failure}<div class="stale"><Notice icon="offline" tone="warn"><b>{t('message.thisMayBeOutOfDate')}</b> {engine(failure.message)}{#snippet actions()}<button type="button" onclick={load}>{t('common.tryAgain')}</button>{/snippet}</Notice></div>{/if}
       <div class="title">
         <h1 bind:this={heading} tabindex="-1" class="selectable" dir="auto">{visible(name)}</h1>
         {#each labels as l (l.id)}
           {const remove = $derived(without(l))}
           <LabelChip mailbox={l} onremove={remove ? () => act(remove) : undefined} />
         {/each}
-        {#if detail.muted}<span class="state"><Icon name="mute" size={13} />Muted</span>{/if}
+        {#if detail.muted}<span class="state"><Icon name="mute" size={13} />{t('message.muted')}</span>{/if}
         <span class="tools">
-          {#if messages.length > 1}<IconButton small icon={all ? 'up' : 'down'} label={all ? 'Collapse all' : 'Expand all'} onclick={() => handle.expand(!all)} />{/if}
-          <IconButton small icon="print" label="Print all" onclick={() => print(messages)} />
+          {#if messages.length > 1}<IconButton small icon={all ? 'up' : 'down'} label={all ? t('message.collapseAll') : t('message.expandAll')} onclick={() => handle.expand(!all)} />{/if}
+          <IconButton small icon="print" label={t('action.printAll')} onclick={() => print(messages)} />
         </span>
       </div>
 
       {#each messages as m, i (m.id)}
         {#if fold && i === fold.from}
-          <button type="button" class="fold" onclick={() => (unfolded = true)}><span class="num">{fold.to - fold.from + 1}</span> older messages</button>
+          <button type="button" class="fold" onclick={() => (unfolded = true)}><T k="message.countOlderMessages" values={{ count: fold.to - fold.from + 1 }}>{#snippet num(text: string)}<span class="num">{text}</span>{/snippet}</T></button>
         {:else if !fold || i < fold.from || i > fold.to}
           <MessageCard message={m} expanded={expanded.has(m.id)} current={current === m.id} title={subject} soon={unseen.has(m.id)} later={laterWord(m, messages)} onshow={(to) => goTo(to, 'start')} ontoggle={() => { if (!expanded.delete(m.id)) open(m); }} onread={(b) => { inner.set(m.id, b.subject); if (b.images_loaded) pictured.add(m.id); else pictured.delete(m.id); }}
             onreply={(everybody) => reply(m, everybody)} onforward={(as_attachment) => forward(m, as_attachment)} onsource={() => (source = m.id)} onprint={() => print([m])} />
@@ -371,21 +373,21 @@
       {:else}
         {#if newest}
           <div class="next">
-            <button type="button" class="btn" onclick={() => reply(newest, false)}><Icon name="reply" size={17} />Reply</button>
-            {#if manyToAnswer(newest)}<button type="button" class="btn" onclick={() => reply(newest, true)}><Icon name="replyall" size={17} />Reply to all</button>{/if}
-            <button type="button" class="btn" onclick={() => forward(newest)}><Icon name="forward" size={17} />Forward</button>
+            <button type="button" class="btn" onclick={() => reply(newest, false)}><Icon name="reply" size={17} />{t('action.reply')}</button>
+            {#if manyToAnswer(newest)}<button type="button" class="btn" onclick={() => reply(newest, true)}><Icon name="replyall" size={17} />{t('action.replyToAll')}</button>{/if}
+            <button type="button" class="btn" onclick={() => forward(newest)}><Icon name="forward" size={17} />{t('action.forward')}</button>
           </div>
         {/if}
       {/each}
     {:else if failure}
-      <div class="lost"><h2>{failure.kind === 'not_found' ? 'This conversation is gone' : 'This conversation could not be opened'}</h2><p>{failure.kind === 'not_found' ? 'It was deleted or moved on another device.' : failure.message}</p>
-        <button type="button" class="btn" onclick={() => (failure?.kind === 'not_found' ? router.openThread(null) : load())}>{failure.kind === 'not_found' ? 'Back to the list' : 'Try again'}</button></div>
+      <div class="lost"><h2>{failure.kind === 'not_found' ? t('message.thisConversationIsGone') : t('message.thisConversationCouldNotBeOpened')}</h2><p>{failure.kind === 'not_found' ? t('message.itWasDeletedOrMovedOn') : failure.message}</p>
+        <button type="button" class="btn" onclick={() => (failure?.kind === 'not_found' ? router.openThread(null) : load())}>{failure.kind === 'not_found' ? t('message.backToTheList') : t('common.tryAgain')}</button></div>
     {:else}
-      <div class="waiting" role="status"><span class="visually-hidden">Loading the conversation</span><i style="width:46%"></i><i style="width:88%"></i><i style="width:72%"></i></div>
+      <div class="waiting" role="status"><span class="visually-hidden">{t('message.loadingTheConversation')}</span><i style="width:46%"></i><i style="width:88%"></i><i style="width:72%"></i></div>
     {/if}
   </div>
   <div class={['news', { above }]} role="status">
-    {#if news[0]}<button type="button" onclick={handle.news}><Icon name={above ? 'up' : 'down'} size={16} /><span>{news.length > 1 ? `${count(news.length)} new messages` : `New message from ${briefly(news[0].from)}`}</span></button>{/if}
+    {#if news[0]}<button type="button" onclick={handle.news}><Icon name={above ? 'up' : 'down'} size={16} /><span>{news.length > 1 ? t('message.countNewMessages', { count: news.length }) : t('message.newMessageFromName', { name: briefly(news[0].from) })}</span></button>{/if}
   </div>
 </div>
 {#if source !== null}<SourceDialog message_id={source} onclose={() => (source = null)} />{/if}
@@ -393,27 +395,27 @@
 <style>
   /* What is in it goes by its width, and not by that of the window. */
   .thread { container: conversation / inline-size; position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--surface); }
-  .bar { display: flex; align-items: center; gap: 2px; flex: none; height: 48px; padding: 0 12px 0 10px; border-bottom: 1px solid var(--line); }
+  .bar { display: flex; align-items: center; gap: 2px; flex: none; height: 48px; padding-block: 0; padding-inline: 10px 12px; border-bottom: 1px solid var(--line); }
   .sep { width: 1px; height: 20px; margin: 0 6px; background: var(--line); }
-  .end { margin-left: auto; padding-right: 8px; font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
+  .end { margin-inline-start: auto; padding-inline-end: 8px; font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
   .body { --space-below: 48px; flex: 1; min-height: 0; padding: 0 24px var(--space-below); scrollbar-gutter: stable; }
   /* The buttons of an answer stay at the bottom, so whatever is scrolled to has to stop above them. */
   .body:has(.answer) { scroll-padding-bottom: 112px; }
-  .stale { padding: 12px 0 0 54px; margin-bottom: -12px; }
-  .title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 18px 0 10px 54px; }
+  .stale { padding-block: 12px 0; padding-inline: 54px 0; margin-bottom: -12px; }
+  .title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding-block: 18px 10px; padding-inline: 54px 0; }
   h1 { min-width: 0; font-size: 21px; font-weight: 550; line-height: 1.3; letter-spacing: -0.012em; overflow-wrap: anywhere; }
   h1:focus { outline: none; }
   .state { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-3); }
-  .tools { display: flex; margin-left: auto; }
+  .tools { display: flex; margin-inline-start: auto; }
   .fold { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; border-bottom: 1px solid var(--line); color: var(--text-2); }
   .fold:hover { background: var(--hover); }
-  .fold span { display: grid; place-items: center; width: 34px; height: 34px; margin-left: 3px; margin-right: 2px; border-radius: 50%; background: var(--sunken); font-weight: 600; }
-  .next { display: flex; flex-wrap: wrap; gap: 10px; padding: 20px 0 0 54px; }
-  .answer { padding: 18px 0 0 54px; }
+  .fold span { display: grid; place-items: center; width: 34px; height: 34px; margin-inline-start: 3px; margin-inline-end: 2px; border-radius: 50%; background: var(--sunken); font-weight: 600; }
+  .next { display: flex; flex-wrap: wrap; gap: 10px; padding-block: 20px 0; padding-inline: 54px 0; }
+  .answer { padding-block: 18px 0; padding-inline: 54px 0; }
   .news { position: absolute; z-index: 4; inset: auto 16px 16px; display: grid; justify-items: center; pointer-events: none; }
   .news.above { inset: 58px 16px auto; }
   .news button {
-    display: flex; align-items: center; gap: 6px; max-width: 100%; height: 34px; padding: 0 16px 0 10px; border-radius: 17px; background: var(--accent); color: var(--on-accent);
+    display: flex; align-items: center; gap: 6px; max-width: 100%; height: 34px; padding-block: 0; padding-inline: 10px 16px; border-radius: 17px; background: var(--accent); color: var(--on-accent);
     font-size: 13px; font-weight: 550; box-shadow: var(--shadow-2); pointer-events: auto; animation: appear 0.16s 0.12s both;
   }
   .news button:hover { background: var(--accent-hover, var(--accent)); }
@@ -422,13 +424,13 @@
   .lost h2 { font-size: 17px; font-weight: 600; }
   .lost p { margin-bottom: 8px; color: var(--text-2); }
   /* Most answers come before anyone could see this. */
-  .waiting { display: grid; gap: 14px; padding: 28px 0 0 54px; animation: appear 0.2s 0.25s both; }
+  .waiting { display: grid; gap: 14px; padding-block: 28px 0; padding-inline: 54px 0; animation: appear 0.2s 0.25s both; }
   .waiting i { height: 11px; border-radius: 6px; background: var(--sunken); }
   @keyframes appear { from { opacity: 0; } }
   @container conversation (max-width: 600px) {
     .bar { padding: 0 4px; }
     .body { --space-below: 32px; padding-inline: 14px; }
-    .title, .next, .answer, .stale, .waiting { padding-left: 0; }
+    .title, .next, .answer, .stale, .waiting { padding-inline-start: 0; }
     .title { padding: 14px 0 6px; }
     h1 { flex: 1 1 100%; font-size: 19px; }
   }

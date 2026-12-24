@@ -1,13 +1,13 @@
-//! Two devices and one mailbox, and everything at once: both change, begin and throw away drafts, the connection comes
-//! and goes, and each of them can lose its power at any moment. In the end every version that nobody has replaced or
-//! thrown away is on the server, and nothing else.
+//! Two devices and one mailbox, and everything at once: both change, begin and throw away drafts, another program does
+//! the same on the server, the connection comes and goes, and each of them can lose its power at any moment. In the
+//! end every version that nobody has replaced or thrown away is on the server, and nothing else.
 
 use crate::testing::Bench;
 use crate::testing::server::{Call, FakeServer, Fault, Style};
 use crate::writing::testing::{blank, raw_of, shared, up_to_date};
 use crate::writing::{draft_discard, draft_get, draft_save, drafts};
 use pr_types::api::{ComposeFrom, ComposeReq, Draft, DraftRef, SaveDraftReq};
-use pr_types::{Error, ErrorKind, MailboxRole, MessageId, Result};
+use pr_types::{ErrorKind, Flags, MailboxRole, MessageId, Result};
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 use tokio::runtime::Runtime;
@@ -131,6 +131,8 @@ struct World {
     /// Nobody can tell, because the power went at that moment.
     doubtful: BTreeSet<usize>,
     next: usize,
+    /// How often another program has done something.
+    others: usize,
     log: Vec<String>,
 }
 
@@ -165,6 +167,7 @@ impl World {
             live: BTreeSet::new(),
             doubtful: BTreeSet::new(),
             next: 0,
+            others: 0,
             log: Vec::new(),
         }
     }
@@ -180,11 +183,11 @@ impl World {
             tokio::time::sleep(Duration::from_micros(self.dice.below(8000) as u64)).await;
             self.log.push("   the power is gone".into());
             self.devices[on].computer.cut();
-            // If it comes to an answer, that one also says when it was cut short, or not even why it was.
+            // If it comes to an answer, that one also says when it was cut short. Work that was thrown away in the
+            // middle says so as a mistake; nobody is there any more to read it.
             let answer = work.await.ok();
             self.devices[on].restart().await;
-            let is_cut = |e: &Error| matches!(e.kind, ErrorKind::Cancelled | ErrorKind::Internal);
-            return answer.filter(|a| !a.as_ref().is_err_and(is_cut));
+            return answer.filter(|a| !matches!(a, Err(e) if matches!(e.kind, ErrorKind::Cancelled | ErrorKind::Internal)));
         }
         Some(work.await.unwrap())
     }
@@ -315,13 +318,61 @@ impl World {
         }
     }
 
+    /// Another program sends one of the drafts on the server, throws it away or goes on with it.
+    fn other_program(&mut self) {
+        let all = self.server.messages("Drafts");
+        if all.is_empty() {
+            return;
+        }
+        let m = &all[self.dice.below(all.len())];
+        let raw = raw_of(&self.server, m).replace("=\r\n", "");
+        let n = version(&raw);
+        // If a device has not heard yet that its copy has arrived, it may put it there once more.
+        self.live.remove(&n);
+        self.doubtful.insert(n);
+        self.others += 1;
+        let done = match self.dice.below(5) {
+            0 => {
+                self.server.delete(m.id);
+                "deletes it".into()
+            }
+            1 => {
+                self.server.move_to(m.id, "Trash");
+                "throws it away".into()
+            }
+            2 => {
+                self.server.move_to(m.id, "Sent");
+                "sends it".into()
+            }
+            what => {
+                let next = self.next;
+                self.next += 1;
+                // Without another name, only the size tells that this is another message.
+                let longer = format!("Version {next}. {}", ".".repeat(next));
+                let mut new = raw.replace(&format!("Version {n}."), &longer);
+                if what == 3 {
+                    let id = m.message_id.as_deref().unwrap();
+                    new = new.replace(id, &format!("{next}@phone.example"));
+                }
+                let id = self.server.deliver("Drafts", new);
+                let flags = Flags::DRAFT | Flags::SEEN;
+                self.server.flag(id, flags, Flags::empty());
+                self.server.delete(m.id);
+                self.live.insert(next);
+                format!("makes version {next} of it, also a new name: {}", what == 3)
+            }
+        };
+        self.log
+            .push(format!("another program has version {n}, and {done}"));
+    }
+
     async fn step(&mut self) {
         let on = self.dice.below(2);
         // More than two that disappear at the same time would be taken for a mistake of the server.
         let dice = if self.live.len() > 2 {
             18
         } else {
-            self.dice.below(26)
+            self.dice.below(29)
         };
         match dice {
             0..=3 if self.live.len() < 2 => {
@@ -354,6 +405,7 @@ impl World {
                 self.log.push(format!("   a change will meet {fault:?}"));
                 self.server.fault(Call::Apply, fault);
             }
+            26..=28 => self.other_program(),
             _ => {
                 self.log.push(format!("{on}: restart"));
                 self.devices[on].restart().await;
@@ -411,6 +463,8 @@ impl World {
     /// Nothing is missing in Drafts, nothing is there twice, and nothing that was thrown away elsewhere.
     async fn check_lists(&self, on: usize, count: usize) {
         let (b, restarts) = (self.devices[on].b(), self.devices[on].restarts);
+        // Without a connection it can miss that several are gone, and then hear of all of them at once.
+        let can_have_more = restarts > 0 || self.others > 2;
         let began = Instant::now();
         loop {
             let all = shown(b).await;
@@ -423,7 +477,7 @@ impl World {
             }
             // It takes a moment to note that the copy of a draft is gone. One whose copy went just before the end
             // stays in the list, until the user throws it away.
-            if all.len() == count + only_here && (only_here == 0 || restarts > 0) {
+            if all.len() == count + only_here && (only_here == 0 || can_have_more) {
                 break;
             }
             assert!(

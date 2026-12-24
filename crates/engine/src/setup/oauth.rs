@@ -9,10 +9,11 @@
 //! already comes first.
 
 use super::servers;
-use crate::account::Tokens;
+use crate::account::{CALENDAR_GRANT, GRANT, Tokens};
 use crate::session::Session;
 use pr_discover::{Grant, SignInRequest};
-use pr_types::api::{AppEvent, OAuthStartReq, OAuthStartRes};
+use pr_net::NetContext;
+use pr_types::api::{Account, AppEvent, OAuthStartReq, OAuthStartRes};
 use pr_types::{AccountConfig, Error, ErrorKind, Result, SignIn};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -138,7 +139,7 @@ impl Flows {
 
 /// The tokens of a finished sign-in, for one account and only once. They can be taken again if the account
 /// could not be saved.
-pub(super) async fn take(
+pub(crate) async fn take(
     s: &Arc<Session>,
     id: &str,
     email: &str,
@@ -155,7 +156,7 @@ pub(super) async fn take(
 }
 
 /// A finished sign-in that nobody else can take.
-pub(super) struct Taken {
+pub(crate) struct Taken {
     session: Arc<Session>,
     id: String,
     pub tokens: Arc<Tokens>,
@@ -243,10 +244,48 @@ pub(super) async fn start(s: &Arc<Session>, req: OAuthStartReq) -> Result<OAuthS
     };
     let net = s.net();
     let page = timeout(s.pace(PREPARING), pr_discover::start(&net, &request));
-    let page = page
-        .await
-        .unwrap_or_else(|_| Err(Error::timeout("The sign-in service did not answer in time")))?;
+    let page = page.await.unwrap_or_else(|_| Err(late()))?;
+    wait(s, page, net, email, config, GRANT).await
+}
 
+/// `calendars.oauth_start`: the same for access to the calendars of an account and nothing else. `config`
+/// is that of the calendars.
+pub(crate) async fn start_for_calendars(
+    s: &Arc<Session>,
+    account: &Account,
+    config: AccountConfig,
+) -> Result<OAuthStartRes> {
+    let aliases: Vec<_> = account.identities.iter().map(|i| i.email.clone()).collect();
+    let clients = super::clients(s);
+    let request = SignInRequest {
+        email: &account.email,
+        config: &config,
+        aliases: &aliases,
+        confirmed: &[],
+        clients: &clients,
+    };
+    let net = s.net();
+    let page = timeout(
+        s.pace(PREPARING),
+        pr_discover::start_for_calendars(&net, &request),
+    );
+    let page = page.await.unwrap_or_else(|_| Err(late()))?;
+    wait(s, page, net, account.email.clone(), config, CALENDAR_GRANT).await
+}
+
+fn late() -> Error {
+    Error::timeout("The sign-in service did not answer in time")
+}
+
+/// Open the browser, and wait for it in the background. `name` is where the store will have the result.
+async fn wait(
+    s: &Arc<Session>,
+    page: pr_discover::Flow,
+    net: NetContext,
+    email: String,
+    config: AccountConfig,
+    name: &'static str,
+) -> Result<OAuthStartRes> {
     let (id, end) = (new_id(), CancellationToken::new());
     let address = page.auth_url().to_owned();
     s.setup.flows.add(Flow {
@@ -266,7 +305,7 @@ pub(super) async fn start(s: &Arc<Session>, req: OAuthStartReq) -> Result<OAuthS
         async move {
             let signing_in = async {
                 let signed_in = page.finish().await?;
-                Tokens::entered(&s, net, &config, signed_in)
+                Tokens::entered(&s, net, &config, signed_in, name)
             };
             let Some(result) = end.run_until_cancelled(signing_in).await else {
                 return;

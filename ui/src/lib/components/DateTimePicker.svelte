@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { along, t } from '$lib/i18n/i18n.svelte';
   import { fmt } from '$lib/util/format';
   import { fieldTime, firstWeekday, monthGrid, parseTime } from '$lib/util/time';
   import { flushSync, onMount, untrack } from 'svelte';
@@ -29,7 +30,7 @@
   // The button that led here is gone; without this the keyboard would be nowhere.
   onMount(() => grid.querySelector<HTMLElement>('[aria-pressed=true]')?.focus());
   function onkeydown(e: KeyboardEvent): void {
-    const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[along(e.key)];
     if (!by) return;
     e.preventDefault();
     e.stopPropagation();
@@ -45,9 +46,9 @@
 
 <form onsubmit={(e) => { e.preventDefault(); if (valid) onpick(result!); }}>
   <div class="head">
-    <IconButton small icon="left" label="Previous month" disabled={month.y === today.getFullYear() && month.m === today.getMonth()} onclick={() => turn(-1)} />
+    <IconButton small icon="left" label={t('time.previousMonth')} disabled={month.y === today.getFullYear() && month.m === today.getMonth()} onclick={() => turn(-1)} />
     <b aria-live="polite">{title}</b>
-    <IconButton small icon="right" label="Next month" onclick={() => turn(1)} />
+    <IconButton small icon="right" label={t('time.nextMonth')} onclick={() => turn(1)} />
   </div>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div bind:this={grid} class="grid num" role="group" aria-label={title} {onkeydown}>
@@ -58,9 +59,9 @@
         tabindex={chosen ? 0 : -1} onclick={() => (day = d)}>{d.getDate()}</button>
     {/each}
   </div>
-  <label>Time <input class="field" bind:value={time} aria-invalid={minutes === null} autocomplete="off" onblur={() => { if (minutes !== null) time = fieldTime(minutes); }} /></label>
+  <label>{t('time.time')} <input class="field" bind:value={time} aria-invalid={minutes === null} autocomplete="off" onblur={() => { if (minutes !== null) time = fieldTime(minutes); }} /></label>
   <div class="buttons">
-    <button type="button" class="btn quiet" onclick={onback}>Back</button>
+    <button type="button" class="btn quiet" onclick={onback}>{t('common.back')}</button>
     <button type="submit" class="btn primary" disabled={!valid}>{confirm}</button>
   </div>
 </form>

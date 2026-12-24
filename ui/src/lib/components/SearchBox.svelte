@@ -4,6 +4,8 @@
 </script>
 
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
   import { rpc, type Suggestion } from '$lib/ipc/client';
   import { app } from '$lib/state/app.svelte';
   import { drafted } from '$lib/state/filters.svelte';
@@ -126,12 +128,12 @@
 
 <div bind:this={box} class={['search', mode]} role="search">
   <div class="bar">
-    <IconButton icon="search" label="Search" keys="/" onclick={() => search(text)} />
-    <input bind:this={input} bind:value={text} type="text" placeholder="Search mail" aria-label="Search mail" autocomplete="off" autocapitalize="off" spellcheck="false"
+    <IconButton icon="search" label={t('common.search')} keys="/" onclick={() => search(text)} />
+    <input bind:this={input} bind:value={text} type="text" placeholder={t('search.searchMail')} aria-label={t('search.searchMail')} autocomplete="off" autocapitalize="off" spellcheck="false"
       role="combobox" aria-expanded={mode === 'suggest' && found.length > 0} aria-controls="search-suggestions" aria-autocomplete="list"
       aria-activedescendant={at >= 0 ? `suggestion-${at}` : undefined} onfocus={suggest} oninput={suggest} {onkeydown} />
-    {#if text}<IconButton icon="close" label="Clear search" onclick={() => { if (view?.type === 'search') search(''); else { text = ''; input.focus(); } }} />{/if}
-    <IconButton icon="filter" label="Search options" pressed={mode === 'options'} onclick={() => (mode = mode === 'options' ? 'closed' : 'options')} />
+    {#if text}<IconButton icon="close" label={t('search.clearSearch')} onclick={() => { if (view?.type === 'search') search(''); else { text = ''; input.focus(); } }} />{/if}
+    <IconButton icon="filter" label={t('search.searchOptions')} pressed={mode === 'options'} onclick={() => (mode = mode === 'options' ? 'closed' : 'options')} />
   </div>
 
   {#if mode === 'options'}
@@ -140,19 +142,19 @@
       <SearchOptions query={text} onsearch={search} onfilter={(q) => { mode = 'closed'; drafted.query = q; router.settings('filters'); }} />
     </div>
   {:else if mode === 'suggest' && found.length > 0}
-    <ul class="drop" id="search-suggestions" role="listbox" aria-label="Suggestions">
+    <ul class="drop" id="search-suggestions" role="listbox" aria-label={t('common.suggestions')}>
       {#each found as s, i (i)}
         <!-- The field keeps the focus and handles the keys. -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li id="suggestion-{i}" role="option" aria-selected={i === at} class={{ at: i === at }} onpointerdown={(e) => e.preventDefault()} onpointermove={() => (at = i)} onclick={() => pick(s)}>
           <Icon name={icon(s)} size={17} />
-          {#if s.type === 'recent'}<span class="ellipsis">{s.query}</span><span class="end forget"><IconButton small icon="close" size={14} label="Forget this search" keys="Shift+Delete" tabindex={-1} onclick={(e) => { e.stopPropagation(); forget(s.query); }} /></span>
+          {#if s.type === 'recent'}<span class="ellipsis">{s.query}</span><span class="end forget"><IconButton small icon="close" size={14} label={t('search.forgetThisSearch')} keys="Shift+Delete" tabindex={-1} onclick={(e) => { e.stopPropagation(); forget(s.query); }} /></span>
           {:else if s.type === 'contact'}<span class="ellipsis">{s.address.name ?? s.address.email}</span>{#if s.address.name}<small class="ellipsis">{s.address.email}</small>{/if}
           {:else if s.type === 'thread'}<span class="ellipsis">{s.subject}</span><small class="ellipsis">{s.from}</small><small class="num end">{rowDate(s.date)}</small>
           {:else if s.type === 'label'}
             {const box = $derived(app.mailboxById.get(s.mailbox_id))}
-            <span class="ellipsis">{box ? nameOf(box) : s.name}</span><small>{box?.kind === 'folder' ? 'Folder' : 'Label'}</small>
-          {:else}<span class="mono">{s.text}</span><small class="ellipsis">{s.description}</small>{/if}
+            <span class="ellipsis">{box ? nameOf(box) : s.name}</span><small>{box?.kind === 'folder' ? t('search.folder') : t('search.label')}</small>
+          {:else}<span class="mono">{s.text}</span><small class="ellipsis">{engine(s.description)}</small>{/if}
         </li>
       {/each}
     </ul>
@@ -171,7 +173,7 @@
   input:focus-visible { outline: none; }
   input::placeholder { color: var(--text-2); }
   .drop {
-    position: absolute; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 6px; list-style: none; background: var(--raised); border: 1px solid var(--line);
+    position: absolute; top: calc(100% + 6px); inset-inline-start: 0; inset-inline-end: 0; margin: 0; padding: 6px; list-style: none; background: var(--raised); border: 1px solid var(--line);
     border-radius: 16px; box-shadow: var(--shadow-2);
   }
   li { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px; border-radius: 9px; }
@@ -179,10 +181,10 @@
   .at { background: var(--hover); }
   li span { flex: 0 1 auto; }
   small { flex: 0 1 auto; font-size: 12.5px; color: var(--text-3); }
-  .end { margin-left: auto; flex: none; }
-  .forget { margin-right: -8px; visibility: hidden; }
+  .end { margin-inline-start: auto; flex: none; }
+  .forget { margin-inline-end: -8px; visibility: hidden; }
   .at .forget { visibility: visible; }
   .mono { font-family: var(--mono); font-size: 12.5px; }
   /* As wide as the window: the field is too narrow for what is found. */
-  @media (max-width: 620px) { .drop { left: -50px; right: -40px; } }
+  @media (max-width: 620px) { .drop { inset-inline-start: -50px; inset-inline-end: -40px; } }
 </style>

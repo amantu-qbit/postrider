@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // The way out of a network that lets programs out only through a proxy. It is tried before it is used:
   // through one that does not work, no mail would arrive any more.
   import Choices from '$lib/components/form/Choices.svelte';
@@ -77,21 +79,21 @@
   }
 </script>
 
-<FormDialog title="Proxy" confirm="Check and save" {dirty} disabled={before !== null && !dirty} onsubmit={save} {onclose}>
-  <Choices label="Kind of proxy" value={now.kind} options={[{ value: 'socks5', label: 'SOCKS5' }, { value: 'http', label: 'HTTP' }]} onchange={(kind) => (now.kind = kind)} />
+<FormDialog title={t('connection.proxy')} confirm={t('connection.checkAndSave')} {dirty} disabled={before !== null && !dirty} onsubmit={save} {onclose}>
+  <Choices label={t('connection.kindOfProxy')} value={now.kind} options={[{ value: 'socks5', label: 'SOCKS5' }, { value: 'http', label: 'HTTP' }]} onchange={(kind) => (now.kind = kind)} />
   <div class="address" onfocusout={take}>
-    <Field label="Server" bind:value={now.host} autofocus={before === null} placeholder="proxy.example.com" error={wrong.host} />
-    <Field label="Port" inputmode="numeric" bind:value={now.port} placeholder={now.kind === 'socks5' ? '1080' : '8080'} error={wrong.port} />
+    <Field label={t('connection.server')} bind:value={now.host} autofocus={before === null} placeholder="proxy.example.com" error={wrong.host} />
+    <Field label={t('connection.port')} inputmode="numeric" bind:value={now.port} placeholder={now.kind === 'socks5' ? '1080' : '8080'} error={wrong.port} />
   </div>
-  <p>Tor on this computer: <button type="button" class="inline-link" onclick={() => local(9050)}>Tor, port 9050</button> or <button type="button" class="inline-link" onclick={() => local(9150)}>Tor Browser, port 9150</button>. It also looks up the names of your mail servers, so your network does not see them.</p>
-  <Toggle label="The proxy needs a login" checked={login} onchange={(on) => (login = on)} />
+  <p><T k="connection.torOnThisComputerTorPort">{#snippet tor(text: string)}<button type="button" class="inline-link" onclick={() => local(9050)}>{text}</button>{/snippet}{#snippet browser(text: string)}<button type="button" class="inline-link" onclick={() => local(9150)}>{text}</button>{/snippet}</T></p>
+  <Toggle label={t('connection.theProxyNeedsALogin')} checked={login} onchange={(on) => (login = on)} />
   {#if login}
-    <Field label="User name" bind:value={now.username} error={wrong.username} />
-    <SecretField label="Password" autocomplete="off" bind:value={now.password} error={wrong.password}
-      hint={kept ? 'Leave it empty to keep the present one.' : before?.username ? 'Enter it again: the present one was meant for another proxy.' : 'It is sent to the proxy without encryption. Use a login only with a proxy on this computer or in a network that you trust.'} />
+    <Field label={t('common.userName')} bind:value={now.username} error={wrong.username} />
+    <SecretField label={t('common.password')} autocomplete="off" bind:value={now.password} error={wrong.password}
+      hint={kept ? t('connection.leaveItEmptyToKeepThe') : before?.username ? t('connection.enterItAgainThePresentOne') : t('connection.itIsSentToTheProxy')} />
   {/if}
-  {#if checking}<Waiting text="Connecting to a mail server through it." slow="Some proxies take their time, Tor for example." />{/if}
-  {#snippet extra()}{#if refused}<button type="button" class="btn" onclick={anyway}>Use it anyway</button>{/if}{/snippet}
+  {#if checking}<Waiting text={t('connection.connectingToAMailServerThrough')} slow={t('connection.someProxiesTakeTheirTimeTor')} />{/if}
+  {#snippet extra()}{#if refused}<button type="button" class="btn" onclick={anyway}>{t('connection.useItAnyway')}</button>{/if}{/snippet}
 </FormDialog>
 
 <style>

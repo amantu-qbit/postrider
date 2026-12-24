@@ -76,8 +76,8 @@ use crate::session::Session;
 use pr_store::{Changes, StoredMessage};
 use pr_types::api::{
     AppEvent, BlockSenderReq, BodyReq, ExportReq, MessageBody, MessageRef, OpenAttachmentReq,
-    OpenAttachmentRes, RespondInviteReq, SaveAttachmentsReq, SavedPaths, SenderEntry, SourceRes,
-    ThreadDetail, ThreadRef, TrustSenderReq, UnsubscribeRes,
+    OpenAttachmentRes, RespondInviteReq, RespondInviteRes, SaveAttachmentsReq, SavedPaths,
+    SenderEntry, SourceRes, ThreadDetail, ThreadRef, TrustSenderReq, UnsubscribeRes,
 };
 use pr_types::{MessageId, Result};
 use share::Shared;
@@ -191,7 +191,10 @@ pub(crate) async fn unsubscribe(s: &Arc<Session>, req: MessageRef) -> Result<Uns
 }
 
 /// `messages.respond_invite`
-pub(crate) async fn respond_invite(s: &Arc<Session>, req: RespondInviteReq) -> Result<()> {
+pub(crate) async fn respond_invite(
+    s: &Arc<Session>,
+    req: RespondInviteReq,
+) -> Result<RespondInviteRes> {
     invites::respond(s, req).await
 }
 

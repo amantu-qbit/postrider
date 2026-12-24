@@ -12,7 +12,7 @@
 mod add;
 pub(crate) mod certificates;
 mod checks;
-mod oauth;
+pub(crate) mod oauth;
 mod proxy;
 mod remove;
 pub(crate) mod servers;
@@ -41,6 +41,8 @@ pub(crate) struct Memory {
     shown: certificates::Shown,
     /// Of all accounts that sign in through the browser.
     pub tokens: Register,
+    /// The same for calendars, where they have a sign-in of their own.
+    pub calendar_tokens: Register,
     /// Held for reading as long as the mail of a removed account is being deleted, and for writing to accept a
     /// certificate: the last step of the one forgets what was accepted for servers that nobody needs any
     /// more, and it could be for a new account at the same place. Taken before the right to change accounts.
@@ -69,7 +71,7 @@ pub(crate) async fn tidy_up(s: &Session) -> Result<()> {
 }
 
 /// All client ids there are. The user's come first, so that they replace those of this build.
-fn clients(s: &Session) -> Vec<OAuthClient> {
+pub(crate) fn clients(s: &Session) -> Vec<OAuthClient> {
     s.settings()
         .oauth_clients
         .iter()

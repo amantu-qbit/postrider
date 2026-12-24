@@ -32,6 +32,6 @@
 
 <style>
   .find { position: relative; width: 100%; color: var(--text-3); }
-  .find > :global(svg) { position: absolute; left: 11px; top: 10px; pointer-events: none; }
-  .field { padding-left: 34px; color: var(--text); }
+  .find > :global(svg) { position: absolute; inset-inline-start: 11px; top: 10px; pointer-events: none; }
+  .field { padding-inline-start: 34px; color: var(--text); }
 </style>

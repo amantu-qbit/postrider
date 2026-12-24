@@ -135,6 +135,7 @@ impl<'a> Changing<'a> {
             let _ = account.await;
         }
         s.setup.tokens.retire_all().await;
+        s.setup.calendar_tokens.retire_all().await;
         self.start_all().await?;
         problem.map_or(Ok(()), Err)
     }

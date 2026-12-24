@@ -284,7 +284,10 @@ async fn a_refused_copy_is_not_sent_again_and_again() {
     .await;
     quiet(&b).await;
     assert_eq!(b.server.count(Call::Apply), before + 1);
-    assert!(!stored(&b, d.id).await.on_server);
+    let now = stored(&b, d.id).await;
+    assert!(!now.on_server);
+    let is_shown = super::elsewhere::is_being_written(&b.session, &now).await;
+    assert!(is_shown.unwrap(), "nobody else has done away with it");
     write(&b, &mut d, "shorter").await;
     uploaded(&mut b, d.id).await;
     assert_eq!(drafts_of(&b.server).len(), 1);

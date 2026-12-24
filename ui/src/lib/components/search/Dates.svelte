@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // The time a search is about.
   import { spans, same, type When } from '$lib/util/when';
   import { untrack } from 'svelte';
@@ -20,7 +21,7 @@
   }
 </script>
 
-<div role="listbox" aria-label="Date" tabindex="-1" {onkeydown}>
+<div role="listbox" aria-label={t('search.date')} tabindex="-1" {onkeydown}>
   {#each spans as s (s.label)}
     {const on = $derived(same(s.when, when))}
     <button type="button" role="option" aria-selected={on} data-autofocus={on || undefined} onpointermove={(e) => e.currentTarget.focus({ preventScroll: true })} onclick={() => onpick(s.when)}>
@@ -28,22 +29,22 @@
     </button>
   {/each}
   <button type="button" role="option" aria-selected={!listed} onpointermove={(e) => e.currentTarget.focus({ preventScroll: true })} onclick={() => (custom = !custom)}>
-    <span class="check">{#if !listed}<Icon name="check" size={16} />{/if}</span>Between two days<span class="end"><Icon name={custom ? 'up' : 'down'} size={15} /></span>
+    <span class="check">{#if !listed}<Icon name="check" size={16} />{/if}</span>{t('search.betweenTwoDays')}<span class="end"><Icon name={custom ? 'up' : 'down'} size={15} /></span>
   </button>
 </div>
 {#if custom}
   <form onsubmit={(e) => { e.preventDefault(); if (!wrong) onpick({ within: '', older: '', ...days }); }}>
-    <label>First day <input class="field" type="date" bind:value={days.after} /></label>
-    <label>Last day <input class="field" type="date" bind:value={days.before} aria-invalid={wrong} /></label>
-    <button type="submit" class="btn primary" disabled={wrong || (!days.after && !days.before)}>Search</button>
+    <label>{t('search.firstDay')} <input class="field" type="date" bind:value={days.after} /></label>
+    <label>{t('search.lastDay')} <input class="field" type="date" bind:value={days.before} aria-invalid={wrong} /></label>
+    <button type="submit" class="btn primary" disabled={wrong || (!days.after && !days.before)}>{t('common.search')}</button>
   </form>
 {/if}
 
 <style>
-  [role='option'] { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 230px; min-height: 34px; padding: 0 12px; border-radius: 7px; text-align: left; }
+  [role='option'] { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 230px; min-height: 34px; padding: 0 12px; border-radius: 7px; text-align: start; }
   [role='option']:focus { background: var(--hover); outline: none; }
   .check { width: 16px; height: 16px; color: var(--accent); }
-  .end { margin-left: auto; color: var(--text-3); }
+  .end { margin-inline-start: auto; color: var(--text-3); }
   form { display: grid; gap: 8px; margin-top: 6px; padding: 10px 12px 6px; border-top: 1px solid var(--line); }
   label { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 10px; color: var(--text-2); }
   .btn { justify-self: end; }

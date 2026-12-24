@@ -1,4 +1,5 @@
 // The first and the last day of an absence, as calendar days, and what they mean.
+import { t } from '$lib/i18n/i18n.svelte';
 import type { Vacation } from '$lib/ipc/client';
 import { longDay } from '$lib/util/format';
 
@@ -31,16 +32,17 @@ function say(day: string, now: number): string {
 
 /** When people get a reply, in one sentence. */
 export function whenActive(enabled: boolean, { first, last }: Dates, now = Date.now()): string {
-  if (!enabled) return 'Off. Nobody gets an automatic reply.';
+  if (!enabled) return t('accounts.offNobodyGetsAnAutomaticReply');
   const today = dayOf(now / 1000);
-  if (last !== '' && last < today) return `Over since the end of ${say(last, now)}. Nobody gets an automatic reply any more.`;
-  const from = first === '' || first <= today ? 'On now' : `Starts on ${say(first, now)}`;
-  if (last === '') return first > today ? `${from} and goes on until you switch it off.` : `${from}, until you switch it off.`;
-  return first > today ? `${from} and ends after ${say(last, now)}.` : `${from}, until the end of ${say(last, now)}.`;
+  const until = last === '' ? null : say(last, now);
+  if (last !== '' && last < today) return t('accounts.overSinceTheEndOfDate', { date: until });
+  if (first <= today) return until === null ? t('accounts.onNowUntilYouSwitchIt') : t('accounts.onNowUntilTheEndOf', { date: until });
+  const from = say(first, now);
+  return until === null ? t('accounts.startsOnFromAndGoesOn', { from }) : t('accounts.startsOnFromAndEndsAfter', { from, until });
 }
 
 export function checkDates({ first, last }: Dates, now = Date.now()): string | null {
   if (last === '') return null;
-  if (first !== '' && last < first) return 'The last day is before the first.';
-  return last < dayOf(now / 1000) ? 'This day is over.' : null;
+  if (first !== '' && last < first) return t('accounts.theLastDayIsBeforeThe');
+  return last < dayOf(now / 1000) ? t('accounts.thisDayIsOver') : null;
 }

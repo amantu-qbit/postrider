@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   import { dialogs } from '$lib/state/ui.svelte';
   import { modal } from '$lib/util/focus';
 
@@ -21,7 +22,7 @@
           <label><span>{q.input.label}</span><input class="field" bind:value={text} placeholder={q.input.placeholder} autofocus required /></label>
         {/if}
         <div class="buttons">
-          {#if q.cancel !== null}<button type="button" class="btn quiet" onclick={() => q.resolve(null)}>{q.cancel ?? 'Cancel'}</button>{/if}
+          {#if q.cancel !== null}<button type="button" class="btn quiet" onclick={() => q.resolve(null)}>{q.cancel ?? t('common.cancel')}</button>{/if}
           <button type="submit" class={['btn primary', { danger: q.danger }]}>{q.confirm}</button>
         </div>
       </form>

@@ -1,5 +1,7 @@
 // Encryption and signature of a message being written. The settings of the identity decide until the
 // user does. A message that was going to be encrypted never stops being so by itself.
+import { sentences } from '$lib/util/format';
+import { t } from '$lib/i18n/i18n.svelte';
 import { rpc, RpcError, type Address, type CryptoScheme, type Draft, type DraftAttachment, type RecipientCheck } from '$lib/ipc/client';
 import { holdsQuote } from '$lib/util/quote';
 import { isAddress } from '$lib/util/recipients';
@@ -10,7 +12,6 @@ import { dialogs } from './ui.svelte';
 
 export const schemeName = (s: CryptoScheme): string => (s === 'smime' ? 'S/MIME' : 'OpenPGP');
 /** What the sender needs for it. A key can be made here, a certificate comes from an authority. */
-export const ownName = (s: CryptoScheme): string => (s === 'smime' ? 'certificate' : 'key');
 const WAIT = 250;
 
 interface Choice { encrypt?: boolean; sign?: boolean; scheme?: CryptoScheme }
@@ -123,18 +124,23 @@ export class Protection {
    */
   get objection(): { text: string; detail?: string; kind?: RpcError['kind'] } | null {
     const { encrypt, sign, scheme } = this.#entry.draft;
-    const unknown = (what: string) => ({ text: `Not sent. ${what} ${sentence(this.failure?.message ?? '')}`.trim(), detail: this.failure?.detail, kind: this.failure?.kind });
-    const none = `Not sent. There is no ${ownName(scheme)} for ${this.#entry.identity?.email ?? 'you'} yet`;
+    const unknown = (what: string) => ({ text: sentences(t('compose.notSentWhy', { why: what }), sentence(this.failure?.message ?? '')), detail: this.failure?.detail, kind: this.failure?.kind });
+    /** Two texts: for an address, and for a sender without one. */
+    const email = this.#entry.identity?.email;
     if (encrypt) {
-      if (this.missing.length > 0) return { text: `This message cannot be encrypted for ${this.missing.map((a) => a.email).join(', ')}.` };
-      if (this.failure && this.recipients.some((a) => !this.checks.has(a.email.toLowerCase()))) return unknown('The keys of the recipients could not be checked.');
+      if (this.missing.length > 0) return { text: t('compose.thisMessageCannotBeEncryptedFor2', { names: this.missing.map((a) => a.email).join(', ') }) };
+      if (this.failure && this.recipients.some((a) => !this.checks.has(a.email.toLowerCase()))) return unknown(t('compose.theKeysOfTheRecipientsCould'));
       // The copy in Sent is encrypted as well, and somebody has to be able to read it.
-      return this.own(scheme) ? null : { text: `${none}, so you could not read your own copy of this message.` };
+      return this.own(scheme) ? null : { text: scheme === 'smime'
+        ? (email ? t('compose.notSentThereIsNoCertificate', { email }) : t('compose.notSentThereIsNoCertificate2'))
+        : (email ? t('compose.notSentThereIsNoKey', { email }) : t('compose.notSentThereIsNoKey2')) };
     }
-    if (this.secret) return { text: 'The original message was encrypted. A message that contains it can only be sent encrypted.' };
-    if (this.refused !== null) return { text: `Not sent. ${sentence(this.refused)}` };
-    if (this.unsure) return unknown('It could not be checked whether this message can be encrypted.');
-    return sign && !this.own(scheme) ? { text: `${none}, and signing takes one.` } : null;
+    if (this.secret) return { text: t('compose.theOriginalMessageWasEncryptedA') };
+    if (this.refused !== null) return { text: t('compose.notSentWhy', { why: sentence(this.refused) }) };
+    if (this.unsure) return unknown(t('compose.itCouldNotBeCheckedWhether'));
+    return sign && !this.own(scheme) ? { text: scheme === 'smime'
+      ? (email ? t('compose.notSentThereIsNoCertificate3', { email }) : t('compose.notSentThereIsNoCertificate4'))
+      : (email ? t('compose.notSentThereIsNoKey3', { email }) : t('compose.notSentThereIsNoKey4')) } : null;
   }
 
   /** Looks at the recipients again, once they have stopped changing. */
@@ -214,7 +220,7 @@ export class Protection {
       try {
         const keys = await this.#call('keys.lookup', { email });
         if (keys.length > 0) this.search.delete(email);
-        else this.search.set(email, { problem: 'No key was found.' });
+        else this.search.set(email, { problem: t('compose.noKeyWasFound') });
       } catch (e) {
         this.search.set(email, { problem: sentence(RpcError.from(e).message) });
       }
@@ -231,7 +237,7 @@ export class Protection {
 
   /** Without encryption, because the user wants it so. Resolves with whether that is still the case. */
   async open(): Promise<boolean> {
-    if (!(await this.reveal({ confirm: 'Do not encrypt', cancel: 'Keep encrypted' }))) return false;
+    if (!(await this.reveal({ confirm: t('compose.doNotEncrypt'), cancel: t('compose.keepEncrypted') }))) return false;
     this.decide({ encrypt: false });
     return true;
   }
@@ -240,11 +246,12 @@ export class Protection {
     const files = this.#entry.draft.attachments.filter((a) => a.was_encrypted && !this.#revealed.has(a.id));
     if (files.length === 0) return true;
     const names = files.map((f) => `“${f.name}”`);
-    const which = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-    const one = files.length === 1;
+    const which = names.length > 3 ? t('compose.namesAndCountMore', { names: names.slice(0, 3).join(', '), count: names.length - 3 })
+      : names.length > 1 ? t('compose.namesAndLast', { names: names.slice(0, -1).join(', '), last: names.at(-1) }) : names[0];
+    const count = files.length;
     const sure = await dialogs.confirm({
-      title: one ? 'Send the attached file unencrypted?' : 'Send the attached files unencrypted?',
-      text: `${which} came in an encrypted message. Without encryption, the mail providers of everybody involved can read ${one ? 'it' : 'them'}.`, ...answers, danger: true,
+      title: t('compose.sendTheAttachedFilesUnencrypted', { count }),
+      text: t('compose.namesCameInAnEncryptedMessage', { count, names: which }), ...answers, danger: true,
     });
     if (sure) for (const f of files) this.#revealed.add(f.id);
     return sure;

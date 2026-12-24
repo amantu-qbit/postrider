@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // The connection of an account: protocol, servers, and how to sign in. It shows `value` and reports every
   // change as a whole. Defaults, dependencies between fields and what is wrong are in `util/servers.ts`.
   //
@@ -36,19 +37,19 @@
   const blamed = $derived(problem?.at === 'incoming.url' ? problem : null);
 
   const about: Record<Protocol, string> = {
-    imap: 'Mail stays on the server, and every device shows the same. The usual choice.',
-    pop3: 'Mail is copied to this computer. There are no folders on the server, and other devices do not see what you do here.',
-    jmap: 'The successor of IMAP, for example at Fastmail or on a server of your own.',
-    graph: 'For Outlook.com and Microsoft 365. You sign in with Microsoft in the browser, and there is nothing else to enter.',
-    ews: 'For company servers with Exchange Web Services.',
+    get imap() { return t('connection.mailStaysOnTheServerAnd'); },
+    get pop3() { return t('connection.mailIsCopiedToThisComputer'); },
+    get jmap() { return t('connection.theSuccessorOfImapForExample'); },
+    get graph() { return t('connection.forOutlookComAndMicrosoft365'); },
+    get ews() { return t('connection.forCompanyServersWithExchangeWeb'); },
   };
   const protocols = (['imap', 'pop3', 'jmap', 'graph', 'ews'] as const).map((value) => ({ value, label: protocolNames[value] }));
   const ways: Record<string, string> = {
-    password: 'Password or app password', api_token: 'API token', google: 'Google, in the browser', microsoft: 'Microsoft, in the browser',
-    fastmail: 'Fastmail, in the browser', custom: 'Another provider, in the browser',
+    get password() { return t('connection.passwordOrAppPassword'); }, get api_token() { return t('connection.apiToken'); }, get google() { return t('connection.googleInTheBrowser'); }, get microsoft() { return t('connection.microsoftInTheBrowser'); },
+    get fastmail() { return t('connection.fastmailInTheBrowser'); }, get custom() { return t('connection.anotherProviderInTheBrowser'); },
   };
   const keep = [
-    { value: 'until_deleted', label: 'Until I delete it here' }, { value: 'days', label: 'For some days' }, { value: 'not', label: 'Not at all: remove it once it is here' },
+    { value: 'until_deleted', get label() { return t('connection.untilIDeleteItHere'); } }, { value: 'days', get label() { return t('connection.forSomeDays'); } }, { value: 'not', get label() { return t('connection.notAtAllRemoveItOnce'); } },
   ] as const;
 
   const signIn = $derived(signInOf(v));
@@ -63,11 +64,11 @@
 </script>
 
 <fieldset {disabled}>
-  <legend class="visually-hidden">Servers</legend>
+  <legend class="visually-hidden">{t('connection.servers')}</legend>
   <section aria-labelledby="receiving">
-    <h2 id="receiving">Receiving mail</h2>
+    <h2 id="receiving">{t('connection.receivingMail')}</h2>
     <div class="protocol">
-      <Choices label="Protocol" value={v.protocol} options={protocols} {disabled} onchange={(p) => onchange(withProtocol(v, p))} />
+      <Choices label={t('connection.protocol')} value={v.protocol} options={protocols} {disabled} onchange={(p) => onchange(withProtocol(v, p))} />
       <p>{about[v.protocol]}</p>
     </div>
 
@@ -76,33 +77,33 @@
       <ServerFields {kind} part="incoming" value={v[kind]} username={v.username} {errors} {problem} {oauth} onchange={(e) => set({ [kind]: e })} onusername={(name) => onchange(withUsername(v, name))} onleave={leave} />
     {:else if v.protocol === 'jmap' || v.protocol === 'ews'}
       {const kind = $derived(v.protocol)}
-      <Field label="Address of the service" inputmode="url" value={v[kind]} placeholder="https://mail.example.com{kind === 'ews' ? '/EWS/Exchange.asmx' : ''}" error={blamed ? null : errors['incoming.url']} blamedby={blamed ? uid : undefined} hint={blamed ? null : 'The name of the server is enough if you do not know the rest.'} onchange={(url) => set({ [kind]: url })} onleave={leave} />
+      <Field label={t('connection.addressOfTheService')} inputmode="url" value={v[kind]} placeholder="https://mail.example.com{kind === 'ews' ? '/EWS/Exchange.asmx' : ''}" error={blamed ? null : errors['incoming.url']} blamedby={blamed ? uid : undefined} hint={blamed ? null : t('connection.theNameOfTheServerIs')} onchange={(url) => set({ [kind]: url })} onleave={leave} />
       {#if blamed}<Blame id={uid} problem={blamed} />{/if}
-      <Field label="User name" value={v.username} autocomplete="username" error={errors['incoming.username']} hint={kind === 'ews' ? 'The address, or DOMAIN\\name.' : null} onchange={(name) => onchange(withUsername(v, name))} />
+      <Field label={t('common.userName')} value={v.username} autocomplete="username" error={errors['incoming.username']} hint={kind === 'ews' ? t('connection.theAddressOrDomainName') : null} onchange={(name) => onchange(withUsername(v, name))} />
     {/if}
 
     {#if options.length > 1}
-      <SelectField label="Sign in with" value={signInKey(signIn)} {options} onchange={(key) => set({ signIn: signIns[v.protocol].find((s) => signInKey(s) === key)! })} />
+      <SelectField label={t('connection.signInWith')} value={signInKey(signIn)} {options} onchange={(key) => set({ signIn: signIns[v.protocol].find((s) => signInKey(s) === key)! })} />
     {/if}
     {#if signIn.type === 'oauth' && signIn.provider.type === 'custom'}
-      <Field label="Address of the sign-in service" inputmode="url" value={v.issuer} placeholder="https://login.example.com" error={errors.issuer} hint={hostOf(v.issuer) ? `Your browser opens a page of ${hostOf(v.issuer)}.` : 'Your browser opens a page there.'} onchange={(issuer) => set({ issuer })} onleave={leave} />
+      <Field label={t('connection.addressOfTheSignInService')} inputmode="url" value={v.issuer} placeholder="https://login.example.com" error={errors.issuer} hint={hostOf(v.issuer) ? t('connection.yourBrowserOpensAPageOf', { host: hostOf(v.issuer) }) : t('connection.yourBrowserOpensAPageThere')} onchange={(issuer) => set({ issuer })} onleave={leave} />
     {/if}
     {#if !oauth}{@render secret?.()}{/if}
 
     {#if v.protocol === 'pop3'}
       <div class={['keep', { days: v.keep === 'days' }]}>
-        <SelectField label="Mail stays on the server" value={v.keep} options={keep} hint={v.keep === 'not' ? 'It then exists only on this computer. Without a backup, it is lost together with the computer.' : null} onchange={(k) => set({ keep: k })} />
-        {#if v.keep === 'days'}<Field label="Days" inputmode="numeric" value={v.days} error={errors['incoming.days']} onchange={(days) => set({ days })} />{/if}
+        <SelectField label={t('connection.mailStaysOnTheServer')} value={v.keep} options={keep} hint={v.keep === 'not' ? t('connection.itThenExistsOnlyOnThis') : null} onchange={(k) => set({ keep: k })} />
+        {#if v.keep === 'days'}<Field label={t('connection.days')} inputmode="numeric" value={v.days} error={errors['incoming.days']} onchange={(days) => set({ days })} />{/if}
       </div>
     {/if}
   </section>
 
   <section aria-labelledby="sending">
-    <h2 id="sending">Sending mail</h2>
+    <h2 id="sending">{t('connection.sendingMail')}</h2>
     {#if v.protocol === 'graph'}
-      <p>Mail is sent through Microsoft Graph as well.</p>
+      <p>{t('connection.mailIsSentThroughMicrosoftGraph')}</p>
     {:else if sendsItself(v.protocol)}
-      <Toggle label="Send through the same service" hint="Switch it off to send through a server of its own, with SMTP." checked={!v.separate} {disabled} onchange={(same) => set({ separate: !same })} />
+      <Toggle label={t('connection.sendThroughTheSameService')} hint={t('connection.switchItOffToSendThrough')} checked={!v.separate} {disabled} onchange={(same) => set({ separate: !same })} />
     {/if}
     {#if usesSmtp(v)}
       <ServerFields kind="smtp" part="outgoing" value={v.smtp} username={v.smtpUsername} {errors} {problem} {oauth} onchange={(smtp) => set({ smtp })} onusername={(smtpUsername) => set({ smtpUsername })} onleave={leave} />
@@ -112,8 +113,8 @@
 
   {#if canFilter(v)}
     <section aria-labelledby="filters">
-      <h2 id="filters">Filters on the server</h2>
-      <Toggle label="Let the server filter mail and answer automatically" hint="With ManageSieve, filters and the out-of-office reply work even while Postrider is closed. Leave it off if you are not sure." checked={v.filters} {disabled} onchange={(filters) => onchange(settle({ ...v, filters }))} />
+      <h2 id="filters">{t('connection.filtersOnTheServer')}</h2>
+      <Toggle label={t('connection.letTheServerFilterMailAnd')} hint={t('connection.withManagesieveFiltersAndTheOut')} checked={v.filters} {disabled} onchange={(filters) => onchange(settle({ ...v, filters }))} />
       {#if v.filters}
         <ServerFields kind="sieve" part="filters" value={v.sieve} username={v.sieveUsername} {errors} {problem} actions={without} {oauth} onchange={(sieve) => set({ sieve })} onusername={(sieveUsername) => set({ sieveUsername })} onleave={leave} />
       {/if}

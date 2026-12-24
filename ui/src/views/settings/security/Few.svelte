@@ -1,7 +1,7 @@
 <script lang="ts" generics="T">
+  import { t } from '$lib/i18n/i18n.svelte';
   // A list that is usually short, and still easy to use when it is not.
   import SearchField from '$lib/components/form/SearchField.svelte';
-  import { count } from '$lib/util/format';
   import type { Snippet } from 'svelte';
 
   interface Props {
@@ -22,13 +22,13 @@
 </script>
 
 {#if items.length > FEW || text}
-  <div class="find"><SearchField label="Find in: {label}" placeholder="Find" bind:value={text} /></div>
+  <div class="find"><SearchField label={t('security.findInLabel', { label })} placeholder={t('security.find')} bind:value={text} /></div>
 {/if}
 <ul aria-label={label}>
   {#each shown as item (key(item))}<li>{@render row(item)}</li>{/each}
 </ul>
-{#if shown.length === 0}<p>Nothing here matches “{text.trim()}”.</p>{/if}
-{#if shown.length < found.length}<button type="button" class="btn quiet" onclick={() => (all = true)}>Show all {count(found.length)}</button>{/if}
+{#if shown.length === 0}<p>{t('security.nothingHereMatchesText', { text: text.trim() })}</p>{/if}
+{#if shown.length < found.length}<button type="button" class="btn quiet" onclick={() => (all = true)}>{t('security.showAllCount', { count: found.length })}</button>{/if}
 
 <style>
   .find { margin: 8px 0; }

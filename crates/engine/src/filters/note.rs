@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 
 /// Scripts that are remembered, for whoever changes the filters at the same time.
 const MOST_BASES: usize = 8;
+/// Names of earlier scripts in a script. A computer that was switched off for weeks has to find the last one
+/// that it knows among them, or what was deleted meanwhile would come back with it.
+const MOST_STAMPS: usize = 200;
 
 /// One for each account, kept with it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -76,6 +79,9 @@ pub(super) struct Seen {
     pub composed: String,
     /// Folders and labels that filters are waiting for, because nobody has heard of them here.
     pub missing: Vec<String>,
+    /// Since when it was known here that it leaves out something that ours would do. Another computer has written
+    /// it, and that one may not have heard of a folder.
+    pub lacks: Option<Timestamp>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,9 +140,21 @@ impl Note {
     /// The last list that both sides have had.
     pub fn common(&self, marker: Option<&Marker>) -> Option<&Base> {
         let marker = marker?;
-        std::iter::once(&marker.stamp)
+        let known = std::iter::once(&marker.stamp)
             .chain(&marker.after)
-            .find_map(|stamp| self.bases.iter().find(|b| b.stamp == *stamp))
+            .find_map(|stamp| self.bases.iter().find(|b| b.stamp == *stamp));
+        // It does not go back any further, so what is known here is older than that, and not something else.
+        let goes_on = || marker.after.len() >= MOST_STAMPS;
+        known.or_else(|| self.bases.first().filter(|_| goes_on()))
+    }
+
+    /// Scripts that others may have seen since the last one that both sides have had. If another one has taken
+    /// their place, this is how they learn that nothing of them was lost.
+    pub fn since(&self, common: Option<&Base>) -> Vec<String> {
+        let is_common = |b: &Base| common.is_some_and(|c| c.stamp == b.stamp);
+        let end = self.bases.iter().position(is_common);
+        let since = self.bases.iter().take(end.unwrap_or(self.bases.len()));
+        since.map(|b| b.stamp.clone()).collect()
     }
 
     pub fn remember(&mut self, base: Base) {
@@ -184,7 +202,7 @@ impl Marker {
             ledger,
         };
         for stamp in after {
-            if out.after.len() < MOST_BASES && !stamp.is_empty() && !out.after.contains(&stamp) {
+            if out.after.len() < MOST_STAMPS && !stamp.is_empty() && !out.after.contains(&stamp) {
                 out.after.push(stamp);
             }
         }
@@ -221,7 +239,7 @@ impl Marker {
         }
         let marker: Self = serde_json::from_str(&rule.source).ok()?;
         let is_sound = is_name(&marker.stamp)
-            && marker.after.len() <= MOST_BASES
+            && marker.after.len() <= MOST_STAMPS
             && marker.after.iter().all(|s| is_name(s))
             && marker.ledger.is_sound();
         is_sound.then_some(marker)
@@ -278,9 +296,15 @@ mod tests {
         };
         assert_eq!(common("s10", &["s9"]).as_deref(), Some("s10"));
         assert_eq!(common("x", &["y", "s8", "s9"]).as_deref(), Some("s8"));
-        // Forgotten, or never known.
+        // Older than all that is said, or something that has never been here.
+        let many: Vec<String> = (0..MOST_STAMPS).map(|n| format!("m{n}")).collect();
+        let many: Vec<&str> = many.iter().map(String::as_str).collect();
+        assert_eq!(common("x", &many).as_deref(), Some("s10"));
         assert_eq!(common("x", &["s1"]), None);
         assert_eq!(note.common(None), None);
+        let since = |stamp| note.since(note.bases.iter().find(|b| b.stamp == stamp));
+        assert_eq!(since("s8"), ["s10", "s9"]);
+        assert_eq!(since("s1").len(), MOST_BASES);
     }
 
     #[test]

@@ -348,6 +348,11 @@ pub fn deliver_report(tb: &Testbed, user: &User, subject: &str) {
 
 /// Somebody writes who can get a reply.
 pub fn send(tb: &Testbed, from: &User, to: &User, subject: &str) {
+    send_with(tb, from, to, subject, "");
+}
+
+/// The same with more headers.
+pub fn send_with(tb: &Testbed, from: &User, to: &User, subject: &str, headers: &str) {
     let stream = TcpStream::connect((tb.host(), tb.ports(to.server).lmtp)).unwrap();
     let mut server = BufReader::new(stream);
     let mut say = |line: &str, code: &str| {
@@ -367,7 +372,7 @@ pub fn send(tb: &Testbed, from: &User, to: &User, subject: &str) {
     say(&format!("MAIL FROM:<{}>\r\n", from.name), "250");
     say(&format!("RCPT TO:<{}>\r\n", to.name), "250");
     say("DATA\r\n", "354");
-    say(&format!("{raw}.\r\n"), "250");
+    say(&format!("{headers}{raw}.\r\n"), "250");
     say("QUIT\r\n", "221");
 }
 

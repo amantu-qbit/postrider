@@ -124,6 +124,13 @@ fn operations_queued(s: &Session, account: AccountId) {
     }
 }
 
+/// Outgoing mail of the account takes another way from now on, or its mailboxes are somewhere else. What was
+/// learned about the old server is wrong for the new one.
+pub(crate) async fn forget_server(s: &Session, account: AccountId) -> Result<()> {
+    habits::forget(s, account).await?;
+    limits::forget(s, account).await
+}
+
 /// Sends what is due and files what was sent, for as long as the session lasts.
 pub(crate) async fn run(s: Arc<Session>) {
     tokio::join!(sender::run(&s), filing::run(&s));

@@ -1,7 +1,7 @@
 //! Invitations: `text/calendar` with a `METHOD` (iTIP, RFC 5546).
 
-mod rule;
-mod time;
+pub(crate) mod rule;
+pub(crate) mod time;
 
 use crate::build::Calendar;
 use crate::headers::address::clean_email;
@@ -57,6 +57,7 @@ pub fn parse_invite(ics: &str, own: &[String]) -> Option<Invite> {
     };
     let title = event.text("SUMMARY").unwrap_or_default();
     Some(Invite {
+        in_calendar: None,
         uid: event.value("UID").unwrap_or_default().trim().to_owned(),
         part: None,
         title: if title.is_empty() {
@@ -435,7 +436,7 @@ fn is_complete(block: &[Line]) -> bool {
 }
 
 /// `ORGANIZER` or `ATTENDEE`.
-fn person(line: &Line) -> Option<Address> {
+pub(crate) fn person(line: &Line) -> Option<Address> {
     let value = line.value.trim();
     let at = value.to_ascii_lowercase().find("mailto:");
     let email = match at.and_then(|i| value.get(i + 7..)) {
@@ -453,7 +454,7 @@ fn person(line: &Line) -> Option<Address> {
     Some(Address::new(name.as_deref(), &email))
 }
 
-fn response(line: &Line) -> Option<InviteResponse> {
+pub(crate) fn response(line: &Line) -> Option<InviteResponse> {
     match line.param("PARTSTAT")?.to_ascii_uppercase().as_str() {
         "ACCEPTED" => Some(InviteResponse::Accepted),
         "TENTATIVE" => Some(InviteResponse::Tentative),
@@ -462,11 +463,11 @@ fn response(line: &Line) -> Option<InviteResponse> {
     }
 }
 
-fn is_own(address: &Address, own: &[String]) -> bool {
+pub(crate) fn is_own(address: &Address, own: &[String]) -> bool {
     own.iter().any(|o| o.eq_ignore_ascii_case(&address.email))
 }
 
-fn utc(at: Timestamp) -> String {
+pub(crate) fn utc(at: Timestamp) -> String {
     let time = jiff::Timestamp::from_second(at)
         .unwrap_or_default()
         .to_zoned_datetime(TimeZone::UTC);

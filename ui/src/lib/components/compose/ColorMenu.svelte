@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   import Icon from '../Icon.svelte';
   import Popover, { type Anchor } from '../Popover.svelte';
   import { roving } from './roving';
@@ -12,18 +13,22 @@
   type Kind = 'color' | 'highlight';
   /** An empty value is the usual colour. */
   let { kind, value, anchor, onpick, onclose }: { kind: Kind; value: string; anchor: Anchor; onpick: (kind: Kind, color: string) => void; onclose: () => void } = $props();
+  const names = $derived<Record<(typeof TEXT)[number][0] | (typeof MARKER)[number][0], string>>({
+    Red: t('colour.red'), Orange: t('colour.orange'), Brown: t('colour.brown'), Green: t('colour.green'), Teal: t('colour.teal'),
+    Blue: t('colour.blue'), Purple: t('colour.purple'), Pink: t('colour.pink'), Grey: t('colour.grey'), Yellow: t('colour.yellow'),
+  });
   const colors = $derived(kind === 'color' ? TEXT : MARKER);
   const probe = document.createElement('span').style;
   function choose(color: string): void { const k = kind; onclose(); onpick(k, color); }
   const same = (hex: string) => { probe.color = hex; return probe.color === value; };
 </script>
 
-<Popover {anchor} {onclose} label={kind === 'color' ? 'Text colour' : 'Highlight'}>
+<Popover {anchor} {onclose} label={kind === 'color' ? t('action.textColour') : t('action.highlight')}>
   <div class="colors" data-columns="5" {@attach roving}>
     {#each colors as [name, hex] (hex)}
-      <button type="button" class={{ marker: kind === 'highlight' }} style="--c:{hex}" aria-label={name} title={name} aria-pressed={same(hex)} data-autofocus={same(hex) || undefined} onclick={() => choose(hex)}>{#if same(hex)}<Icon name="check" size={15} />{:else if kind === 'color'}<span aria-hidden="true">A</span>{/if}</button>
+      <button type="button" class={{ marker: kind === 'highlight' }} style="--c:{hex}" aria-label={names[name]} title={names[name]} aria-pressed={same(hex)} data-autofocus={same(hex) || undefined} onclick={() => choose(hex)}>{#if same(hex)}<Icon name="check" size={15} />{:else if kind === 'color'}<span aria-hidden="true">A</span>{/if}</button>
     {/each}
-    <button type="button" class="none" aria-label="None" title="None" onclick={() => choose('')}><Icon name="close" size={15} /></button>
+    <button type="button" class="none" aria-label={t('compose.noColour')} title={t('compose.noColour')} onclick={() => choose('')}><Icon name="close" size={15} /></button>
   </div>
 </Popover>
 

@@ -67,12 +67,15 @@ screen. `testbed/bench` measures it.
 * **Only Linux is tested.** The installers for macOS and Windows are made by GitHub Actions; nobody has used them yet. They
   are not signed by a known publisher, so both systems warn before the first start.
 * ActiveSync, Kerberos, public folders, shared mailboxes and archives of Exchange are not supported.
-* It reads and answers invitations, and keeps its own address book, but does not sync calendars or contacts.
+* It keeps its own address book, but does not sync contacts.
+* Calendars show and change events. It does not invite guests to them, and does not show tasks. An invitation is answered in
+  the mail and not in the calendar. Calendar servers that only take Digest sign-ins cannot be used, nor can calendars over
+  Exchange Web Services. The calendars of Google and Microsoft have not been tried with the real services.
 * S/MIME does not check whether a certificate was revoked. Smart cards are not supported, neither for S/MIME nor for
   OpenPGP.
 * Three kinds of servers cannot announce new mail to a program like this, so they are asked: Microsoft Graph every 15
   seconds; IMAP without IDLE every 20 seconds while you are at the window, and every two minutes otherwise; POP3 every
   two minutes, because that means signing in each time. A click on "Sync now" asks at once.
-* The interface speaks English only.
+* No native speaker has checked the translations. See [Translating](TRANSLATING.md).
 * The AppImage has no sandbox around the webview; prefer the packages.
 

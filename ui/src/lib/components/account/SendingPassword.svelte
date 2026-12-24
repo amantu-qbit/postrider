@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // For the rare server that wants another password for sending than for receiving: the way to say so, and its field.
   import type { Problem } from '$lib/util/signin';
   import { tick } from 'svelte';
@@ -30,13 +31,13 @@
 </script>
 
 {#if separate}
-  <Password bind:this={field} label="Password for sending" at="smtp_password" bind:value {problem} {autofocus} {disabled}
-    hint={needed ? 'A stored one is never sent to a server it was not entered for.' : stored ? 'Leave it empty to keep the present one.' : 'Leave it empty if it is the same.'} />
-  {#if stored}<div><button type="button" class="btn quiet" {disabled} onclick={() => choose(false)}>Use the same password as for receiving</button></div>{/if}
+  <Password bind:this={field} label={t('connection.passwordForSending')} at="smtp_password" bind:value {problem} {autofocus} {disabled}
+    hint={needed ? t('connection.aStoredOneIsNeverSent') : stored ? t('connection.leaveItEmptyToKeepThe') : t('connection.leaveItEmptyIfItIs')} />
+  {#if stored}<div><button type="button" class="btn quiet" {disabled} onclick={() => choose(false)}>{t('connection.useTheSamePasswordAsFor')}</button></div>{/if}
 {:else}
-  <div><button bind:this={offer} type="button" class="btn quiet" {disabled} onclick={() => choose(true)}>Another password for sending</button></div>
+  <div><button bind:this={offer} type="button" class="btn quiet" {disabled} onclick={() => choose(true)}>{t('connection.anotherPasswordForSending')}</button></div>
 {/if}
 
 <style>
-  button { margin: -6px 0 0 -14px; color: var(--accent); }
+  button { margin-block: -6px 0; margin-inline: -14px 0; color: var(--accent); }
 </style>

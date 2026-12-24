@@ -1,6 +1,6 @@
 //! Answers, and messages that are forwarded.
 
-use super::recipients::{Question, Recipients, has_list, list_address};
+use super::recipients::{MOST, Question, Recipients, has_list, list_address};
 use super::taken::{Taken, or_forget, take};
 use super::{Writer, empty, has_key, opening};
 use crate::compute::compute;
@@ -29,9 +29,10 @@ pub(super) async fn reply(s: &Arc<Session>, id: MessageId, all: bool) -> Result<
         None
     };
     if question.is_crowd(all) {
-        return Err(Error::quota(
-            "This message went to more than 1000 people, which are too many for one answer. Reply to its author alone, or write a new message.",
-        ));
+        return Err(Error::quota(format!(
+            "This message went to more than {MOST} people, which is too many for one answer. Reply to its author \
+             alone, or write a new message."
+        )));
     }
     let Recipients { to, cc, bcc } = question.recipients(all, list);
     let me = question.sender().ok_or_else(no_sender)?;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // A decision about a sender, or about everyone at a domain, without having a message from them at hand.
   import Field from '$lib/components/form/Field.svelte';
   import FormDialog from '$lib/components/form/FormDialog.svelte';
@@ -25,12 +26,12 @@
   }
 </script>
 
-<FormDialog title="Add a sender" confirm="Add" dirty={text.trim() !== ''} onsubmit={add} {onclose}>
-  <Field label="Address or domain" inputmode="email" bind:value={text} autofocus placeholder="someone@example.com or example.com"
-    error={tried && !valid ? (text.trim() ? 'This is neither an address nor a domain.' : 'Enter an address or a domain.') : null}
-    hint={domain ? `Everyone whose address ends with @${domain}.` : null} />
-  <Radios label="What to do" value={what} options={[
-    { value: 'block', label: 'Block', hint: 'Their mail goes to Spam.' },
-    { value: 'pictures', label: 'Always show pictures', hint: 'They can tell from it that you opened a message, and when.' },
+<FormDialog title={t('security.addASender')} confirm={t('common.add')} dirty={text.trim() !== ''} onsubmit={add} {onclose}>
+  <Field label={t('security.addressOrDomain')} inputmode="email" bind:value={text} autofocus placeholder={t('security.someoneExampleComOrExampleCom')}
+    error={tried && !valid ? (text.trim() ? t('security.thisIsNeitherAnAddressNor') : t('security.enterAnAddressOrADomain')) : null}
+    hint={domain ? t('security.everyoneWhoseAddressEndsWithDomain', { domain }) : null} />
+  <Radios label={t('security.whatToDo')} value={what} options={[
+    { value: 'block', label: t('common.block'), hint: t('security.theirMailGoesToSpam') },
+    { value: 'pictures', label: t('security.alwaysShowPictures'), hint: t('security.theyCanTellFromItThat') },
   ]} onchange={(v) => (what = v)} />
 </FormDialog>

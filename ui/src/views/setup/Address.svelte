@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // The one question everybody can answer. Everything else is looked up.
   import Field from '$lib/components/form/Field.svelte';
   import Mark from '$lib/components/Mark.svelte';
@@ -50,72 +52,72 @@
 {#snippet mark()}{#if welcome}<Mark size={44} />{/if}{/snippet}
 
 <Step
-  title={welcome ? 'Welcome to Postrider' : setup.added.length > 0 ? 'Add another account' : 'Add an account'}
-  lead={welcome ? 'Postrider brings all your mailboxes into one window. It connects directly to your mail servers, and keeps your mail on this computer, encrypted.' : 'Enter the address. Postrider finds out how to connect to it.'}
+  title={welcome ? t('setup.welcomeToPostrider') : setup.added.length > 0 ? t('action.addAnotherAccount') : t('setup.addAnAccount')}
+  lead={welcome ? t('setup.postriderBringsAllYourMailboxesInto') : t('setup.enterTheAddressPostriderFindsOut')}
   onback={setup.canGoBack && !looking ? () => setup.back() : null} part={looking ? 'looking' : 'address'} {mark}>
   <form novalidate onsubmit={submit} bind:this={form}>
-    <Field label="Email address" inputmode="email" autocomplete="email" placeholder="name@example.com" autofocus disabled={looking} value={setup.typed} onchange={(v) => setup.setAddress(v)}
-      error={note?.type === 'invalid' ? 'Enter the whole address, like name@example.com.' : null} />
+    <Field label={t('setup.emailAddress')} inputmode="email" autocomplete="email" placeholder="name@example.com" autofocus disabled={looking} value={setup.typed} onchange={(v) => setup.setAddress(v)}
+      error={note?.type === 'invalid' ? t('setup.enterTheWholeAddressLikeName') : null} />
 
     {#if looking}
-      <Waiting text="Looking up how to connect to {domain}. This needs no password." slow="Some servers take their time to answer." />
+      <Waiting text={t('setup.lookingUpHowToConnectTo', { domain })} slow={t('setup.someServersTakeTheirTimeTo')} />
     {:else if note?.type === 'exists'}
       {const account = $derived(note.account)}
       <div role="status"><Notice icon="info">
-        You have already added {account.email}.
+        {t('setup.youHaveAlreadyAddedEmail', { email: account.email })}
         {#snippet actions()}
-          <button type="button" onclick={() => router.openView({ ...INBOX, account_id: account.id })}>Open its inbox</button>
-          <button type="button" onclick={() => router.settings('accounts')}>Settings</button>
+          <button type="button" onclick={() => router.openView({ ...INBOX, account_id: account.id })}>{t('setup.openItsInbox')}</button>
+          <button type="button" onclick={() => router.settings('accounts')}>{t('common.settings')}</button>
         {/snippet}
       </Notice></div>
     {:else if note?.type === 'meant'}
       {const meant = $derived(note.email)}
       <div role="status"><Notice icon="info">
-        Did you mean <b>{meant}</b>? If the address is right as it is, press Continue once more.
-        {#snippet actions()}<button type="button" onclick={() => { setup.setAddress(meant); void setup.start(); }}>Yes, use that</button>{/snippet}
+        <T k="setup.didYouMeanIfTheAddress" values={{ email: meant }} />
+        {#snippet actions()}<button type="button" onclick={() => { setup.setAddress(meant); void setup.start(); }}>{t('setup.yesUseThat')}</button>{/snippet}
       </Notice></div>
     {:else if note?.type === 'short'}
       <div role="status"><Notice icon="info">
-        <b>{note.domain}</b> has no ending, like .com. If the address is right as it is, press Continue once more.
+        <T k="setup.hasNoEndingLikeComIf" values={{ domain: note.domain }} />
       </Notice></div>
     {:else if nothing}
       <div role="status"><Notice icon="search">
-        <b>No settings found for {domain}.</b> Check the address for typing errors. If it is right, enter the servers by hand. Your provider lists them, usually under “IMAP” or “mail programs”.
+        <T k="setup.noSettingsFoundForCheckThe" values={{ domain }} />
       </Notice></div>
     {:else if closed}
       <div role="status"><Notice icon="info">
-        <b>{sentence(lost?.error?.message ?? '')}</b> Its mail can only be read on its own website and in its own apps. Postrider works with nearly every other provider.
+        <T k="setup.itsMailCanOnlyBeRead" values={{ why: sentence(lost?.error?.message ?? '') }} />
       </Notice></div>
     {:else if lost?.error}
       {const error = $derived(lost.error)}
       <div role="status"><Notice icon={error.kind === 'network' ? 'offline' : 'warning'} tone="warn">
-        <b>{error.kind === 'network' ? 'Postrider cannot look it up right now.' : error.kind === 'timeout' ? 'No answer came in time.' : 'The search did not work.'}</b> {sentence(error.message)}
+        <b>{error.kind === 'network' ? t('setup.postriderCannotLookItUpRight') : error.kind === 'timeout' ? t('setup.noAnswerCameInTime') : t('setup.theSearchDidNotWork')}</b> {sentence(error.message)}
         {#snippet actions()}
-          {#if error.kind === 'network' || error.kind === 'timeout'}<button type="button" onclick={() => (proxy = true)}>Proxy settings</button>{/if}
-          {#if error.detail}<button type="button" onclick={() => toasts.error(error)}>Details</button>{/if}
+          {#if error.kind === 'network' || error.kind === 'timeout'}<button type="button" onclick={() => (proxy = true)}>{t('setup.proxySettings')}</button>{/if}
+          {#if error.detail}<button type="button" onclick={() => toasts.error(error)}>{t('common.details')}</button>{/if}
         {/snippet}
       </Notice></div>
     {/if}
 
     <div class="buttons">
       {#if looking}
-        <button type="button" class="btn" onclick={() => setup.back()}>Cancel</button>
+        <button type="button" class="btn" onclick={() => setup.back()}>{t('common.cancel')}</button>
       {:else if nothing}
-        <button class="btn primary">Set up by hand</button>
-        <button type="button" class="btn" onclick={() => setup.start()}>Search again</button>
+        <button class="btn primary">{t('setup.setUpByHand')}</button>
+        <button type="button" class="btn" onclick={() => setup.start()}>{t('setup.searchAgain')}</button>
       {:else if closed}
-        <button class="btn primary">Enter another address</button>
+        <button class="btn primary">{t('setup.enterAnotherAddress')}</button>
       {:else}
-        <button class="btn primary">{lost ? 'Try again' : 'Continue'}</button>
+        <button class="btn primary">{lost ? t('common.tryAgain') : t('common.continue')}</button>
       {/if}
     </div>
   </form>
 
   {#if !looking}
-    <section aria-label="Other ways to begin">
+    <section aria-label={t('setup.otherWaysToBegin')}>
       <!-- The big button does that already where nothing was found. -->
-      {#if !nothing}<Way title="Choose the servers yourself" note="Protocol, server, port and encryption, if you know them." onclick={() => setup.byHand()} />{/if}
-      <Way title="Proton Mail (with Bridge)" note="Proton needs its own program on this computer. Postrider looks for it." onclick={() => setup.toBridge()} />
+      {#if !nothing}<Way title={t('setup.chooseTheServersYourself')} note={t('setup.protocolServerPortAndEncryption')} onclick={() => setup.byHand()} />{/if}
+      <Way title={t('setup.protonMailWithBridge')} note={t('setup.protonNeedsItsOwnProgram')} onclick={() => setup.toBridge()} />
     </section>
   {/if}
 </Step>

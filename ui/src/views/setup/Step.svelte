@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // One page of the setup. The keyboard goes to its first field, or to the heading where there is something to read first.
   import IconButton from '$lib/components/IconButton.svelte';
   import type { Snippet } from 'svelte';
@@ -28,7 +29,7 @@
 </script>
 
 <div class="step" {@attach arrive}>
-  {#if onback}<div class="back"><IconButton icon="back" label="Back" keys="Esc" onclick={onback} /></div>{/if}
+  {#if onback}<div class="back"><IconButton icon="back" label={t('common.back')} keys="Esc" onclick={onback} /></div>{/if}
   {@render mark?.()}
   <header>
     <h1 tabindex="-1">{title}</h1>
@@ -39,14 +40,14 @@
 
 <style>
   .step { display: grid; gap: 18px; }
-  .back { margin: -8px 0 -8px -8px; }
+  .back { margin-block: -8px; margin-inline: -8px 0; }
   header { display: grid; gap: 8px; }
   h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.012em; line-height: 1.25; overflow-wrap: anywhere; }
   /* It is only focused so that a screen reader starts here. There is nothing to press. */
   h1:focus-visible { outline: none; }
   p { color: var(--text-2); line-height: 1.55; overflow-wrap: anywhere; }
   .step :global(.notice) { margin: 0; padding-block: 10px; }
-  .step :global(.notice:not(:has(.actions))) { padding-right: 14px; }
+  .step :global(.notice:not(:has(.actions))) { padding-inline-end: 14px; }
   /* Two actions leave no room for the text next to them. Below it, they begin where it does. */
-  .step :global(.notice .actions:has(> :nth-child(2))) { flex-basis: 100%; margin-left: 20px; }
+  .step :global(.notice .actions:has(> :nth-child(2))) { flex-basis: 100%; margin-inline-start: 20px; }
 </style>

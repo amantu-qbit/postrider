@@ -9,7 +9,7 @@ mod write;
 
 pub(super) use write::Write;
 
-use super::already::{There, observe};
+use super::already::{Applied, There, observe};
 use super::compose::{Entry, Plan, Site, compose, digest};
 use super::forwards::Ledger;
 use super::merge::{Base, LeftOut, merge, recognise};
@@ -26,6 +26,9 @@ use std::collections::{HashMap, HashSet};
 /// So long it can take until all computers that are switched on have heard of a change. Until then the
 /// one that has forwarded mail for a filter goes on.
 const SPREAD: i64 = 120;
+/// So long another computer has time to put right itself what its script leaves out. Mostly it only waits for the
+/// list of folders.
+pub(super) const PATCH_AFTER: i64 = 10 * 60;
 
 /// Everything that a decision about the filters of an account depends on.
 pub(super) struct Office {
@@ -177,6 +180,13 @@ impl Office {
         compose(entries, &self.site(), &self.note.seen.ledger, self.now)
     }
 
+    /// The filters of which the server does not do all that ours would have it do, by their names.
+    pub fn left_out(&self, entries: &[Entry], plan: &Plan) -> HashSet<String> {
+        let wanted = expected(entries, plan, &self.site()).into_iter();
+        let left_out = wanted.filter(|w| is_missing(w, &self.note.seen.filters));
+        left_out.map(|w| w.key).collect()
+    }
+
     /// Whether the server has to hear of something.
     pub fn has_news(&mut self) -> bool {
         let ours = self.ours();
@@ -236,6 +246,7 @@ impl Office {
         let marker = theirs.marker.as_ref();
         let from_elsewhere = marker.is_some_and(|m| m.stamp != self.note.seen.stamp);
         let base = self.note.common(marker).cloned();
+        let own_stamps = self.note.since(base.as_ref());
         for (former, key) in recognise(base.as_ref(), &mut ours.entries, &theirs.entries) {
             let known = self.note.known.iter_mut().find(|k| k.key == former);
             known.into_iter().for_each(|k| k.key.clone_from(&key));
@@ -332,6 +343,22 @@ impl Office {
         let composed = script(&plan.rules);
         let is_known = !from_elsewhere && marker.is_some();
         let is_needed = plan.does_something();
+        // Whatever happens next, this is what is there now.
+        let filters = if found.applied {
+            observe(&merged, &plan, &found.rules, &found.outcomes, &site)
+        } else {
+            Vec::new()
+        };
+        // A folder that is not kept here is no place for mail that has to come here, and the same goes for other
+        // computers. Only they know about that.
+        let is_free = !plan.verdicts.iter().any(|v| v.forwards_here);
+        let is_ours_better = found.problem.is_none()
+            && is_free
+            && is_poorer(&filters, &expected(&merged, &plan, &site));
+        let is_same_script = marker.is_some() && !from_elsewhere;
+        let lacks = self.note.seen.lacks.filter(|_| is_same_script);
+        let lacks = is_ours_better.then(|| lacks.unwrap_or(now));
+        let is_left = lacks.is_some_and(|since| now - since >= PATCH_AFTER);
         let has_anything = !merged.is_empty() || !theirs.entries.is_empty() || theirs.has_nonsense;
         let must_write = found.problem.is_none()
             && has_anything
@@ -340,18 +367,13 @@ impl Office {
                 || theirs.entries != merged
                 || found.outdated
                 || is_needed && !found.applied
+                || is_left
                 || is_known
                     && composed != self.note.seen.composed
                     && composed != script(&found.rules)
                 || forwards_secretly(&found.rules, &merged, &site));
 
-        // Whatever happens next, this is what is there now.
         let stamp = marker.map(|m| m.stamp.clone()).unwrap_or_default();
-        let filters = if found.applied {
-            observe(&merged, &plan, &found.rules, &found.outcomes, &site)
-        } else {
-            Vec::new()
-        };
         let before = &self.note.seen;
         let is_as_before = before.applied == found.applied && before.filters == filters;
         let is_as_before = is_as_before && self.note.current().is_some_and(|b| b.stamp == stamp);
@@ -373,6 +395,7 @@ impl Office {
             // Until it is written, there is something to write.
             composed: if must_write { String::new() } else { composed },
             missing: missing.clone(),
+            lacks,
         };
         if !must_write && found.problem.is_none() {
             // This computer is their home already.
@@ -384,8 +407,8 @@ impl Office {
         let write = must_write.then(|| {
             ledger.begin(plan.steps.clone(), now);
             let before = std::iter::once(stamp)
-                .chain(marker.into_iter().flat_map(|m| m.after.iter().cloned()))
-                .chain(self.note.bases.iter().map(|b| b.stamp.clone()));
+                .chain(own_stamps)
+                .chain(marker.into_iter().flat_map(|m| m.after.iter().cloned()));
             let marker = Marker::new(before, now, ledger);
             let mut rules = plan.rules.clone();
             rules.push(marker.rule());
@@ -466,6 +489,24 @@ impl Office {
             }
         }
     }
+}
+
+/// What a server does of each filter if it has this script of ours.
+fn expected(entries: &[Entry], plan: &Plan, site: &Site) -> Vec<Applied> {
+    let outcomes = pr_sieve::assess(&plan.rules, &site.caps);
+    observe(entries, plan, &plan.rules, &outcomes, site)
+}
+
+/// Whether some of what is expected of this filter is not done.
+fn is_missing(wanted: &Applied, done: &[Applied]) -> bool {
+    let done = done.iter().find(|d| d.key == wanted.key);
+    !done.is_some_and(|done| wanted.deeds.iter().all(|d| done.deeds.contains(d)))
+}
+
+/// Whether ours would do more, and nothing less. If each of two computers knows something that the other does not,
+/// they would go on correcting each other for ever.
+fn is_poorer(done: &[Applied], ours: &[Applied]) -> bool {
+    ours.iter().any(|o| is_missing(o, done)) && !done.iter().any(|d| is_missing(d, ours))
 }
 
 /// Addresses that a filter forwards to.

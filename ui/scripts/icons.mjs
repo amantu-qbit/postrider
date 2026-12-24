@@ -25,7 +25,7 @@ const icons = {
   // state
   lock: 'lock', unlock: 'lock-open', shield: 'shield-check', shieldoff: 'shield-alert', key: 'key-round', warning: 'triangle-alert',
   offline: 'cloud-off', cloud: 'cloud', user: 'user', adduser: 'user-plus', users: 'users', bell: 'bell', eye: 'eye', eyeoff: 'eye-off',
-  calendar: 'calendar', pin: 'map-pin', file: 'file', filetext: 'file-text', filezip: 'file-archive', fileimage: 'file-image',
+  calendar: 'calendar', calendarplus: 'calendar-plus', repeat: 'repeat', pin: 'map-pin', file: 'file', filetext: 'file-text', filezip: 'file-archive', fileimage: 'file-image',
   filevideo: 'file-video-camera', fileaudio: 'file-music', filetable: 'file-spreadsheet', palette: 'palette', keyboard: 'keyboard',
   activity: 'activity', info: 'info', sun: 'sun', moon: 'moon', monitor: 'monitor', drag: 'grip-vertical', server: 'server', zap: 'zap',
 };

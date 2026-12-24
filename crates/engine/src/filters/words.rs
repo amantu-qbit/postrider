@@ -19,6 +19,13 @@ const HERE: &str = "It works while Postrider is running.";
 const REST: &str = "Postrider does the rest while it is running.";
 const STILL: &str = "The server still applies it, until Postrider can tell it about the change.";
 
+/// Somebody who has got hold of the password could have done that, and it works without this computer.
+const FOREIGN: &str = "It was added on another device, and it forwards your mail to an address that nobody has \
+                       entered on this one. If you do not know it, delete it and change the password of your \
+                       account. If it is yours, save it here once.";
+const LEFT_OUT: &str = "Another device has arranged the filters on the server, and this one is not applied there \
+                        at the moment.";
+
 /// What becomes of a filter in one account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum State {
@@ -119,10 +126,11 @@ fn together(states: Vec<(String, State)>) -> Place {
 
 impl Office {
     /// For each filter that is about this account.
-    fn states(mut self) -> HashMap<RuleId, State> {
+    pub(super) fn states(mut self) -> HashMap<RuleId, State> {
         let ours = self.ours();
         let plan = self.plan(&ours.entries);
         let note = &self.note;
+        let left_out = self.left_out(&ours.entries, &plan);
         let base: Vec<_> = note.current().iter().flat_map(|b| &b.filters).collect();
         let keys: HashSet<&str> = ours.entries.iter().map(|e| e.key.as_str()).collect();
         let known: HashSet<&str> = base.iter().map(|(k, _)| k.as_str()).collect();
@@ -157,14 +165,17 @@ impl Office {
             if entry.shared.forwards().next().is_some() && verdict.forwards_here {
                 let homes = &entry.shared.homes;
                 let is_home = Home::responsible(homes, self.now) == Some(self.device.as_str());
-                let is_approved = |to| known.approved.iter().any(|a| a.eq_ignore_ascii_case(to));
-                if !is_home || !entry.shared.forwards().all(is_approved) {
+                if !is_home {
                     remarks.push(
                         "What the server does not forward is forwarded by the computer on which this \
                          filter was saved last. Save it here if that is to be this one."
                             .to_owned(),
                     );
                 }
+            }
+            let is_known = |to| known.approved.iter().any(|a| a.eq_ignore_ascii_case(to));
+            if !entry.shared.forwards().all(is_known) {
+                remarks.push(FOREIGN.to_owned());
             }
             let is_all = verdict.whole && verdict.exact && !verdict.forwards_here;
             let ending = if verdict.partly { REST } else { HERE };
@@ -176,8 +187,10 @@ impl Office {
                     state(&[unknown(note)], HERE)
                 } else if !verdict.whole && !verdict.partly {
                     state(&remarks, HERE)
-                } else if let Some(why) = trouble(note, is_current) {
+                } else if let Some(why) = trouble(note, is_current, &entry.key) {
                     state(&[why], HERE)
+                } else if left_out.contains(&entry.key) {
+                    state(&[LEFT_OUT.to_owned()], HERE)
                 } else if is_all {
                     State::There(remarks)
                 } else {
@@ -211,7 +224,7 @@ fn unknown(note: &Note) -> String {
 }
 
 /// Why the server does not apply what it should.
-fn trouble(note: &Note, is_current: bool) -> Option<String> {
+fn trouble(note: &Note, is_current: bool, key: &str) -> Option<String> {
     let seen = &note.seen;
     if let Some(problem) = &seen.problem {
         let problem = problem.trim_end_matches('.');
@@ -227,10 +240,16 @@ fn trouble(note: &Note, is_current: bool) -> Option<String> {
     if is_current {
         return None;
     }
-    Some(match failure(note) {
-        Some(why) => format!("This change is not on the server yet. {why}"),
-        None => "This change is not on the server yet.".to_owned(),
-    })
+    let mut out = "This change is not on the server yet.".to_owned();
+    if seen.applied && seen.filters.iter().any(|f| f.key == key) {
+        // It may forward mail to an address that the user has just corrected.
+        out.push_str(" Until it is, the server applies this filter as it was before.");
+    }
+    if let Some(why) = failure(note) {
+        out.push(' ');
+        out.push_str(&why);
+    }
+    Some(out)
 }
 
 fn failure(note: &Note) -> Option<String> {

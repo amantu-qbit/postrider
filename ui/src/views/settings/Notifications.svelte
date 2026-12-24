@@ -1,17 +1,22 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   import Field from '$lib/components/form/Field.svelte';
   import Radios from '$lib/components/form/Radios.svelte';
   import Section from '$lib/components/form/Section.svelte';
+  import Select from '$lib/components/form/Select.svelte';
+  import Setting from '$lib/components/form/Setting.svelte';
   import Toggle from '$lib/components/form/Toggle.svelte';
   import Icon from '$lib/components/Icon.svelte';
   import type { Settings } from '$lib/ipc/client';
   import { app } from '$lib/state/app.svelte';
   import { router } from '$lib/state/router.svelte';
   import { attempt } from '$lib/state/ui.svelte';
+  import { reminderText } from '$lib/util/calendar';
   import { onDestroy, tick } from 'svelte';
   import { fromField, quietInWords, toField } from './notifications/quiet';
 
   const s = $derived(app.settings);
+  const reminders = $derived([...new Set([0, 5, 10, 15, 30, 60, 1440, ...(s.default_reminder === null ? [] : [s.default_reminder])])].sort((a, b) => a - b));
   const save = (change: Partial<Settings>) => attempt(app.save(change));
 
   // ── Quiet hours. Equal times mean that there are none. ──
@@ -37,7 +42,7 @@
   let from = $derived(savedFrom);
   let until = $derived(savedUntil);
   const entered = $derived({ quiet_from: fromField(from), quiet_until: fromField(until) });
-  const wrong = $derived(entered.quiet_from === null || entered.quiet_until === null ? 'Enter a time, for example 07:00.' : entered.quiet_from === entered.quiet_until ? 'Start and end are the same.' : null);
+  const wrong = $derived(entered.quiet_from === null || entered.quiet_until === null ? t('notifications.enterATimeForExample07') : entered.quiet_from === entered.quiet_until ? t('notifications.startAndEndAreTheSame') : null);
   // An hour is typed digit by digit, and every digit gives a valid time.
   let timer: ReturnType<typeof setTimeout> | undefined;
   function store(): void {
@@ -59,33 +64,42 @@
   });
 </script>
 
-<Section title="New mail" text="Your system shows the notifications. If none appear, its own settings may hold them back.">
+<Section title={t('notifications.newMail')} text={t('notifications.yourSystemShowsTheNotificationsIf')}>
   <div class="mode">
-    <Radios label="Notify me of" value={s.notifications} onchange={(notifications) => save({ notifications })} options={[
-      { value: 'all', label: 'All new mail', hint: 'Everything that reaches an inbox, except muted conversations and what a filter silences.' },
-      { value: 'primary', label: 'New mail in Primary', hint: 'Promotions, updates, social networks and forums stay silent.' },
-      { value: 'off', label: 'Nothing' },
+    <Radios label={t('notifications.notifyMeOf')} value={s.notifications} onchange={(notifications) => save({ notifications })} options={[
+      { value: 'all', label: t('notifications.allNewMail'), hint: t('notifications.everythingThatReachesAnInboxExcept') },
+      { value: 'primary', label: t('notifications.newMailInPrimary'), hint: t('notifications.promotionsUpdatesSocialNetworksAnd') },
+      { value: 'off', label: t('notifications.nothing') },
     ]} />
   </div>
 </Section>
 
+<Section title={t('notifications.events')}>
+  <Toggle label={t('notifications.remindMeOfEvents')} hint={t('notifications.shortlyBeforeSomethingBegins')} checked={s.event_reminders} onchange={(event_reminders) => save({ event_reminders })} />
+  {#if s.event_reminders}
+    <Setting label={t('notifications.forNewEvents')}>
+      {#snippet children(id)}<Select {id} value={s.default_reminder ?? -1} options={[{ value: -1, label: t('notifications.noReminder') }, ...reminders.map((value) => ({ value, label: reminderText(value) }))]} onchange={(n) => save({ default_reminder: n < 0 ? null : n })} />{/snippet}
+    </Setting>
+  {/if}
+</Section>
+
 {#if s.notifications !== 'off'}
-  <Section title="What they show">
-    <Toggle label="Show the sender and the subject" hint="Otherwise a notification only says that there is new mail, which is better where others see your screen." checked={s.notification_content} onchange={(notification_content) => save({ notification_content })} />
+  <Section title={t('notifications.whatTheyShow')}>
+    <Toggle label={t('notifications.showTheSenderAndTheSubject')} hint={t('notifications.otherwiseANotificationOnlySaysThat')} checked={s.notification_content} onchange={(notification_content) => save({ notification_content })} />
     <p class="lock"><Icon name="lock" size={16} />
-      <span>{!app.passphrase ? 'With a passphrase, Postrider can be locked. Notifications then show neither sender nor subject.' : s.while_locked === 'disconnect' ? 'While Postrider is locked, it is not connected and there are no notifications.' : 'While Postrider is locked, notifications show neither sender nor subject.'}
-        <button type="button" class="inline-link" onclick={() => router.settings('security')}>{app.passphrase ? 'Change what happens then' : 'Set a passphrase'}</button></span>
+      <span>{!app.passphrase ? t('notifications.withAPassphrasePostriderCanBe') : s.while_locked === 'disconnect' ? t('notifications.whilePostriderIsLockedItIs') : t('notifications.whilePostriderIsLockedNotifications')}
+        <button type="button" class="inline-link" onclick={() => router.settings('security')}>{app.passphrase ? t('notifications.changeWhatHappensThen') : t('action.setAPassphrase')}</button></span>
     </p>
-    <Toggle label="Play a sound" checked={s.notification_sound} onchange={(notification_sound) => save({ notification_sound })} />
+    <Toggle label={t('notifications.playASound')} checked={s.notification_sound} onchange={(notification_sound) => save({ notification_sound })} />
   </Section>
 
-  <Section title="Quiet hours">
-    <Toggle label="No notifications at certain times" checked={quiet} onchange={switchQuiet} />
+  <Section title={t('notifications.quietHours')}>
+    <Toggle label={t('notifications.noNotificationsAtCertainTimes')} checked={quiet} onchange={switchQuiet} />
     {#if quiet}
       <div class="quiet" bind:this={times}>
         <div class="times" onfocusout={store}>
-          <Field label="From" type="time" bind:value={from} onchange={soon} />
-          <Field label="Until" type="time" bind:value={until} onchange={soon} />
+          <Field label={t('notifications.from')} type="time" bind:value={from} onchange={soon} />
+          <Field label={t('notifications.until')} type="time" bind:value={until} onchange={soon} />
         </div>
         {#if wrong}<p class="error" role="alert">{wrong}</p>{:else}<p role="status">{quietInWords(entered.quiet_from!, entered.quiet_until!, now)}</p>{/if}
       </div>

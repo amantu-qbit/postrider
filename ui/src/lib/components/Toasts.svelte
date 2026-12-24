@@ -1,14 +1,14 @@
 <script lang="ts">
+  import { language, t } from '$lib/i18n/i18n.svelte';
   import { toasts, type Toast } from '$lib/state/ui.svelte';
   import { giveBack, topmost } from '$lib/util/focus';
-  import { count } from '$lib/util/format';
   import { standstill } from '$lib/util/waits';
   import Icon from './Icon.svelte';
   import { portal } from './Popover.svelte';
   import Progress from './Progress.svelte';
 
   let now = $state(Date.now());
-  const counting = $derived(toasts.items.some((t) => t.until !== undefined));
+  const counting = $derived(toasts.items.some((x) => x.until !== undefined));
   $effect(() => {
     if (!counting) return;
     now = Date.now();
@@ -16,7 +16,7 @@
     return () => clearInterval(timer);
   });
   /** Seconds in which the action still works. */
-  const left = (t: Toast) => (t.until === undefined ? null : Math.max(0, Math.ceil((t.until - now) / 1000)));
+  const left = (x: Toast) => (x.until === undefined ? null : Math.max(0, Math.ceil((x.until - now) / 1000)));
 
   /** Nothing outside of a dialog can be used or is read aloud, so while one is open they are shown inside of it. */
   const dialog = $derived(topmost());
@@ -46,7 +46,7 @@
   function lowest({ right, tall }: { right: number; tall: number }): number {
     const floor = height - EDGE;
     for (const least of [1, 2, 3]) {
-      const boxes = [...toasts.around].filter(([, weight]) => weight >= least).map(([e]) => e.getBoundingClientRect()).filter((b) => b.height > 0 && b.left < right && b.right > EDGE);
+      const boxes = [...toasts.around].filter(([, weight]) => weight >= least).map(([e]) => e.getBoundingClientRect()).filter((b) => b.height > 0 && (language.rtl ? width - b.right < right && width - b.left > EDGE : b.left < right && b.right > EDGE));
       const free = (at: number) => at - tall >= GAP && !boxes.some((b) => b.top < at + GAP && b.bottom > at - tall - GAP);
       const at = [floor, ...boxes.map((b) => b.top - GAP).filter((t) => t < floor)].sort((a, b) => b - a).find(free);
       if (at !== undefined) return floor - at;
@@ -61,7 +61,7 @@
     // Windows open and grow, and conversations are scrolled, so what they do not cover can also come to them.
     // The document is named as the root, because in a frame of another site the margin has no effect otherwise.
     const top = height - EDGE - lift - size.tall;
-    const watch = new IntersectionObserver((seen) => { if (seen.some((s) => s.isIntersecting)) lift = lowest(size); }, { root: document, rootMargin: `${-top}px ${size.right - width}px ${-EDGE - lift}px ${-EDGE}px` });
+    const watch = new IntersectionObserver((seen) => { if (seen.some((s) => s.isIntersecting)) lift = lowest(size); }, { root: document, rootMargin: language.rtl ? `${-top}px ${-EDGE}px ${-EDGE - lift}px ${size.right - width}px` : `${-top}px ${size.right - width}px ${-EDGE - lift}px ${-EDGE}px` });
     for (const e of toasts.around.keys()) watch.observe(e);
     return () => watch.disconnect();
   });
@@ -70,19 +70,19 @@
 <svelte:window bind:innerWidth={width} bind:innerHeight={height} />
 
 {#snippet all()}
-  {#each toasts.items as t (t.id)}
-    {const seconds = $derived(left(t))}
-    {const progress = $derived(t.progress?.() ?? null)}
-    <div class={['toast', { error: t.error }]}>
+  {#each toasts.items as x (x.id)}
+    {const seconds = $derived(left(x))}
+    {const progress = $derived(x.progress?.() ?? null)}
+    <div class={['toast', { error: x.error }]}>
       <!-- Numbers that change all the time are not read aloud. -->
-      <span>{t.text}{#if seconds}<span class="num" aria-hidden="true">{' '}in {seconds} s</span>{/if}{#if progress}{#if progress.total}<span class="num" aria-hidden="true">: {count(progress.done)} of {count(progress.total)}</span>{/if}<Progress label={t.text} done={progress.done} total={progress.total} />{#if progress.waits}<span class="why">{standstill(progress.waits)}</span>{/if}{/if}</span>
-      {#if t.also}
-        <button type="button" class="action" onclick={() => { toasts.dismiss(t.id); t.also?.run(); }}>{t.also.label}</button>
+      <span>{x.text}{#if seconds}<span class="num" aria-hidden="true">{' '}{t('app.inSeconds', { count: seconds })}</span>{/if}{#if progress}{#if progress.total}<span class="num" aria-hidden="true">: {t('app.countOfTotal', { count: progress.done, total: progress.total })}</span>{/if}<Progress label={x.text} done={progress.done} total={progress.total} />{#if progress.waits}<span class="why">{standstill(progress.waits)}</span>{/if}{/if}</span>
+      {#if x.also}
+        <button type="button" class="action" onclick={() => { toasts.dismiss(x.id); x.also?.run(); }}>{x.also.label}</button>
       {/if}
-      {#if t.action && seconds !== 0}
-        <button type="button" class="action" onclick={() => { toasts.dismiss(t.id); t.action?.run(); }}>{t.action.label}</button>
+      {#if x.action && seconds !== 0}
+        <button type="button" class="action" onclick={() => { toasts.dismiss(x.id); x.action?.run(); }}>{x.action.label}</button>
       {/if}
-      <button type="button" class="close" aria-label="Dismiss" onclick={() => toasts.dismiss(t.id)}><Icon name="close" size={16} /></button>
+      <button type="button" class="close" aria-label={t('app.dismiss')} onclick={() => toasts.dismiss(x.id)}><Icon name="close" size={16} /></button>
     </div>
   {/each}
 {/snippet}
@@ -100,10 +100,10 @@
 
 <style>
   /* At the lower end of the box, and from its upper end down if they need more room than there is. */
-  .stack { position: fixed; top: 8px; left: 20px; bottom: 20px; z-index: 80; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; pointer-events: none; }
+  .stack { position: fixed; top: 8px; inset-inline-start: 20px; bottom: 20px; z-index: 80; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; pointer-events: none; }
   .toast:first-child { margin-top: auto; }
   .toast {
-    flex: none; display: flex; align-items: center; justify-content: end; gap: 0 6px; min-height: 44px; max-width: min(480px, calc(100vw - 40px)); padding: 6px 6px 6px 16px;
+    flex: none; display: flex; align-items: center; justify-content: end; gap: 0 6px; min-height: 44px; max-width: min(480px, calc(100vw - 40px)); padding-block: 6px; padding-inline: 16px 6px;
     border-radius: 10px; background: #1d2924; color: #eef4f1; box-shadow: var(--shadow-2); pointer-events: auto; animation: in 0.16s var(--ease);
   }
   :global([data-theme='dark']) .toast { background: #e7edea; color: #16201b; }

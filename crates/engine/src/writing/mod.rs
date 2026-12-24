@@ -14,6 +14,7 @@
 //! copy of the draft. [`secrets`] decides about both.
 
 pub(crate) mod build;
+mod continued;
 mod drafts;
 mod files;
 mod length;
@@ -30,6 +31,7 @@ mod tests;
 mod upload;
 
 use crate::session::Session;
+use continued::Continued;
 use pr_types::api::{
     ActionRes, AttachReq, ComposeReq, DetachReq, Draft, DraftAttachment, DraftRef, SaveDraftReq,
     SaveDraftRes, Template, TemplateRef,
@@ -68,7 +70,7 @@ struct Beginning {
     /// It began with something that was encrypted.
     secret: bool,
     /// The message in Drafts that it goes on with. The first save takes its place.
-    continues: Option<MessageId>,
+    continues: Option<Continued>,
     /// The store does not list them before the first save.
     files: Vec<DraftAttachment>,
 }

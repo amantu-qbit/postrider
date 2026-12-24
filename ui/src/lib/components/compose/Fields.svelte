@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { apart, t } from '$lib/i18n/i18n.svelte';
   // Who it is from, who gets it, and what it is about.
   import type { Field, OpenDraft } from '$lib/state/draft.svelte';
   import { showKeys } from '$lib/state/keys';
@@ -43,8 +44,8 @@
   export const faulty = (): Field => FIELDS.find((f) => draft[f].some((a) => objection(a.email) !== null)) ?? 'to';
 
   function choose(anchor: Element): void {
-    floating.openMenu(anchor, 'From', all.map(({ identity, account }) => ({
-      label: identity.name ? `${identity.name} <${identity.email}>` : identity.email, hint: account, chosen: identity.id === draft.identity_id, run: () => attempt(changeSender(entry, identity)),
+    floating.openMenu(anchor, t('compose.from'), all.map(({ identity, account }) => ({
+      label: apart(identity.name ? `${identity.name} <${identity.email}>` : identity.email), hint: account, chosen: identity.id === draft.identity_id, run: () => attempt(changeSender(entry, identity)),
     })));
   }
 </script>
@@ -52,9 +53,9 @@
 <div class="fields">
   {#if all.length > 1 || !entry.identity}
     <div class="line">
-      <span class="name">From</span>
-      <button bind:this={from} type="button" class="from" aria-label="From {entry.identity?.email ?? 'nobody'}" aria-haspopup="menu" title="Choose the sender ({showKeys('Mod+Shift+f')})" onclick={(e) => choose(e.currentTarget)}>
-        <span class="ellipsis">{#if entry.identity}{formatRecipient({ name: entry.identity.name || null, email: entry.identity.email })}{:else}Choose a sender{/if}</span><Icon name="down" size={14} />
+      <span class="name">{t('compose.from')}</span>
+      <button bind:this={from} type="button" class="from" aria-label={entry.identity ? t('compose.fromEmail', { email: entry.identity.email }) : t('compose.fromNobody')} aria-haspopup="menu" title={t('compose.chooseTheSenderKeys', { keys: showKeys('Mod+Shift+f') })} onclick={(e) => choose(e.currentTarget)}>
+        <span class="ellipsis">{#if entry.identity}{apart(formatRecipient({ name: entry.identity.name || null, email: entry.identity.email }))}{:else}{t('compose.chooseASender')}{/if}</span><Icon name="down" size={14} />
       </button>
     </div>
   {/if}
@@ -64,7 +65,7 @@
         {#snippet end()}
           {#if f === 'to'}
             <!-- They keep their place meanwhile, or the lines below would move under the pointer. -->
-            {#each others.filter((o) => !used[o]) as o (o)}<button type="button" class={['more', { away: carrying }]} title="Add {fieldName[o]} ({showKeys(`Mod+Shift+${o[0]}`)})" onclick={() => void focus(o)}>{fieldName[o]}</button>{/each}
+            {#each others.filter((o) => !used[o]) as o (o)}<button type="button" class={['more', { away: carrying }]} title={t('compose.addFieldKeys', { field: fieldName[o], keys: showKeys(`Mod+Shift+${o[0]}`) })} onclick={() => void focus(o)}>{fieldName[o]}</button>{/each}
           {/if}
         {/snippet}
       </RecipientField>
@@ -73,7 +74,7 @@
   {#if wrong}<p class="wrong" role={entry.complaint?.at === 'recipients' ? 'alert' : undefined}>{wrong}</p>{/if}
   {#if entry.shown.subject}
     <div class="line">
-      <input bind:this={subject} class="subject" value={draft.subject} placeholder="Subject" aria-label="Subject" autocomplete="off" spellcheck="true" dir="auto"
+      <input bind:this={subject} class="subject" value={draft.subject} placeholder={t('common.subject')} aria-label={t('common.subject')} autocomplete="off" spellcheck="true" dir="auto"
         oninput={(e) => entry.change({ subject: e.currentTarget.value })} onkeydown={(e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !composing(e)) { e.preventDefault(); entry.focusText(); } }} />
     </div>
   {/if}
@@ -81,13 +82,13 @@
 
 <!-- Older engines measure `fixed` from the nearest container, which is the message. -->
 {#if mover.drag}
-  <div {@attach portal} class="ghost ellipsis" style="left:{mover.drag.x + 10}px;top:{mover.drag.y + 8}px" aria-hidden="true">{mover.drag.items.length === 1 ? (mover.drag.items[0]!.name ?? mover.drag.items[0]!.email) : `${mover.drag.items.length} recipients`}</div>
+  <div {@attach portal} class="ghost ellipsis" style="left:{mover.drag.x + 10}px;top:{mover.drag.y + 8}px" aria-hidden="true">{mover.drag.items.length === 1 ? (mover.drag.items[0]!.name ?? mover.drag.items[0]!.email) : t('compose.countRecipients', { count: mover.drag.items.length })}</div>
 {/if}
 
 <style>
   .line { display: flex; align-items: center; gap: 8px; min-height: 36px; border-bottom: 1px solid var(--line); }
   .name { min-width: 28px; color: var(--text-3); }
-  .from { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; margin-left: -6px; padding: 0 8px; border-radius: 7px; }
+  .from { display: flex; align-items: center; gap: 6px; min-width: 0; height: 28px; margin-inline-start: -6px; padding: 0 8px; border-radius: 7px; }
   .from:hover { background: var(--hover); }
   .from > :global(svg) { color: var(--text-3); }
   .more { height: 28px; padding: 0 8px; border-radius: 7px; color: var(--text-3); }

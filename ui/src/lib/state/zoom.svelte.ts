@@ -1,4 +1,5 @@
 // Everything larger or smaller. A browser does this itself; in a window of our own, the shell does.
+import { t } from '$lib/i18n/i18n.svelte';
 import { shell } from '$lib/ipc/client';
 import { attempt, toasts } from './ui.svelte';
 
@@ -29,7 +30,7 @@ class Zoom {
     if (now === null) return;
     const next = by === 0 ? USUAL : by > 0 ? sizes.find((s) => s > now) : sizes.findLast((s) => s < now);
     if (next !== undefined && next !== now) this.set(next);
-    this.#note = toasts.replace(this.#note, `Everything is shown at ${this.now}%`, { seconds: 3 });
+    this.#note = toasts.replace(this.#note, t('app.everythingIsShownAt', { percent: `${this.now}%` }), { seconds: 3 });
   }
 }
 export const zoom = new Zoom();

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   import type { Account, Action, Mailbox, MailboxKind, Target, View } from '$lib/ipc/client';
   import { act, everythingIn } from '$lib/state/actions.svelte';
   import { app, composeRequests } from '$lib/state/app.svelte';
@@ -10,7 +11,6 @@
   import { once } from '$lib/util/events';
   import Icon from './Icon.svelte';
   import NavItem from './NavItem.svelte';
-  import SyncLine from './SyncLine.svelte';
 
   /** `narrow`: icons only. `ongo`: something was opened, e.g. to close the drawer on small windows. */
   let { narrow, ongo = () => {} }: { narrow: boolean; ongo?: () => void } = $props();
@@ -42,7 +42,7 @@
     const boxes = app.mailboxes.filter((m) => m.role === v.role && (v.account_id === null || m.account_id === v.account_id));
     const at = { x: e.clientX, y: e.clientY };
     if (boxes.length === 1) floating.openMenu(at, p.label, mailboxMenu(boxes[0]!, at));
-    else floating.openMenu(at, p.label, [{ label: 'Mark all as read', icon: 'read', run: () => void act({ type: 'mark_read' }, everythingIn(v)) }]);
+    else floating.openMenu(at, p.label, [{ label: t('action.markAllAsRead'), icon: 'read', run: () => void act({ type: 'mark_read' }, everythingIn(v)) }]);
   }
   function boxMenu(b: Mailbox, e: MouseEvent): void {
     const at = { x: e.clientX, y: e.clientY };
@@ -53,11 +53,12 @@
     ...(a.caps.multi_mailbox || a.caps.keywords ? ['label' as const] : []),
     ...(a.caps.create_mailboxes && !a.caps.multi_mailbox ? ['folder' as const] : []),
   ];
+  const fresh = (a: Account): string => (kinds(a).length > 1 ? t('nav.newLabelOrFolder') : kinds(a)[0] === 'label' ? t('nav.newLabel') : t('nav.newFolder'));
   function addMenu(a: Account, e: MouseEvent): void {
     const [first, ...more] = kinds(a);
-    if (!first) return void toasts.show('The server of this account does not allow new folders.');
+    if (!first) return void toasts.show(t('nav.theServerOfThisAccountDoes'));
     if (!more.length) return void createMailbox(a.id, first);
-    floating.openMenu(e.currentTarget as Element, 'New', kinds(a).map((kind) => ({ label: `New ${kind}`, icon: kind, run: () => void createMailbox(a.id, kind) })));
+    floating.openMenu(e.currentTarget as Element, t('labels.new'), kinds(a).map((kind) => ({ label: kind === 'label' ? t('nav.newLabel') : t('nav.newFolder'), icon: kind, run: () => void createMailbox(a.id, kind) })));
   }
 </script>
 
@@ -69,7 +70,7 @@
 {#snippet branch(b: Branch, depth: number)}
   {const key = $derived(`box:${b.box.id}`)}
   {const folded = $derived(prefs.isFolded(key))}
-  <NavItem label={leaving.has(b.box.id) ? `Deleting ${b.box.name}…` : b.box.name} icon={b.box.kind === 'label' ? 'label' : 'folder'} color={b.box.color} href={href({ type: 'mailbox', mailbox_id: b.box.id })}
+  <NavItem label={leaving.has(b.box.id) ? t('nav.deletingName', { name: b.box.name }) : b.box.name} icon={b.box.kind === 'label' ? 'label' : 'folder'} color={b.box.color} href={href({ type: 'mailbox', mailbox_id: b.box.id })}
     current={isCurrent({ type: 'mailbox', mailbox_id: b.box.id })} count={b.box.unread} strong {narrow} depth={depth + b.depth}
     folded={b.children.length ? folded : undefined} onfold={() => prefs.fold(key)}
     onopen={() => { if (b.box.selectable) go({ type: 'mailbox', mailbox_id: b.box.id }); else prefs.fold(key); }} onmenu={(e) => boxMenu(b.box, e)} ondropmail={dropOn(b.box)} account={b.box.account_id} />
@@ -81,15 +82,15 @@
   {#each tree(a.id, 'folder') as b (b.box.id)}{@render branch(b, depth)}{/each}
 {/snippet}
 
-<nav aria-label="Mailboxes" class={{ narrow }}>
-  <button type="button" class="compose" title={narrow ? 'Compose (C)' : 'C'} onclick={once(() => { composeRequests.open({ type: 'blank', account_id: null }); ongo(); })}>
-    <Icon name="compose" size={20} />{#if narrow}<span class="visually-hidden">Compose</span>{:else}Compose{/if}
+<nav aria-label={t('nav.mailboxes')} class={{ narrow }}>
+  <button type="button" class="compose" title={narrow ? t('nav.composeC') : 'C'} onclick={once(() => { composeRequests.open({ type: 'blank', account_id: null }); ongo(); })}>
+    <Icon name="compose" size={20} />{#if narrow}<span class="visually-hidden">{t('action.compose')}</span>{:else}{t('action.compose')}{/if}
   </button>
 
   <div class="scroll places">
     {#each main.filter(show) as p (p.key)}{@render place(p)}{/each}
     {#if !narrow}
-      <button type="button" class="more" aria-expanded={more} onclick={() => prefs.set({ more: !more })}><Icon name={more ? 'up' : 'down'} size={18} />{more ? 'Less' : 'More'}</button>
+      <button type="button" class="more" aria-expanded={more} onclick={() => prefs.set({ more: !more })}><Icon name={more ? 'up' : 'down'} size={18} />{more ? t('nav.less') : t('common.more')}</button>
     {/if}
 
     {#if app.multi}
@@ -104,7 +105,7 @@
             <button type="button" class="name" aria-expanded={!folded} onclick={() => prefs.fold(key)} title={a.email}>
               <span class="color" style="background:{a.color}"></span><span class="ellipsis">{a.name}</span><Icon name={folded ? 'right' : 'down'} size={14} />
             </button>
-            <button type="button" class="add" aria-label="New {kinds(a).join(' or ') || 'folder'} in {a.name}" title="New {kinds(a).join(' or ') || 'folder'}" onclick={(e) => addMenu(a, e)}><Icon name="plus" size={16} /></button>
+            <button type="button" class="add" aria-label={t('nav.whatInAccount', { what: fresh(a), account: a.name })} title={fresh(a)} onclick={(e) => addMenu(a, e)}><Icon name="plus" size={16} /></button>
           </div>
           {#if !folded}
             {#each places(a.id).filter((p) => ['inbox', 'drafts', 'sent'].includes(p.key) || (more && ['archive', 'junk', 'trash'].includes(p.key)) || isCurrent(p.view)) as p (p.key)}{@render place(p)}{/each}
@@ -115,19 +116,18 @@
     {:else if app.active[0] && !narrow}
       {const a = $derived(app.active[0])}
       <div class="heading">
-        <span class="name">{a.caps.multi_mailbox ? 'Labels' : 'Labels and folders'}</span>
-        <button type="button" class="add" aria-label="New {kinds(a).join(' or ') || 'folder'}" title="New {kinds(a).join(' or ') || 'folder'}" onclick={(e) => addMenu(a, e)}><Icon name="plus" size={16} /></button>
+        <span class="name">{a.caps.multi_mailbox ? t('action.labels') : t('nav.labelsAndFolders')}</span>
+        <button type="button" class="add" aria-label={fresh(a)} title={fresh(a)} onclick={(e) => addMenu(a, e)}><Icon name="plus" size={16} /></button>
       </div>
       {@render branches(a, 0)}
     {/if}
   </div>
-  <SyncLine {narrow} />
 </nav>
 
 <style>
-  nav { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+  nav { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .compose {
-    display: inline-flex; align-items: center; gap: 12px; align-self: flex-start; flex: none; height: 48px; margin: 8px 0 14px 12px; padding: 0 22px 0 16px;
+    display: inline-flex; align-items: center; gap: 12px; align-self: flex-start; flex: none; height: 48px; margin-block: 8px 14px; margin-inline: 12px 0; padding-block: 0; padding-inline: 16px 22px;
     border-radius: 16px; background: var(--accent); color: var(--on-accent); font-weight: 620; font-size: 14.5px; box-shadow: var(--shadow-1);
     transition: background-color 0.12s var(--ease), box-shadow 0.12s var(--ease);
   }
@@ -135,11 +135,11 @@
   .narrow .compose { align-self: center; width: 48px; margin-inline: 0; padding: 0; justify-content: center; }
   .places { flex: 1; min-height: 0; padding-bottom: 12px; scrollbar-gutter: stable; }
   .narrow .places { scrollbar-width: none; }
-  .more { display: flex; align-items: center; gap: 14px; width: 100%; height: 32px; padding: 0 24px; border-radius: 0 16px 16px 0; color: var(--text-3); }
+  .more { display: flex; align-items: center; gap: 14px; width: 100%; height: 32px; padding: 0 24px; border-radius: 0; border-start-end-radius: 16px; border-end-end-radius: 16px; color: var(--text-3); }
   .more:hover { background: var(--hover); color: var(--text); }
-  .heading { display: flex; align-items: center; height: 36px; margin-top: 12px; padding-right: 8px; }
-  .name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px 0 24px; font-size: 12.5px; font-weight: 650; color: var(--text-2); text-align: left; border-radius: 0 14px 14px 0; }
-  .color { width: 9px; height: 9px; margin-right: 2px; border-radius: 3px; flex: none; }
+  .heading { display: flex; align-items: center; height: 36px; margin-top: 12px; padding-inline-end: 8px; }
+  .name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 28px; padding-block: 0; padding-inline: 24px 8px; font-size: 12.5px; font-weight: 650; color: var(--text-2); text-align: start; border-radius: 0; border-start-end-radius: 14px; border-end-end-radius: 14px; }
+  .color { width: 9px; height: 9px; margin-inline-end: 2px; border-radius: 3px; flex: none; }
   button.name:hover { color: var(--text); background: var(--hover); }
   .add { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--text-3); }
   .add:hover { background: var(--hover); color: var(--text); }

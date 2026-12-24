@@ -301,6 +301,7 @@ fn nobody_hears_that_an_attached_message_was_opened() {
             ("Planning", "PUBLISH")
         );
         let req = RespondInviteReq {
+            calendar_id: None,
             message_id: m.id,
             response: InviteResponse::Accepted,
             comment: None,

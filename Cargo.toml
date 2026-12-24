@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "testbed", "apps/bridge", "apps/desktop"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.98"
 license = "MIT"
@@ -22,6 +22,7 @@ pr-pop3 = { path = "crates/pop3" }
 pr-smtp = { path = "crates/smtp" }
 pr-sieve = { path = "crates/sieve" }
 pr-jmap = { path = "crates/jmap" }
+pr-caldav = { path = "crates/caldav" }
 pr-graph = { path = "crates/graph" }
 pr-ews = { path = "crates/ews" }
 pr-discover = { path = "crates/discover" }

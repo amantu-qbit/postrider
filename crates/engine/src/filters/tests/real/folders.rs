@@ -6,8 +6,8 @@ use crate::rules::tests::run;
 use pr_sieve::Action;
 use pr_testbed::imap::{decode_name, encode_name};
 use pr_testbed::{Server, Testbed, User};
-use pr_types::MailboxId;
-use pr_types::api::{MailboxRef, UpdateMailboxReq};
+use pr_types::api::{CreateMailboxReq, MailboxRef, UpdateMailboxReq};
+use pr_types::{MailboxId, MailboxKind};
 use std::time::Duration;
 
 fn renamed(mailbox_id: MailboxId, name: &str) -> UpdateMailboxReq {
@@ -45,6 +45,63 @@ async fn meanwhile<T>(
     let (done, delivered) = tokio::join!(work, mail);
     delivered.unwrap();
     done
+}
+
+/// Folders inside of others are named by all of them, and IMAP and JMAP do that in their own ways.
+#[test]
+fn mail_goes_into_nested_folders_and_follows_when_the_outer_one_gets_another_name() {
+    let Some(tb) = testbed() else { return };
+    run(async {
+        let ways = [
+            (Server::Full, false),
+            (Server::Stalwart, false),
+            (Server::Stalwart, true),
+        ];
+        for (server, is_jmap) in ways {
+            let me = tb.user_on(server, "filters-nested");
+            let config = if is_jmap {
+                jmap(&tb, &me)
+            } else {
+                super::config(&tb, &me)
+            };
+            let mut computer = Real::with(&tb, &me, config).await;
+            let create = async |name: &str, parent_id| {
+                let req = CreateMailboxReq {
+                    account_id: computer.id,
+                    parent_id,
+                    name: name.into(),
+                    kind: MailboxKind::Folder,
+                    color: None,
+                };
+                mailboxes::create(&computer.session, req).await.unwrap().id
+            };
+            let outer = create("Kunden & Größen", None).await;
+            let inner = create("Müller \"日本\" 🐅", Some(outer)).await;
+            let into = pr_types::api::RuleAction::Move { mailbox_id: inner };
+            computer.save("work", "from:bob", &[into]).await;
+            computer.agreed().await;
+            assert!(computer.rules().await[0].on_server, "{server:?} {is_jmap}");
+            let is_in = |subject: &str, outer: &str| {
+                let there = super::arrived(&tb, &me, &[subject]);
+                let (folder, _) = &there[subject][0];
+                let is_there = folder.starts_with(outer) && folder.ends_with("Müller \"日本\" 🐅");
+                assert!(is_there, "{server:?} {is_jmap}: {folder}");
+            };
+            // The server does it alone.
+            computer.stop().await;
+            deliver(&tb, &me, "before");
+            is_in("before", "Kunden & Größen");
+            computer.start().await;
+            mailboxes::update(&computer.session, renamed(outer, "Çá va?"))
+                .await
+                .unwrap();
+            computer.look().await;
+            computer.stop().await;
+            deliver(&tb, &me, "after");
+            is_in("after", "Çá va?");
+            tb.remove(&me);
+        }
+    });
 }
 
 #[test]

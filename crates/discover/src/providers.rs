@@ -387,6 +387,12 @@ pub(crate) fn accepts_token_of(provider: &OAuthProvider, host: &str) -> bool {
         OAuthProvider::Yahoo => ["Yahoo Mail", "AOL"].contains(&p.name),
         OAuthProvider::Custom { .. } => false,
     };
+    // Their calendars are elsewhere.
+    match (provider, host) {
+        (OAuthProvider::Google, crate::calendars::GOOGLE_HOST)
+        | (OAuthProvider::Fastmail, "caldav.fastmail.com") => return true,
+        _ => {}
+    }
     table::PROVIDERS
         .iter()
         .any(|p| is_run_by(p) && p.has_host(host))
@@ -401,7 +407,7 @@ pub(crate) fn by_hosts(incoming: &str, outgoing: Option<&str>) -> Option<&'stati
         .or_else(|| runs().next())
 }
 
-fn is_loopback(host: &str) -> bool {
+pub(crate) fn is_loopback(host: &str) -> bool {
     let host = host.trim().trim_start_matches('[').trim_end_matches(']');
     host.eq_ignore_ascii_case("localhost")
         || host

@@ -2,6 +2,7 @@
 //
 // The text stays in the editor and is only read when it is stored or sent. Everything else is here,
 // so that a message can move from its conversation to a window of its own without losing anything.
+import { t } from '$lib/i18n/i18n.svelte';
 import { rpc, RpcError, type Address, type Draft, type DraftAttachment, type Identity } from '$lib/ipc/client';
 import type { Editor } from '$lib/util/editor';
 import { usedPictures } from '$lib/util/pictures';
@@ -162,7 +163,7 @@ export class OpenDraft {
     return app.accountById.get(this.draft.account_id)?.identities.find((i) => i.id === this.draft.identity_id);
   }
   get title(): string {
-    return this.draft.subject.trim() || { new: 'New message', reply: 'Reply', reply_all: 'Reply to all', forward: 'Forward' }[this.draft.kind];
+    return this.draft.subject.trim() || { new: t('compose.newMessage'), reply: t('action.reply'), reply_all: t('action.replyToAll'), forward: t('action.forward') }[this.draft.kind];
   }
   /** Something may not be stored yet. */
   get dirty(): boolean {

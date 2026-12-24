@@ -1,7 +1,10 @@
 // What the cryptographic state of a message means, in words.
+import { t } from '$lib/i18n/i18n.svelte';
 import type { Security, Warning } from '$lib/ipc/client';
 import type { IconName } from '$lib/components/icons.gen';
+import { engine } from '$lib/i18n/engine';
 import { sameAddress } from './address';
+import { sentences } from './format';
 import { visible } from './visible';
 
 export interface Badge { icon: IconName; text: string; detail: string; tone: 'good' | 'plain' | 'warn' | 'danger' }
@@ -20,23 +23,25 @@ const byAnother = (signer: string, senders: readonly string[]) => {
  */
 export function badges(s: Security, senders: readonly string[]): Badge[] {
   const out: Badge[] = [];
-  const aside = s.problem && (s.signature === 'none' || s.signature === 'trusted') ? ` ${s.problem}` : '';
+  const problem = s.problem && engine(s.problem);
+  const aside = s.problem && (s.signature === 'none' || s.signature === 'trusted') && problem;
   if (s.encrypted) {
     out.push(s.decrypted
-      ? { icon: 'lock', text: 'Encrypted', detail: `End-to-end encrypted with ${scheme(s)}. Only the people it was sent to can read it.${aside}`, tone: 'good' }
-      : { icon: 'lock', text: 'Cannot be decrypted', detail: s.problem ?? 'The key for this message is not on this device.', tone: 'warn' });
+      ? { icon: 'lock', text: t('message.encrypted'), detail: sentences(t('message.endToEndEncryptedWithScheme', { scheme: scheme(s) }), aside), tone: 'good' }
+      : { icon: 'lock', text: t('message.cannotBeDecrypted'), detail: problem ?? t('message.theKeyForThisMessageIs'), tone: 'warn' });
   } else if (s.problem && s.signature === 'none') {
-    out.push({ icon: 'lock', text: 'Encrypted in part', detail: s.problem, tone: 'plain' });
+    out.push({ icon: 'lock', text: t('message.encryptedInPart'), detail: problem!, tone: 'plain' });
   }
-  const who = s.signer ?? 'the sender';
+  const who = s.signer ?? t('message.theSender');
+  const smime = s.scheme === 'smime';
   switch (s.signature) {
-    case 'trusted': out.push({ icon: 'shield', text: 'Signature verified', detail: `Signed by ${who}. The message is unchanged, and ${s.scheme === 'smime' ? 'the certificate is confirmed by an authority or by you' : 'you have verified the key'}.`, tone: 'good' }); break;
-    case 'valid': out.push({ icon: 'shield', text: 'Signed', detail: `Signed by ${who} and unchanged since. ${s.problem ?? `Nobody has confirmed yet that this ${s.scheme === 'smime' ? 'certificate' : 'key'} really belongs to them.`}`, tone: s.problem ? 'warn' : 'plain' }); break;
+    case 'trusted': out.push({ icon: 'shield', text: t('message.signatureVerified'), detail: smime ? t('message.signedByWhoTheMessageIs', { who }) : t('message.signedByWhoTheMessageIs2', { who }), tone: 'good' }); break;
+    case 'valid': out.push({ icon: 'shield', text: t('message.signed'), detail: sentences(t('message.signedByWhoAndUnchangedSince', { who }), problem ?? (smime ? t('message.nobodyHasConfirmedYetThatThis') : t('message.nobodyHasConfirmedYetThatThis2'))), tone: s.problem ? 'warn' : 'plain' }); break;
     // Genuine, and still no proof: it may be by another person, for a part of the message, or for a message to somebody else.
-    case 'mismatch': out.push({ icon: 'shieldoff', text: s.signer && byAnother(s.signer, senders) ? 'Signed by someone else' : 'Signature in doubt', detail: `${s.signer ? `Signed by ${s.signer}. ` : ''}${s.problem ?? 'The signature is genuine, but it is not by the sender, or it covers only a part of the message.'}`, tone: 'warn' }); break;
-    case 'invalid': out.push({ icon: 'shieldoff', text: 'Signature does not match', detail: s.problem ?? 'The message was changed after it was signed, or the signature belongs to something else.', tone: 'danger' }); break;
+    case 'mismatch': out.push({ icon: 'shieldoff', text: s.signer && byAnother(s.signer, senders) ? t('message.signedBySomeoneElse') : t('message.signatureInDoubt'), detail: sentences(s.signer && t('message.signedByWho', { who: s.signer }), problem ?? t('message.theSignatureIsGenuineButIt')), tone: 'warn' }); break;
+    case 'invalid': out.push({ icon: 'shieldoff', text: t('message.signatureDoesNotMatch'), detail: problem ?? t('message.theMessageWasChangedAfterIt'), tone: 'danger' }); break;
     // There is more than one reason: the key is not here, it was rejected, or the method is not known.
-    case 'unknown_key': out.push({ icon: 'key', text: 'Signature not verified', detail: `${s.problem ?? 'The key that made this signature is not known here.'} It proves nothing so far.`, tone: 'plain' }); break;
+    case 'unknown_key': out.push({ icon: 'key', text: t('message.signatureNotVerified'), detail: sentences(problem ?? t('message.theKeyThatMadeThisSignature'), t('message.itProvesNothingSoFar')), tone: 'plain' }); break;
   }
   return out;
 }
@@ -64,17 +69,17 @@ export function caution(warnings: readonly Warning[], sender: { name: string | n
   const has = <T extends Warning['type']>(type: T) => warnings.find((w): w is Extract<Warning, { type: T }> => w.type === type);
   const from = { name: sender.name, email: visible(sender.email) };
   const domain = from.email.slice(from.email.lastIndexOf('@') + 1);
-  if (has('forged_sender')) return { tone: 'danger', title: 'The sender is probably forged', text: `This message says it is from ${domain}, but it was not sent by ${domain}. Do not answer it, and do not open its links or files.` };
-  if (has('marked_phishing')) return { tone: 'danger', title: 'This looks like phishing', text: 'Your mail server marked it as an attempt to steal passwords or money.' };
+  if (has('forged_sender')) return { tone: 'danger', title: t('message.theSenderIsProbablyForged'), text: t('message.thisMessageSaysItIsFrom', { domain }) };
+  if (has('marked_phishing')) return { tone: 'danger', title: t('message.thisLooksLikePhishing'), text: t('message.yourMailServerMarkedItAs') };
   const fake = has('lookalike_domain');
   if (fake) {
     const real = plain(domain);
-    return { tone: 'danger', title: `This is not ${fake.resembles}`, text: `It comes from ${domain}, which only looks similar.${real ? ` In plain letters it is called ${real}.` : ''}` };
+    return { tone: 'danger', title: t('message.thisIsNotResembles', { resembles: fake.resembles }), text: sentences(t('message.itComesFromDomainWhichOnly', { domain }), real && t('message.inPlainLettersItIsCalled', { name: real })) };
   }
   const name = has('misleading_name');
-  if (name) return { tone: 'danger', title: 'The name does not match the address', text: `The sender calls themselves “${name.claimed}” but writes from ${from.email}.` };
+  if (name) return { tone: 'danger', title: t('message.theNameDoesNotMatchThe'), text: t('message.theSenderCallsThemselvesClaimedBut', { claimed: name.claimed, email: from.email }) };
   const reply = has('reply_to_differs');
-  if (reply) return { tone: 'warn', title: 'Answers go somewhere else', text: `If you reply, your message goes to ${reply.address}, not to ${from.email}.` };
-  if (has('first_contact')) return { tone: 'info', title: 'First message from this sender', text: `You have not had mail from ${from.email} before.` };
+  if (reply) return { tone: 'warn', title: t('message.answersGoSomewhereElse'), text: t('message.ifYouReplyYourMessageGoes', { address: reply.address, email: from.email }) };
+  if (has('first_contact')) return { tone: 'info', title: t('message.firstMessageFromThisSender'), text: t('message.youHaveNotHadMailFrom', { email: from.email }) };
   return null;
 }

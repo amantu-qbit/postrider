@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // The last question before everything on this device is gone.
   import Field from '$lib/components/form/Field.svelte';
   import FormDialog from '$lib/components/form/FormDialog.svelte';
@@ -9,11 +11,12 @@
   import { loaded } from '$lib/state/loaded.svelte';
   import { router } from '$lib/state/router.svelte';
   import { selection, toasts } from '$lib/state/ui.svelte';
-  import { plural } from '$lib/util/format';
 
   let { onclose }: { onclose: () => void } = $props();
-  const WORD = 'erase';
+  const WORD = $derived(t('security.wordToErase'));
   let word = $state('');
+  /** However it is written in this language, and however the keyboard makes its accents. */
+  const plain = (s: string): string => s.trim().normalize('NFKC').toLowerCase();
 
   // How much exists only here changes with every message that arrives, and nobody says so.
   const lost = loaded(async () => {
@@ -33,22 +36,24 @@
   }
 </script>
 
-<FormDialog title="Erase this device?" confirm="Erase everything" danger dirty={false} disabled={word.trim().toLowerCase() !== WORD || (lost.value === null && !lost.error)} onsubmit={erase} {onclose}>
-  <p>All mail and attachments that are stored here are deleted, along with your accounts, passwords, contacts, filters, templates and settings. <b>This cannot be undone.</b></p>
-  <LoadError what="What exists only on this device" of={lost} />
+{#snippet b(text: string)}<b>{text}</b>{/snippet}
+
+<FormDialog title={t('security.eraseThisDevice2')} confirm={t('security.eraseEverything')} danger dirty={false} disabled={plain(word) !== plain(WORD) || (lost.value === null && !lost.error)} onsubmit={erase} {onclose}>
+  <p><T k="security.allMailAndAttachmentsThatAre" {b} /></p>
+  <LoadError what={t('security.whatExistsOnlyOnThisDevice')} of={lost} />
   {#if onlyHere || own}
     <ul>
-      {#if onlyHere}<li>{plural(onlyHere, 'message')} {onlyHere === 1 ? 'exists only here and is lost: a draft' : 'exist only here and are lost: drafts'}, mail that was not sent yet, or mail collected from a POP3 account.</li>{/if}
-      {#if own}<li>{own === 1 ? 'Your encryption key is' : `Your ${own} encryption keys are`} lost. Without a backup, mail that was encrypted to {own === 1 ? 'it' : 'them'} can never be read again.</li>{/if}
+      {#if onlyHere}<li>{t('security.countMessagesExistOnlyHereAnd', { count: onlyHere })}</li>{/if}
+      {#if own}<li>{t('security.yourCountEncryptionKeysAreLost', { count: own })}</li>{/if}
     </ul>
   {/if}
-  <p>Nothing changes on your mail servers: automatic replies go on, and the mail there is downloaded again when you add your accounts again.</p>
-  <Field label="Type “{WORD}” to confirm" bind:value={word} autofocus />
+  <p>{t('security.nothingChangesOnYourMailServers')}</p>
+  <Field label={t('security.typeWordToConfirm', { word: WORD })} bind:value={word} autofocus />
 </FormDialog>
 
 <style>
   p, li { color: var(--text-2); }
   b { font-weight: 650; color: var(--text); }
-  ul { display: grid; gap: 6px; margin: 0; padding: 12px 14px 12px 32px; border-radius: var(--r-2); background: var(--danger-soft); }
+  ul { display: grid; gap: 6px; margin: 0; padding-block: 12px; padding-inline: 32px 14px; border-radius: var(--r-2); background: var(--danger-soft); }
   li { color: var(--danger); }
 </style>

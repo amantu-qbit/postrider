@@ -31,6 +31,8 @@ const MAX_TEXT: usize = 512;
 const MAX_EMOJI: usize = 100;
 /// The longest emoji, a family of four with the colour of everybody's skin, has 41 bytes.
 const MAX_EMOJI_BYTES: usize = 64;
+/// The longest tag of a language that anybody uses, such as `zh-Hant-TW`, has far less.
+const MAX_LANGUAGE: usize = 35;
 
 /// `settings.set`. The answer is what the interface may see: without the password of the proxy.
 ///
@@ -109,6 +111,14 @@ async fn check(
     new.recent_emoji
         .retain(|e| (1..=MAX_EMOJI_BYTES).contains(&e.len()));
     new.recent_emoji.truncate(MAX_EMOJI);
+    // Which languages there are, the interface knows. What cannot be the tag of one means that of the system.
+    if new.language.len() > MAX_LANGUAGE
+        || new
+            .language
+            .contains(|c: char| !c.is_ascii_alphanumeric() && c != '-')
+    {
+        new.language.clear();
+    }
     Ok(new)
 }
 

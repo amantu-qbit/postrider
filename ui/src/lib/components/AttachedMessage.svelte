@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // A message that came attached to another one. It is in no mailbox, so it can be read, printed and saved, and that is all.
   import { rpc, RpcError, type Address, type MessageBody } from '$lib/ipc/client';
   import { app } from '$lib/state/app.svelte';
@@ -8,7 +11,7 @@
   import { router } from '$lib/state/router.svelte';
   import { toasts } from '$lib/state/ui.svelte';
   import { modal } from '$lib/util/focus';
-  import { dateAndTime, fullDate, plural } from '$lib/util/format';
+  import { dateAndTime, fullDate } from '$lib/util/format';
   import { printMessages } from '$lib/util/print';
   import { badges } from '$lib/util/security';
   import { titled } from '$lib/util/subject';
@@ -75,7 +78,7 @@
     <dd class="selectable">
       <!-- By place: nothing keeps a sender from writing the same address twice. -->
       {#each everybody ? list : list.slice(0, FEW) as a, i (i)}<div><bdi>{called(a)}</bdi>{#if a.email && called(a) !== visible(a.email)}{' '}<bdi>&lt;{visible(a.email)}&gt;</bdi>{/if}</div>{/each}
-      {#if !everybody && list.length > FEW}<button type="button" onclick={() => (everybody = true)}>and {plural(list.length - FEW, 'more', 'more')}</button>{/if}
+      {#if !everybody && list.length > FEW}<button type="button" onclick={() => (everybody = true)}>{t('message.andMore', { count: list.length - FEW })}</button>{/if}
     </dd>
   {/if}
 {/snippet}
@@ -83,38 +86,38 @@
 <dialog {@attach modal} aria-labelledby="enclosed-{m.id}" oncancel={(e) => { e.preventDefault(); close(); }} onkeydown={(e) => { if (e.key !== 'Escape') e.stopPropagation(); }}>
   <header>
     <h2 id="enclosed-{m.id}" class="selectable" dir="auto">{subject}</h2>
-    <IconButton icon="print" label="Print" disabled={!body} onclick={print} />
-    <IconButton icon="download" label="Save as file" onclick={() => saveAttachments(file.message_id, [file.part])} />
-    <IconButton icon="close" label="Close" onclick={close} />
+    <IconButton icon="print" label={t('common.print')} disabled={!body} onclick={print} />
+    <IconButton icon="download" label={t('common.saveAsFile')} onclick={() => saveAttachments(file.message_id, [file.part])} />
+    <IconButton icon="close" label={t('common.close')} onclick={close} />
   </header>
   <!-- The keyboard begins in the text, so that its keys scroll it. -->
   <div class="scroll" tabindex="-1" autofocus>
     <div class="who">
       <Avatar name={from[0]!.name ?? ''} email={from[0]!.email} size={40} />
-      <dl>{@render people('From', from)}{@render people('To', m.to)}{@render people('Cc', m.cc)}</dl>
+      <dl>{@render people(t('message.from'), from)}{@render people(t('message.to'), m.to)}{@render people(t('message.cc'), m.cc)}</dl>
       {#if m.date !== null}<time class="num" title={fullDate(m.date)}>{dateAndTime(m.date)}</time>{/if}
     </div>
     {#if marks.length > 0}<div class="marks">{#each marks as b (b.text)}<span class={['mark', b.tone]} title={b.detail}><Icon name={b.icon} size={13} />{b.text}</span>{/each}</div>{/if}
-    <Notice icon="info">This message came as an attachment. Nobody has checked who wrote it.</Notice>
+    <Notice icon="info">{t('message.thisMessageCameAsAnAttachment')}</Notice>
     {#if security?.encrypted && !security.decrypted}
-      <Notice icon="lock" tone="warn"><b>This message cannot be decrypted.</b> {security.problem ?? 'The key for it is not on this device.'}
-        {#snippet actions()}<button type="button" onclick={() => { attached.clear(); router.settings('security'); }}>Manage keys</button>{/snippet}
+      <Notice icon="lock" tone="warn"><T k="message.thisMessageCannotBeDecrypted" values={{ why: security.problem ? engine(security.problem) : t('message.theKeyForItIsNot') }} />
+        {#snippet actions()}<button type="button" onclick={() => { attached.clear(); router.settings('security'); }}>{t('message.manageKeys')}</button>{/snippet}
       </Notice>
     {/if}
     {#if body && body.blocked_images > 0}
       <Notice icon="fileimage">
-        {#if security?.encrypted}Pictures from the web are never shown in an encrypted message, because loading them could give away what it says.{:else}Pictures from the web are not shown, because loading them tells the sender that you read this.{/if}
-        {#snippet actions()}{#if !security?.encrypted}<button type="button" disabled={busy} onclick={pictures}>Show pictures</button>{/if}{/snippet}
+        {#if security?.encrypted}{t('message.picturesFromTheWebAreNever')}{:else}{t('message.picturesFromTheWebAreNot')}{/if}
+        {#snippet actions()}{#if !security?.encrypted}<button type="button" disabled={busy} onclick={pictures}>{t('message.showPictures')}</button>{/if}{/snippet}
       </Notice>
     {/if}
     {#if body?.invite}<InviteCard message_id={m.id} invite={body.invite} {from} />{/if}
     {#if body}
-      <BodyFrame html={body.html} plain={body.plain} title="Attached message from {called(from[0]!)}" />
-      {#if body.truncated}<Notice icon="info">This message is very long. Its end is not shown here. Save it as a file to see all of it.</Notice>{/if}
+      <BodyFrame html={body.html} plain={body.plain} title={t('message.attachedMessageFromName', { name: called(from[0]!) })} />
+      {#if body.truncated}<Notice icon="info">{t('message.thisMessageIsVeryLongIts')}</Notice>{/if}
     {:else if failure}
-      <Notice icon="warning" tone="warn"><b>The text could not be loaded.</b> {failure.message}{#snippet actions()}<button type="button" onclick={() => load()}>Try again</button>{/snippet}</Notice>
+      <Notice icon="warning" tone="warn"><T k="message.theTextCouldNotBeLoaded" values={{ why: engine(failure.message) }} />{#snippet actions()}<button type="button" onclick={() => load()}>{t('common.tryAgain')}</button>{/snippet}</Notice>
     {:else}
-      <p role="status">Loading…</p>
+      <p role="status">{t('common.loading')}</p>
     {/if}
     {#if files.length > 0}<AttachmentList message_id={m.id} items={files} />{/if}
   </div>
@@ -124,7 +127,7 @@
   dialog { width: min(860px, calc(100vw - 32px)); height: min(820px, calc(100vh - 48px)); padding: 0; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface); color: var(--text); box-shadow: var(--shadow-3); overflow: hidden; }
   dialog[open] { display: flex; flex-direction: column; }
   dialog::backdrop { background: var(--scrim); }
-  header { display: flex; align-items: center; gap: 2px; flex: none; padding: 10px 10px 10px 24px; border-bottom: 1px solid var(--line); }
+  header { display: flex; align-items: center; gap: 2px; flex: none; padding-block: 10px; padding-inline: 24px 10px; border-bottom: 1px solid var(--line); }
   h2 { flex: 1; min-width: 0; max-height: 3.9em; overflow: hidden; font-size: 17px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
   .scroll { container: conversation / inline-size; flex: 1; min-height: 0; padding: 16px 24px 28px; }
   .scroll:focus { outline: none; }

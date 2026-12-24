@@ -17,6 +17,8 @@ use tokio::sync::oneshot;
 const TROUBLE: Duration = Duration::from_secs(5);
 /// No submission takes longer than this, even of a large message on a slow line.
 const LONGEST: Duration = Duration::from_secs(2 * 3600);
+/// So long a server has to say whether it lets us in. Nothing else is done for the account meanwhile.
+const QUESTION: Duration = Duration::from_secs(5 * 60);
 /// So long one goes on after the end of the session, for which somebody waits.
 const MOMENT: Duration = Duration::from_secs(5);
 
@@ -221,9 +223,11 @@ fn ask(s: &Arc<Session>, id: AccountId) {
     let busy = Busy::new(s, id);
     s.tasks.spawn(async move {
         let s = &busy.session;
-        let answer = account.link.submitter.verify().await;
+        let answer = tokio::time::timeout(s.pace(QUESTION), account.link.submitter.verify());
+        let late = |_| Err(Error::new(ErrorKind::Timeout, "The server does not answer"));
+        let answer = answer.await.unwrap_or_else(late);
         if let Ok(caps) = &answer {
-            limits::learn(s, id, caps).await;
+            limits::learn(s, &account, caps).await;
         }
         hear(&account, answer.as_ref().err());
         let answer = answer.as_ref().map(drop);
@@ -273,8 +277,7 @@ async fn hand_out(s: Arc<Session>, tell: oneshot::Sender<Step>) {
     match way(&s, &sending) {
         // Nobody else has seen it, so it is as if it had never been handed out.
         Err((why, next)) => {
-            put_back(&s, sending, why, next).await;
-            drop(desk);
+            put_back(&s, sending, why, next, Some(desk)).await;
             let _ = tell.send(Step::Again);
         }
         Ok(account) => {
@@ -354,7 +357,7 @@ async fn submit(s: &Arc<Session>, account: &Arc<Account>, sending: Sending) {
             hear(account, Some(&e));
             let now = Now::in_session(s);
             let next = lock(&s.outbox.roads).failed(account, sending.outbox_id, &e, now);
-            put_back(s, sending, e, next).await;
+            put_back(s, sending, e, next, None).await;
         }
     }
 }

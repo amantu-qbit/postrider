@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // A label or folder: its name, its colour, and what it is inside of.
   import Colors from './form/Colors.svelte';
   import Field from './form/Field.svelte';
@@ -37,9 +38,12 @@
   const dirty = $derived(name !== before.name || color !== before.color || parent !== before.parent);
   const error = $derived.by(() => {
     const wanted = name.trim().toLowerCase();
-    if (!wanted) return tried ? 'Give it a name.' : null;
-    return own.some((m) => m.id !== box?.id && (m.parent_id ?? 0) === parent && m.name.toLowerCase() === wanted) ? `There is a ${kind} with this name there already.` : null;
+    if (!wanted) return tried ? t('labels.giveItAName') : null;
+    return own.some((m) => m.id !== box?.id && (m.parent_id ?? 0) === parent && m.name.toLowerCase() === wanted) ? (kind === 'label' ? t('labels.thereIsALabelWithThis') : t('labels.thereIsAFolderWithThis')) : null;
   });
+  const title = $derived(box ? t('labels.editName', { name: box.name })
+    : app.multi ? (kind === 'label' ? t('labels.newLabelInAccount', { account: account.name }) : t('labels.newFolderInAccount', { account: account.name }))
+    : kind === 'label' ? t('labels.newLabel') : t('labels.newFolder'));
   /** Nothing can be put into itself, nor into what is inside of it. Standard places take nothing new, but what is in one may stay there. */
   const parents = $derived.by(() => {
     if (!nests(account.caps, kind)) return [];
@@ -58,13 +62,13 @@
   }
 </script>
 
-<FormDialog title={box ? `Edit ${box.name}` : `New ${kind}${app.multi ? ` in ${account.name}` : ''}`} confirm={box ? 'Save' : 'Create'} {dirty} onsubmit={save} onclose={() => ondone(result)}>
-  <Field bind:this={nameField} label="Name" bind:value={name} {error} readonly={fixed} hint={fixed ? 'The server does not allow another name.' : null} autofocus={!fixed} />
+<FormDialog {title} confirm={box ? t('common.save') : t('labels.create')} {dirty} onsubmit={save} onclose={() => ondone(result)}>
+  <Field bind:this={nameField} label={t('common.name')} bind:value={name} {error} readonly={fixed} hint={fixed ? t('labels.theServerDoesNotAllowAnother') : null} autofocus={!fixed} />
   {#if !fixed && (parents.length || parent)}
-    <SelectField label="Inside" value={parent} options={[{ value: 0, label: 'Nothing, at the top' }, ...parents]} onchange={(v) => (parent = v)} />
+    <SelectField label={t('labels.inside')} value={parent} options={[{ value: 0, label: t('labels.nothingAtTheTop') }, ...parents]} onchange={(v) => (parent = v)} />
   {/if}
   <div class="line">
-    <span id="{id}-color">Colour</span>
+    <span id="{id}-color">{t('labels.colour')}</span>
     <Colors labelledby="{id}-color" optional={kind === 'folder' || before.color === ''} value={color} onchange={(c) => (color = c)} />
   </div>
 </FormDialog>

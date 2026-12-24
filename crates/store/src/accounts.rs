@@ -81,19 +81,8 @@ fn servers(config: &AccountConfig) -> Vec<(String, u16)> {
             session_url: url, ..
         }
         | Incoming::Ews { url, .. } => {
-            // "https://host:port/path"; IPv6 addresses are in brackets.
-            let rest = url.split_once("://").map_or(url.as_str(), |(_, rest)| rest);
-            let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
-            let authority = authority.rsplit('@').next().unwrap_or_default();
-            match authority
-                .rsplit_once(':')
-                .filter(|(h, _)| !h.contains(':') || h.ends_with(']'))
-            {
-                Some((host, port)) => {
-                    add(host.trim_matches(['[', ']']), port.parse().unwrap_or(443))
-                }
-                None => add(authority.trim_matches(['[', ']']), 443),
-            }
+            let (host, port) = server_of(url);
+            add(host, port);
         }
         Incoming::Graph => {}
     }
@@ -104,6 +93,20 @@ fn servers(config: &AccountConfig) -> Vec<(String, u16)> {
         add(&server.host, server.port);
     }
     out
+}
+
+/// "https://host:port/path"; IPv6 addresses are in brackets.
+fn server_of(url: &str) -> (&str, u16) {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let authority = authority.rsplit('@').next().unwrap_or_default();
+    match authority
+        .rsplit_once(':')
+        .filter(|(h, _)| !h.contains(':') || h.ends_with(']'))
+    {
+        Some((host, port)) => (host.trim_matches(['[', ']']), port.parse().unwrap_or(443)),
+        None => (authority.trim_matches(['[', ']']), 443),
+    }
 }
 
 /// Conversations deleted per transaction when an account is removed.
@@ -253,6 +256,7 @@ impl Store {
             ] {
                 w.conn.execute(sql, [id.0])?;
             }
+            crate::calendars::remove_of_account(w.conn, id)?;
             w.boxes_changed();
             Ok(())
         })
@@ -307,7 +311,11 @@ impl Store {
                 }
                 Ok(out)
             };
-            let still_used = servers_of("SELECT config FROM account WHERE id <> ?1")?;
+            let mut still_used = servers_of("SELECT config FROM account WHERE id <> ?1")?;
+            for url in crate::calendars::addresses(w.conn)? {
+                let (host, port) = server_of(&url);
+                still_used.push((host.to_lowercase(), port));
+            }
             for server in servers_of("SELECT config FROM account WHERE id = ?1")? {
                 if !still_used.contains(&server) {
                     w.conn.execute(

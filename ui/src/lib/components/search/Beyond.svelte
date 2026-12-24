@@ -1,5 +1,6 @@
 <!-- Below what a search has found: whether that is all of it. -->
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   import { list } from '$lib/state/list.svelte';
   import { attempt } from '$lib/state/ui.svelte';
   import Icon from '../Icon.svelte';
@@ -7,9 +8,9 @@
 
 {#if list.loaded && list.total > 0 && list.coverage !== 'complete'}
   <p role="status">
-    {#if list.coverage === 'loading'}<span><Icon name="refresh" size={14} /></span>Looking for more on the server…
-    {:else if list.problem}The server could not be searched. {list.problem} <button type="button" class="inline-link" onclick={() => attempt(list.sync())}>Try again</button>
-    {:else}There may be more on the server.{/if}
+    {#if list.coverage === 'loading'}<span><Icon name="refresh" size={14} /></span>{t('search.lookingForMoreOnTheServer')}
+    {:else if list.problem}{t('search.theServerCouldNotBeSearched', { why: list.problem })} <button type="button" class="inline-link" onclick={() => attempt(list.sync())}>{t('common.tryAgain')}</button>
+    {:else}{t('search.thereMayBeMoreOnThe')}{/if}
   </p>
 {/if}
 

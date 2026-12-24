@@ -5,6 +5,7 @@
 //! to that entry however the program was started.
 
 use super::{Note, Occasion, Place, Reaction, react};
+use crate::language::say;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use windows::Data::Xml::Dom::XmlDocument;
@@ -108,6 +109,7 @@ fn tag(place: Place) -> String {
             };
             format!("{}-{occasion}", account.0)
         }
+        Place::Event(event) => format!("event-{}", event.0),
         Place::App => "app".into(),
     }
 }
@@ -119,9 +121,13 @@ fn xml(note: &Note) -> String {
         r#"silent="true""#
     };
     let buttons = if note.buttons {
-        r#"<actions><action content="Archive" arguments="archive"/><action content="Mark as read" arguments="read"/></actions>"#
+        format!(
+            r#"<actions><action content="{}" arguments="archive"/><action content="{}" arguments="read"/></actions>"#,
+            escape(say("Archive")),
+            escape(say("Mark as read"))
+        )
     } else {
-        ""
+        String::new()
     };
     format!(
         r#"<toast launch="default"><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text></binding></visual><audio {sound}/>{buttons}</toast>"#,
@@ -140,6 +146,7 @@ fn escape(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::notify::About;
     use pr_types::{AccountId, ThreadId};
 
     #[test]
@@ -150,7 +157,7 @@ mod tests {
             title: "</text><image src='http://x'/>".into(),
             body: "a & b".into(),
             sound: true,
-            thread: Some(ThreadId(1)),
+            about: Some(About::Thread(ThreadId(1))),
             buttons: true,
         };
         let content = XmlDocument::new().unwrap();

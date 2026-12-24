@@ -1,17 +1,20 @@
-// Dates, sizes and names, formatted the way a mail list needs them.
+// Dates, sizes and names, formatted the way a mail list needs them, in the language of the interface.
+import { language, number, t } from '$lib/i18n/i18n.svelte';
 
 const cache = new Map<string, Intl.DateTimeFormat>();
 let offset = 0;
+let locale = '';
 /** Making one takes long. It stays with the time zone it was made in, and people travel. */
 export function fmt(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const here = new Date().getTimezoneOffset();
-  if (here !== offset) {
+  if (here !== offset || language.locale !== locale) {
     cache.clear();
     offset = here;
+    locale = language.locale;
   }
   const key = JSON.stringify(options);
   let f = cache.get(key);
-  if (!f) cache.set(key, (f = new Intl.DateTimeFormat(undefined, options)));
+  if (!f) cache.set(key, (f = new Intl.DateTimeFormat(locale, options)));
   return f;
 }
 
@@ -44,11 +47,20 @@ export function dateAndTime(ts: number, now = Date.now()): string {
   return fmt({ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(sameYear ? {} : { year: 'numeric' }) }).format(d);
 }
 
-const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+/** The same as `make` has made for this language before, for what Intl takes long to make. */
+function perLanguage<T>(make: (locale: string) => T): () => T {
+  let made: { locale: string; it: T } | null = null;
+  return () => {
+    if (made?.locale !== language.locale) made = { locale: language.locale, it: make(language.locale) };
+    return made.it;
+  };
+}
+const relatives = perLanguage((tag) => new Intl.RelativeTimeFormat(tag, { numeric: 'auto' }));
 /** Empty for anything older than two weeks: "143 days ago" helps nobody. */
 export function relative(ts: number, now = Date.now()): string {
   const s = ts - now / 1000;
   const a = Math.abs(s);
+  const rtf = relatives();
   if (a < 45) return rtf.format(0, 'second');
   if (a < 45 * 60) return rtf.format(Math.round(s / 60), 'minute');
   if (a < 22 * 3600) return rtf.format(Math.round(s / 3600), 'hour');
@@ -58,21 +70,29 @@ export function relative(ts: number, now = Date.now()): string {
 /** The same for something that has happened: that was not in the future, also if the clock has been set back since. */
 export const ago = (ts: number, now = Date.now()): string => relative(Math.min(ts, now / 1000), now);
 
+const SIZES = ['size.kb', 'size.mb', 'size.gb', 'size.tb'] as const;
+const tenths = perLanguage((tag) => new Intl.NumberFormat(tag, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 export function fileSize(bytes: number): string {
-  if (bytes < 1000) return `${bytes} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
+  if (bytes < 1000) return t('size.b', { count: bytes });
   let v = bytes / 1000;
   let i = 0;
-  while (v >= 999.5 && i < units.length - 1) { v /= 1000; i++; }
-  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
+  while (v >= 999.5 && i < SIZES.length - 1) { v /= 1000; i++; }
+  return t(SIZES[i]!, { size: v < 10 ? tenths().format(v) : Math.round(v) });
 }
 
-const lf = new Intl.ListFormat('en');
+// English with the comma before the last one, wherever English is spoken.
+const lists = perLanguage((tag) => new Intl.ListFormat(tag.startsWith('en-') ? 'en' : tag));
 /** `a, b, and c` */
-export const listed = (names: readonly string[]): string => lf.format(names);
+export const listed = (names: readonly string[]): string => lists().format(names);
 
-const nf = new Intl.NumberFormat();
-export const count = (n: number): string => nf.format(n);
+/** Without an "and", for a row of words that is no sentence. */
+export const commas = (parts: readonly string[]): string => parts.join(/^(ja|zh)\b/.test(language.tag) ? '、' : /^(ar|fa|ur)\b/.test(language.tag) ? '، ' : ', ');
+
+/** Whole sentences one after another, without those that are not needed. */
+export const sentences = (...all: (string | null | undefined | false)[]): string => all.filter(Boolean).join(/^(ja|zh)\b/.test(language.tag) ? '' : ' ');
+
+export const count = number;
+/** Only in the report for whoever helps, which is in English. */
 export const plural = (n: number, one: string, many = `${one}s`): string => `${count(n)} ${n === 1 ? one : many}`;
 
 export function initials(name: string, email: string): string {

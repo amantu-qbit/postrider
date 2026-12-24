@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Shows what protects the message on its way, and lets the user decide about it.
   import type { OpenDraft } from '$lib/state/draft.svelte';
   import Icon from '../Icon.svelte';
@@ -13,17 +14,17 @@
 
   const now = $derived.by((): { icon: IconName; text: string; tone: string } => {
     const { encrypt, sign } = entry.draft;
-    if (entry.protection.blocked) return { icon: encrypt ? 'lock' : 'shield', text: `Cannot be ${encrypt ? 'encrypted' : 'signed'} yet`, tone: 'warn' };
-    if (encrypt) return { icon: 'lock', text: sign ? 'Encrypted and signed' : 'Encrypted', tone: 'good' };
-    return sign ? { icon: 'shield', text: 'Signed', tone: 'plain' } : { icon: 'unlock', text: 'Not encrypted', tone: 'off' };
+    if (entry.protection.blocked) return { icon: encrypt ? 'lock' : 'shield', text: encrypt ? t('compose.cannotBeEncryptedYet') : t('compose.cannotBeSignedYet'), tone: 'warn' };
+    if (encrypt) return { icon: 'lock', text: sign ? t('compose.encryptedAndSigned') : t('compose.encrypted'), tone: 'good' };
+    return sign ? { icon: 'shield', text: t('compose.signed'), tone: 'plain' } : { icon: 'unlock', text: t('compose.notEncrypted'), tone: 'off' };
   });
 </script>
 
-<button bind:this={button} type="button" class={now.tone} aria-label="Security: {now.text}" title={now.text} aria-haspopup="dialog" aria-expanded={open} onclick={() => (open = !open)}>
+<button bind:this={button} type="button" class={now.tone} aria-label={t('compose.securityText', { text: now.text })} title={now.text} aria-haspopup="dialog" aria-expanded={open} onclick={() => (open = !open)}>
   <Icon name={now.icon} size={18} />{#if now.tone !== 'off'}<span>{now.text}</span>{/if}
 </button>
 {#if open && button}
-  <Popover anchor={button} side="above" label="Security of this message" onclose={() => (open = false)}><ProtectionPanel {entry} onclose={() => (open = false)} /></Popover>
+  <Popover anchor={button} side="above" label={t('compose.securityOfThisMessage')} onclose={() => (open = false)}><ProtectionPanel {entry} onclose={() => (open = false)} /></Popover>
 {/if}
 
 <style>

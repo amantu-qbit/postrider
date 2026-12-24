@@ -1,5 +1,5 @@
 // Looking for a command by what it does, or by the key: "archive", "ctrl", "E", "g i".
-import type { Command } from '$lib/state/commands';
+import { groupNames, type Command } from '$lib/state/commands';
 import { showKeys } from '$lib/state/keys';
 
 type Known = Pick<Command, 'label' | 'group' | 'keys'>;
@@ -12,7 +12,7 @@ export function find<T extends Known>(list: readonly T[], typed: string, show: (
   const words = text.split(/\s+/);
   const others = list.filter((c) => {
     if (byKey.includes(c)) return false;
-    const starts = `${c.label} ${c.group}`.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+    const starts = `${c.label} ${groupNames[c.group]}`.toLowerCase().split(/[^\p{L}\p{N}]+/u);
     // Parts of the names of keys as well, but a single letter is in nearly all of them.
     const names = c.keys.map((k) => `${show(k)} ${k.replace('Mod+', '')}`).join(' ').toLowerCase();
     return words.every((w) => starts.some((s) => s.startsWith(w)) || (w.length > 1 && names.includes(w)));

@@ -13,6 +13,7 @@ use super::servers;
 use super::verify::{Trial, verify};
 use crate::account::{Entered, Keys, Link};
 use crate::arrivals;
+use crate::outbox;
 use crate::session::{Changing, Session};
 use plan::{Choice, Plan, Typed, plan, sign_in_again};
 use pr_store::AccountSettings;
@@ -217,6 +218,9 @@ async fn store(s: &Arc<Session>, change: &Change, config: &AccountConfig) -> Res
         arrivals::forget_server(s, id).await?;
         // Before the new address, or the next start would take the mail there for changes of the mail here.
         s.tell(s.store.reset_account(id).await?);
+    }
+    if change.plan.is_other_mailbox || change.old.config.outgoing != config.outgoing {
+        outbox::forget_server(s, id).await?;
     }
     if change.plan.main_is_replaced {
         // Nobody renews the old ones from here on, or they would overwrite the new.

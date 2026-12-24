@@ -10,6 +10,7 @@ mod actions;
 mod api;
 mod app;
 mod arrivals;
+mod calendar;
 mod compute;
 mod diagnostics;
 mod events;

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // The filters in the order in which they run. The form for one of them takes the place of the list.
   import Empty from '$lib/components/form/Empty.svelte';
   import LoadError from '$lib/components/form/LoadError.svelte';
@@ -80,7 +83,7 @@
     const order = list.map((r) => r.id);
     rules.value = list.filter((r) => r.id !== rule.id);
     if (fresh?.id === rule.id) fresh = null;
-    return change(offerUndo(rpc('rules.delete', { rule_id: rule.id }), `Filter “${rule.name}” deleted`, () => restore(rule, order), `Filter “${rule.name}” is back`));
+    return change(offerUndo(rpc('rules.delete', { rule_id: rule.id }), t('filters.filterNameDeleted', { name: rule.name }), () => restore(rule, order), t('filters.filterNameIsBack', { name: rule.name })));
   }
   /** Under its old number. Meanwhile the others have taken its place, or have been moved. */
   async function restore(rule: Rule, order: number[]): Promise<void> {
@@ -97,67 +100,69 @@
     if (fresh?.id === rule.id) fresh = null;
   }
   function more(rule: Rule, anchor: Element): void {
-    const no = !suitsOlderMail(rule.actions) ? 'What it does only makes sense for new mail' : applying.running !== null ? 'A filter is being applied' : undefined;
-    floating.openMenu(anchor, `More for ${rule.name}`, [
-      { label: 'Edit', icon: 'edit', run: () => edit(rule) },
-      { label: 'Apply to mail that is already here', icon: 'refresh', disabled: no !== undefined, hint: no, run: () => void run(rule) },
-      { label: 'Duplicate', icon: 'copy', run: () => edit({ ...rule, id: 0, name: '', position: list.length, on_server: false, server_note: null }) },
+    const no = !suitsOlderMail(rule.actions) ? t('filters.whatItDoesOnlyMakesSense') : applying.running !== null ? t('filters.aFilterIsBeingApplied') : undefined;
+    floating.openMenu(anchor, t('filters.moreForName', { name: rule.name }), [
+      { label: t('common.edit'), icon: 'edit', run: () => edit(rule) },
+      { label: t('filters.applyToMailThatIsAlready'), icon: 'refresh', disabled: no !== undefined, hint: no, run: () => void run(rule) },
+      { label: t('filters.duplicate'), icon: 'copy', run: () => edit({ ...rule, id: 0, name: '', position: list.length, on_server: false, server_note: null }) },
       'separator',
-      { label: 'Delete', icon: 'trash', danger: true, run: () => void remove(rule) },
+      { label: t('common.delete'), icon: 'trash', danger: true, run: () => void remove(rule) },
     ], 'end');
   }
 
-  const box = (id: number) => { const m = app.mailboxById.get(id); return m ? nameOf(m) : '(no longer exists)'; };
-  const account = (rule: Rule) => (rule.account_id === null ? 'All accounts' : app.accountById.get(rule.account_id)?.name);
+  const box = (id: number) => { const m = app.mailboxById.get(id); return m ? nameOf(m) : t('filters.noLongerExists'); };
+  const account = (rule: Rule) => (rule.account_id === null ? t('common.allAccounts') : app.accountById.get(rule.account_id)?.name);
 </script>
+
+{#snippet b(text: string)}<b>{text}</b>{/snippet}
 
 <div bind:this={page}>
   {#if editing}
     {#key editing}<Editor rule={editing} onsaved={saved} onclose={closed} />{/key}
   {:else}
     <div class="top">
-      <p>Filters deal with new mail as soon as Postrider has it, from top to bottom. The quickest way to one: open a message and choose <b>Filter mail like this</b> from its menu.</p>
-      <button type="button" class="btn new" onclick={() => create()}><Icon name="plus" size={17} />New filter</button>
+      <p><T k="filters.filtersDealWithNewMailAs" {b} /></p>
+      <button type="button" class="btn new" onclick={() => create()}><Icon name="plus" size={17} />{t('filters.newFilter')}</button>
     </div>
     {#if fresh}
       <div class="offer">
-        <Notice icon="check" tone="info">“{fresh.name}” is saved and looks at new mail from now on.
+        <Notice icon="check" tone="info">{t('filters.nameIsSavedAndLooksAt', { name: fresh.name })}
           {#snippet actions()}
-            <button type="button" disabled={applying.running !== null} onclick={() => run(fresh!)}>{applying.running === fresh?.id ? 'Applying…' : 'Apply to mail that is already here'}</button>
-            <button type="button" onclick={() => (fresh = null)}>Close</button>
+            <button type="button" disabled={applying.running !== null} onclick={() => run(fresh!)}>{applying.running === fresh?.id ? t('filters.applying') : t('filters.applyToMailThatIsAlready')}</button>
+            <button type="button" onclick={() => (fresh = null)}>{t('common.close')}</button>
           {/snippet}
         </Notice>
       </div>
     {/if}
-    <LoadError what="Your filters" of={rules} />
+    <LoadError what={t('filters.yourFilters')} of={rules} />
     {#if rules.value?.length === 0}
-      <Empty icon="filter"><p>There are no filters yet.</p></Empty>
+      <Empty icon="filter"><p>{t('filters.thereAreNoFiltersYet')}</p></Empty>
     {:else if rules.value}
-      <Sortable label="Filters, in the order in which they run" items={list} key={(r) => r.id} name={(r) => r.name} onsort={sort}>
+      <Sortable label={t('filters.filtersInTheOrderInWhich')} items={list} key={(r) => r.id} name={(r) => r.name} onsort={sort}>
         {#snippet row(rule: Rule)}
           {const asks = $derived(conditions(rule.query))}
           {const to = $derived(rule.actions.flatMap((a) => (a.type === 'forward' ? [a.to] : [])))}
           {const does = $derived(rule.actions.filter((a) => a.type !== 'forward').map((a) => describeDeed(a, box)))}
           <div class={['rule', { off: !rule.enabled }]} data-rule={rule.id}>
-            <button type="button" class="words" onclick={() => edit(rule)} title="Edit this filter">
+            <button type="button" class="words" onclick={() => edit(rule)} title={t('filters.editThisFilter')}>
               <b>{rule.name}</b>
               {#if asks && sentence(asks) !== rule.name}<span>{sentence(asks)}</span>{:else if !asks && rule.query !== rule.name}<code>{rule.query}</code>{/if}
               {#if does.length}<span class="does">{sentence(does)}</span>{/if}
-              {#if rule.stop}<span>The filters below are skipped for this mail</span>{/if}
+              {#if rule.stop}<span>{t('filters.theFiltersBelowAreSkippedFor')}</span>{/if}
             </button>
             {#if to.length}
-              <Notice icon="warning" tone="warn">Sends a copy to <b>{to.join(', ')}</b>. If you did not set this up, delete the filter and change the password of the account.</Notice>
+              <Notice icon="warning" tone="warn"><T k="filters.sendsACopyToIfYou" values={{ names: to.join(', ') }} {b} /></Notice>
             {/if}
             <p class="where">
               {#if app.accounts.length > 1 && account(rule)}<span>{account(rule)}</span>{/if}
-              {#if !rule.enabled}<span>Switched off</span>{:else if rule.on_server}<span>Runs on the server, even while Postrider is closed</span>{/if}
-              {#if applying.running === rule.id}<span>Being applied to mail that is already here…</span>{/if}
+              {#if !rule.enabled}<span>{t('filters.switchedOff')}</span>{:else if rule.on_server}<span>{t('filters.runsOnTheServerEvenWhile')}</span>{/if}
+              {#if applying.running === rule.id}<span>{t('filters.beingAppliedToMailThatIs')}</span>{/if}
             </p>
-            {#if rule.server_note}<p class="note">{rule.server_note}</p>{/if}
+            {#if rule.server_note}<p class="note">{engine(rule.server_note)}</p>{/if}
           </div>
           <div class="tools">
-            <Switch label="Use {rule.name}" checked={rule.enabled} onchange={(on) => toggle(rule, on)} />
-            <IconButton icon="more" label="More for {rule.name}" onclick={(e) => more(rule, e.currentTarget)} />
+            <Switch label={t('filters.useName', { name: rule.name })} checked={rule.enabled} onchange={(on) => toggle(rule, on)} />
+            <IconButton icon="more" label={t('filters.moreForName', { name: rule.name })} onclick={(e) => more(rule, e.currentTarget)} />
           </div>
         {/snippet}
       </Sortable>
@@ -171,8 +176,8 @@
   .top b { font-weight: 600; color: var(--text); }
   .top .btn { flex: none; }
   .rule { flex: 1; min-width: 0; padding: 8px 0 12px; }
-  .rule :global(.notice) { margin: 2px 0 6px 8px; }
-  .words { display: grid; gap: 1px; width: 100%; padding: 4px 8px; border-radius: 8px; text-align: left; color: var(--text-2); overflow-wrap: anywhere; }
+  .rule :global(.notice) { margin-block: 2px 6px; margin-inline: 8px 0; }
+  .words { display: grid; gap: 1px; width: 100%; padding: 4px 8px; border-radius: 8px; text-align: start; color: var(--text-2); overflow-wrap: anywhere; }
   .words:hover { background: var(--hover); }
   .words b { color: var(--text); font-weight: 600; }
   .does { color: var(--text); }

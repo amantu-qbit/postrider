@@ -12,7 +12,8 @@ mod tests;
 pub(crate) use check::check;
 
 use pr_types::{
-    AccountConfig, Error, Incoming, Outgoing, Result, ServerConfig, ServerPart, TlsMode,
+    AccountConfig, CalendarServer, Error, Incoming, Outgoing, Result, ServerConfig, ServerPart,
+    TlsMode,
 };
 use std::net::IpAddr;
 use url::{Host, Url};
@@ -37,7 +38,7 @@ impl Endpoint {
         })
     }
 
-    fn of_url(url: &str) -> Option<Self> {
+    pub fn of_url(url: &str) -> Option<Self> {
         let url = Url::parse(url).ok()?;
         Self::new(url.host_str()?, url.port_or_known_default()?)
     }
@@ -73,6 +74,17 @@ pub(crate) fn outgoing(config: &AccountConfig) -> Option<Endpoint> {
 pub(crate) fn filters(config: &AccountConfig) -> Option<Endpoint> {
     let server = config.sieve.as_ref()?;
     Endpoint::new(&server.host, server.port)
+}
+
+/// The server with calendars. Not for Graph, as above.
+pub(crate) fn of_calendars(server: &CalendarServer) -> Option<Endpoint> {
+    match server {
+        CalendarServer::CalDav { url, .. }
+        | CalendarServer::Jmap {
+            session_url: url, ..
+        } => Endpoint::of_url(url),
+        CalendarServer::Graph => None,
+    }
 }
 
 /// All servers of an account that the user may make a certificate exception for.

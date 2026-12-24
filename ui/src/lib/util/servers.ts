@@ -4,6 +4,7 @@
 //   let servers = $state.raw(fromConfig(account.config));
 //   <ServerForm value={servers} onchange={(v) => (servers = v)} errors={check(servers)} />
 //   rpc('accounts.update', { …, config: toConfig(servers) })
+import { t } from '$lib/i18n/i18n.svelte';
 import type { AccountConfig, AuthMethod, Incoming, ServerConfig, ServerPart, SignIn, TlsMode } from '$lib/ipc/client';
 
 export type Protocol = Incoming['protocol'];
@@ -51,7 +52,7 @@ const PORTS: Record<Kind, Record<TlsMode, number>> = {
   sieve: { implicit: 4190, start_tls: 4190, none: 4190 },
 };
 export const protocolNames: Record<Protocol, string> = { imap: 'IMAP', pop3: 'POP3', jmap: 'JMAP', graph: 'Microsoft Graph', ews: 'Exchange' };
-export const tlsNames: Record<TlsMode, string> = { implicit: 'SSL/TLS', start_tls: 'STARTTLS', none: 'None' };
+export const tlsNames: Record<TlsMode, string> = { implicit: 'SSL/TLS', start_tls: 'STARTTLS', get none() { return t('common.none'); } };
 const PATHS = { jmap: '/.well-known/jmap', ews: '/EWS/Exchange.asmx' };
 
 const endpoint = (kind: Kind, tls: TlsMode = 'implicit', host = ''): Endpoint => ({ host, port: String(PORTS[kind][tls]), tls, auth: 'auto' });
@@ -258,29 +259,29 @@ export const isLoopback = (host: string): boolean => /^(?:(?:[^.\s]+\.)*localhos
 const HOST = /^(?:[\p{L}\p{N}_](?:[\p{L}\p{N}_-]*[\p{L}\p{N}_])?\.)*[\p{L}\p{N}_](?:[\p{L}\p{N}_-]*[\p{L}\p{N}_])?$/u;
 const IPV6 = /^(?=(?:[^:]*:){2})[\da-f:.]+$/i;
 
-const NO_NAME = 'Enter the user name. It is often the address.';
+const noName = (): string => t('connection.enterTheUserNameItIs');
 
 function checkEndpoint(part: ServerPart, e: Endpoint, username: string, errors: Errors): void {
   const host = e.host.trim();
-  if (!host) errors[`${part}.host`] = 'Enter the name of the server.';
-  else if (host.includes('@')) errors[`${part}.host`] = 'This is an address. A server has a name like mail.example.com.';
-  else if (!HOST.test(host) && !IPV6.test(host)) errors[`${part}.host`] = 'This is not the name of a server. It looks like mail.example.com.';
-  if (!/^\s*\d{1,5}\s*$/.test(e.port) || Number(e.port) < 1 || Number(e.port) > 65535) errors[`${part}.port`] = 'The port is a number from 1 to 65535.';
-  if (e.tls === 'none' && !isLoopback(host)) errors[`${part}.tls`] = 'Without encryption, others could read your password on the way. That is only possible with a server on this computer.';
+  if (!host) errors[`${part}.host`] = t('connection.enterTheNameOfTheServer');
+  else if (host.includes('@')) errors[`${part}.host`] = t('connection.thisIsAnAddressAServer');
+  else if (!HOST.test(host) && !IPV6.test(host)) errors[`${part}.host`] = t('connection.thisIsNotTheNameOf');
+  if (!/^\s*\d{1,5}\s*$/.test(e.port) || Number(e.port) < 1 || Number(e.port) > 65535) errors[`${part}.port`] = t('connection.thePortIsANumberFrom');
+  if (e.tls === 'none' && !isLoopback(host)) errors[`${part}.tls`] = t('connection.withoutEncryptionOthersCouldRead');
   // Some servers for sending ask nobody for a name, such as the one that a company has in its own network.
-  if (part !== 'outgoing' && !username.trim()) errors[`${part}.username`] = NO_NAME;
+  if (part !== 'outgoing' && !username.trim()) errors[`${part}.username`] = noName();
 }
 /** `null` if it can be used. Plain HTTP is left to this computer, like everywhere else. */
 function checkUrl(text: string, example: string): string | null {
-  const t = text.trim();
-  if (!t) return `Enter the address, for example ${example}`;
+  const url = text.trim();
+  if (!url) return t('connection.enterTheAddressForExampleExample', { example });
   try {
-    const u = new URL(t);
-    if (u.username || u.password) return 'User name and password do not belong into the address.';
+    const u = new URL(url);
+    if (u.username || u.password) return t('connection.userNameAndPasswordDoNot');
     if (u.protocol === 'https:' || (u.protocol === 'http:' && isLoopback(u.hostname))) return null;
-    return 'The address has to begin with https://, so that nobody can read your password on the way.';
+    return t('connection.theAddressHasToBeginWith');
   } catch {
-    return `This is not an address. It looks like ${example}`;
+    return t('connection.thisIsNotAnAddressIt', { example });
   }
 }
 /** The address of a sign-in service. It names the service as well, so there is nothing to it but host and path. */
@@ -288,8 +289,8 @@ export function checkIssuer(text: string): string | null {
   const wrong = checkUrl(text, 'https://login.example.com');
   if (wrong) return wrong;
   const u = new URL(text.trim());
-  if (u.protocol !== 'https:') return 'The address of a sign-in service always begins with https://';
-  return u.search || u.hash ? 'Leave out what stands behind the ? or #.' : null;
+  if (u.protocol !== 'https:') return t('connection.theAddressOfASignIn');
+  return u.search || u.hash ? t('connection.leaveOutWhatStandsBehindThe') : null;
 }
 
 /** Empty if everything that is needed is there and can be right. */
@@ -300,9 +301,9 @@ export function check(s: Servers): Errors {
     const url = checkUrl(s[s.protocol], `https://mail.example.com${PATHS[s.protocol]}`);
     if (url) errors['incoming.url'] = url;
     // A token says by itself whose it is.
-    if (!s.username.trim() && signInKey(signInOf(s)) === 'password') errors['incoming.username'] = NO_NAME;
+    if (!s.username.trim() && signInKey(signInOf(s)) === 'password') errors['incoming.username'] = noName();
   }
-  if (s.protocol === 'pop3' && s.keep === 'days' && !(/^\s*\d{1,4}\s*$/.test(s.days) && Number(s.days) > 0)) errors['incoming.days'] = 'Enter a number of days from 1 to 9999.';
+  if (s.protocol === 'pop3' && s.keep === 'days' && !(/^\s*\d{1,4}\s*$/.test(s.days) && Number(s.days) > 0)) errors['incoming.days'] = t('connection.enterANumberOfDaysFrom');
   if (usesSmtp(s)) checkEndpoint('outgoing', s.smtp, s.smtpUsername, errors);
   if (s.filters && canFilter(s)) checkEndpoint('filters', s.sieve, s.sieveUsername, errors);
   const signIn = signInOf(s);
@@ -317,7 +318,7 @@ export function check(s: Servers): Errors {
 export function portHint(kind: Kind, e: Endpoint): string | null {
   const port = Number(e.port);
   const other = (['implicit', 'start_tls'] as const).find((t) => t !== e.tls && PORTS[kind][t] === port && PORTS[kind][e.tls] !== port);
-  return other && e.tls !== 'none' ? `Port ${port} usually goes with ${tlsNames[other]}.` : null;
+  return other && e.tls !== 'none' ? t('connection.portPortUsuallyGoesWithOther', { port: String(port), other: tlsNames[other] }) : null;
 }
 /** The usual port with the other kind of encryption, for when this one is refused. */
 export const otherWay = (kind: Kind, tls: TlsMode): { tls: TlsMode; port: number } => {

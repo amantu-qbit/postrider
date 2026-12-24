@@ -9,7 +9,9 @@ use crate::account::read;
 use crate::session::Session;
 use jiff::tz::TimeZone;
 use pr_store::Woken;
-use pr_types::api::{AppEvent, NotificationMode, NotifyKind, OutboxItem, OutboxState, Settings};
+use pr_types::api::{
+    AppEvent, EventRef, NotificationMode, NotifyKind, OutboxItem, OutboxState, Settings,
+};
 use pr_types::{AccountId, Address, Category, MessageHeaders, ThreadId, Timestamp};
 use std::collections::BTreeMap;
 
@@ -125,6 +127,26 @@ pub(crate) fn send_failed(s: &Session, item: &OutboxItem) {
         words,
         0,
     );
+}
+
+/// An event is about to begin.
+pub(crate) fn remind(s: &Session, event: EventRef, title: &str, body: &str) {
+    let settings = s.settings();
+    let quiet = is_quiet(&settings, time_of_day(s.now(), TimeZone::system()));
+    if !settings.event_reminders || quiet {
+        return;
+    }
+    let may_tell = settings.notification_content && !s.is_shut();
+    let title = Some(line(title, 100)).filter(|t| may_tell && !t.is_empty());
+    s.send(AppEvent::Remind {
+        event,
+        title: title.unwrap_or_else(|| "An event is about to begin".into()),
+        body: match may_tell {
+            true => line(body, 160),
+            false => String::new(),
+        },
+        sound: is_heard(&settings, quiet),
+    });
 }
 
 /// All that is said if nobody else may read what the message is about.

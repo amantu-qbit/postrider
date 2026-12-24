@@ -8,12 +8,13 @@ method and field means is in the comments of `src/lib/ipc/api.gen.ts`, generated
 ```bash
 npm ci
 npx vite --mode demo          # http://127.0.0.1:5173, simulated engine, no account needed
-npm run check                 # types; warnings are errors
+npm run check                 # texts and types; warnings are errors
 npm test                      # units, in jsdom
 PORT=5173 npm run e2e         # the demo in Chromium; starts its own server if none runs on PORT
 SLOW=1 PORT=5173 npm run e2e  # the same with an engine that answers late, see "The demo engine"
 PATIENT=1 …                   # with either of them: six times the patience, on a computer that is busy
 npm run gen                   # after a change in crates/types
+npm run i18n:engine           # after a change of what the engine or the desktop program says
 npm run icons                 # after a change in scripts/icons.mjs
 ```
 
@@ -25,10 +26,12 @@ npm run icons                 # after a change in scripts/icons.mjs
 | `src/lib/components/` | Parts. `Icon`, `IconButton`, `Popover`, `Notice`, `SecretField`, `LabelChip` are the building blocks. |
 | `src/lib/components/form/` | `Section`, `Setting`, `Toggle`, `Select`, `Choices` for settings that take effect at once: see `views/settings/General.svelte`. `Form` in a page and `FormDialog` on top of it, with `Field`, `SelectField`, `RichField`, `Colors` and `Radios` inside, for input that is saved as a whole: see `views/settings/security/`. Every one of these fields stands in a `Frame`: its label, and below it what is wrong or good to know. `Failure` for what went wrong in a form, `Empty` for a page without anything on it, `SearchField` above a long list, `Sortable` for one whose order matters, `Progress` for how far something is. |
 | `src/lib/components/account/` | What adding an account and changing one have in common, so that both use the same words: `ServerForm` for the connection (its defaults and checks are in `util/servers.ts`), `ClientFields` for a registration of one's own with a provider (`util/clients.ts`), `CertificateView` for a certificate that proves nothing (`util/certificate.ts`), `Refusal` and `Reasons` for what a server said (`util/signin.ts`), `Password` and `SendingPassword`, `InBrowser` while the user signs in at the provider's page, `ProxyDialog`, which tries a proxy before it is used, `Waiting`, and `Careful` for a button that a double click must not press. |
+| `src/views/CalendarView.svelte`, `src/lib/components/calendar/` | The calendar, loaded when it is first opened. `state/calendar.svelte.ts` holds what it shows and what is being done, `util/calendar.ts` where things go on the screen. |
 | `src/views/setup/` | Adding an account, one component per step. `state/setup.svelte.ts` decides which one is shown, `AddAccount.svelte` is the frame. What must never happen to a password on the way is in `state/setup.walk.test.ts`, which tries it in any order; `WALK=17 npx vitest run setup.walk` repeats one attempt. |
 | `src/lib/components/compose/` | The parts of `Composer.svelte`. `state/draft.svelte.ts` holds one message being written, and what it takes that nothing of it gets lost. |
 | `src/lib/state/` | One small class or module per concern, exported as a single instance. |
 | `src/lib/util/` | Pure functions, each with a test next to it. |
+| `src/lib/i18n/` | Every text, one file per language, and `t()`. [`docs/TRANSLATING.md`](../docs/TRANSLATING.md) says how to write and translate them. |
 | `src/lib/ipc/` | `rpc(method, params)`, the generated types, and three transports: Tauri, the test bridge, the demo. |
 | `src/lib/ipc/demo/` | An engine in memory. Only in builds with `--mode demo`. |
 | `e2e/` | Browser tests against the demo. |

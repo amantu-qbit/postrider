@@ -1,4 +1,5 @@
 // What an encryption key says about itself, in words that people can act on.
+import { t } from '$lib/i18n/i18n.svelte';
 import type { IconName } from '$lib/components/icons.gen';
 import type { Key } from '$lib/ipc/api.gen';
 import { day } from './format';
@@ -26,7 +27,7 @@ export function compare(fingerprint: string, given: string): 'same' | 'different
 /** Whose key it is: `Dana Whitlock <dana@…>` without the address. */
 export function ownerOf(k: Pick<Key, 'user_ids' | 'emails'>): string {
   const name = k.user_ids.map((u) => visible(u).replace(/\s*<[^<>]*>\s*$/, '').trim()).find((n) => n !== '' && !n.includes('@'));
-  return name ?? (visible(k.emails[0] ?? k.user_ids[0] ?? '') || 'Unknown owner');
+  return name ?? (visible(k.emails[0] ?? k.user_ids[0] ?? '') || t('security.unknownOwner'));
 }
 /** `CN=mail.example.com, O=Example` → `mail.example.com` */
 export const commonName = (dn: string): string => /(?:^|[,/+]\s*)CN\s*=\s*("([^"]+)"|[^,/+]+)/i.exec(visible(dn))?.slice(1).findLast(Boolean)?.trim() ?? visible(dn);
@@ -34,7 +35,7 @@ export const schemeName = (k: Pick<Key, 'scheme'>): string => (k.scheme === 'smi
 
 /** Where it came from. That alone proves nothing about whose it is. What belongs to the user may have been made here or imported. */
 export const origin = (k: Pick<Key, 'source'>): string =>
-  ({ own: 'Your own', imported: 'Imported by you', autocrypt: 'Came along with mail from this address', wkd: 'From the mail provider of this address', message: 'Was attached to a message' })[k.source];
+  ({ own: t('security.yourOwn'), imported: t('security.importedByYou'), autocrypt: t('security.cameAlongWithMailFromThis'), wkd: t('security.fromTheMailProviderOfThis'), message: t('security.wasAttachedToAMessage') })[k.source];
 
 // ── Whether it is used ──
 
@@ -61,11 +62,11 @@ export function rivals(k: Key, all: readonly Key[], now?: number): Key[] {
 export interface Standing { text: string; tone: 'good' | 'plain' | 'warn' | 'bad'; icon: IconName }
 /** The one thing to know about a key first, or `null` if it is simply fine. */
 export function trouble(k: Key, now?: number): Standing | null {
-  if (k.trust === 'rejected') return { text: 'Rejected by you', tone: 'bad', icon: 'block' };
+  if (k.trust === 'rejected') return { text: t('security.rejectedByYou'), tone: 'bad', icon: 'block' };
   switch (health(k, now)) {
-    case 'revoked': return { text: k.private ? 'Revoked' : 'Revoked by its owner', tone: 'bad', icon: 'block' };
-    case 'expired': return { text: `Expired on ${day(k.expires!)}`, tone: 'bad', icon: 'block' };
-    case 'ending': return { text: `Valid until ${day(k.expires!)}`, tone: 'warn', icon: 'warning' };
+    case 'revoked': return { text: k.private ? t('security.revoked') : t('security.revokedByItsOwner'), tone: 'bad', icon: 'block' };
+    case 'expired': return { text: t('security.expiredOnDate', { date: day(k.expires!) }), tone: 'bad', icon: 'block' };
+    case 'ending': return { text: t('security.validUntilDate', { date: day(k.expires!) }), tone: 'warn', icon: 'warning' };
     case 'good': return null;
   }
 }
@@ -74,22 +75,22 @@ export const vouched = (k: Pick<Key, 'issuer_trusted'>): boolean => k.issuer_tru
 
 /** For someone else's key. */
 export function standing(k: Key, all: readonly Key[], now?: number): Standing {
-  const t = trouble(k, now);
-  if (t?.tone === 'bad') return t;
+  const wrong = trouble(k, now);
+  if (wrong?.tone === 'bad') return wrong;
   const others = rivals(k, all, now);
-  if (!k.in_use) return others.some((o) => o.in_use) ? { text: 'Not used, another key comes first', tone: 'warn', icon: 'warning' } : { text: 'Not used to encrypt', tone: 'plain', icon: 'key' };
-  if (others.length && k.trust !== 'verified') return { text: 'There is another key for this address', tone: 'warn', icon: 'warning' };
-  if (t) return t;
-  if (vouched(k)) return { text: `Issued by ${commonName(k.issuer ?? '')}`, tone: 'good', icon: 'shield' };
-  if (k.trust === 'verified') return { text: 'Verified', tone: 'good', icon: 'shield' };
-  return { text: 'Not verified', tone: 'plain', icon: 'key' };
+  if (!k.in_use) return others.some((o) => o.in_use) ? { text: t('security.notUsedAnotherKeyComesFirst'), tone: 'warn', icon: 'warning' } : { text: t('security.notUsedToEncrypt'), tone: 'plain', icon: 'key' };
+  if (others.length && k.trust !== 'verified') return { text: t('security.thereIsAnotherKeyForThis'), tone: 'warn', icon: 'warning' };
+  if (wrong) return wrong;
+  if (vouched(k)) return { text: t('security.issuedByName', { name: commonName(k.issuer ?? '') }), tone: 'good', icon: 'shield' };
+  if (k.trust === 'verified') return { text: t('security.verified'), tone: 'good', icon: 'shield' };
+  return { text: t('security.notVerified'), tone: 'plain', icon: 'key' };
 }
 
 /** Those that can be used first, then by name. */
 export const byOwner = (a: Key, b: Key): number => Number(usable(b)) - Number(usable(a)) || ownerOf(a).localeCompare(ownerOf(b)) || b.created - a.created;
 
 /** For how long a key can be good, in days. 0: without end. */
-export const LASTING = [{ value: 0, label: 'Without end' }, { value: 365, label: 'For a year' }, { value: 730, label: 'For two years' }, { value: 1825, label: 'For five years' }] as const;
+export const LASTING = [{ value: 0, get label() { return t('security.withoutEnd'); } }, { value: 365, get label() { return t('security.forAYear'); } }, { value: 730, get label() { return t('security.forTwoYears'); } }, { value: 1825, get label() { return t('security.forFiveYears'); } }] as const;
 
 /** For a file: `dana-whitlock-public.asc`. */
 export function fileName(k: Key, secret: boolean): string {

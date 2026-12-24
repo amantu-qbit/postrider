@@ -1,5 +1,6 @@
 // Changing one's mind about the kind of an answer, with the text already begun.
 import { rpc, type Address, type Attachment, type ComposeFrom, type Draft, type DraftKind } from '$lib/ipc/client';
+import { attributed } from '$lib/util/attribution';
 import { addRecipients, sameAddress } from '$lib/util/recipients';
 import type { OpenDraft } from './draft.svelte';
 
@@ -7,6 +8,11 @@ export type AnswerKind = Exclude<DraftKind, 'new'>;
 
 const source = (message_id: number, kind: AnswerKind): ComposeFrom =>
   kind === 'forward' ? { type: 'forward', message_id, as_attachment: false } : { type: 'reply', message_id, all: kind === 'reply_all' };
+/** A new message. What stands above the original is in the language of the user. */
+export async function startDraft(from: ComposeFrom): Promise<Draft> {
+  const draft = await rpc('compose.start', { from });
+  return draft.quote_html === null ? draft : { ...draft, quote_html: attributed(draft.quote_html) };
+}
 const minus = (a: readonly Address[], b: readonly Address[]) => a.filter((x) => !b.some((y) => sameAddress(x.email, y.email)));
 
 /**
@@ -30,7 +36,7 @@ export async function answerAs(entry: OpenDraft, kind: AnswerKind): Promise<void
   const { related, kind: before } = entry.draft;
   if (related === null || before === 'new' || before === kind) return;
   const [was, next, body] = await Promise.all([
-    rpc('compose.start', { from: source(related, before) }), rpc('compose.start', { from: source(related, kind) }),
+    startDraft(source(related, before)), startDraft(source(related, kind)),
     kind === 'forward' || before === 'forward' ? rpc('messages.body', { message_id: related, load_images: false }) : null,
   ]);
   // Both were only looked at. Those of a forward hold copies of all its files.

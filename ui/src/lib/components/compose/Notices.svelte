@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // What stands between the message and being stored or sent, with the ways out of it.
   import type { ApiError } from '$lib/ipc/client';
   import { composers } from '$lib/state/composer.svelte';
@@ -6,7 +8,6 @@
   import { router } from '$lib/state/router.svelte';
   import { send } from '$lib/state/sending';
   import { attempt, dialogs } from '$lib/state/ui.svelte';
-  import { plural } from '$lib/util/format';
   import { sentence } from '$lib/util/signin';
   import type { IconName } from '../icons.gen';
   import Notice from '../Notice.svelte';
@@ -48,49 +49,49 @@
 
 {#if entry.conflict}
   <Notice icon="warning" tone="warn">
-    {#if entry.conflict === 'gone'}<b>This draft was continued, sent or discarded somewhere else.</b> What you see here is only in this window.
-    {:else}<b>This draft was changed on another device.</b> Which version do you want to go on with? Yours keeps the other one as a second draft.{/if}
+    {#if entry.conflict === 'gone'}<T k="compose.thisDraftWasContinuedSentOr" />
+    {:else}<T k="compose.thisDraftWasChangedOnAnother" />{/if}
     {#snippet actions()}
-      <button type="button" onclick={() => void entry.keepMine()}>{entry.conflict === 'gone' ? 'Keep it' : 'Mine'}</button>
-      <button type="button" onclick={() => attempt(entry.conflict === 'gone' ? composers.discard(entry) : composers.takeOther(entry))}>{entry.conflict === 'gone' ? 'Discard it' : 'The other one'}</button>
+      <button type="button" onclick={() => void entry.keepMine()}>{entry.conflict === 'gone' ? t('compose.keepIt') : t('compose.mine')}</button>
+      <button type="button" onclick={() => attempt(entry.conflict === 'gone' ? composers.discard(entry) : composers.takeOther(entry))}>{entry.conflict === 'gone' ? t('compose.discardIt') : t('compose.theOtherOne')}</button>
     {/snippet}
   </Notice>
 {:else if entry.failure}
-  <Notice icon="warning" tone="danger"><b>Not saved.</b> {sentence(entry.failure.message)} What you write is only in this window until it works.
+  <Notice icon="warning" tone="danger"><T k="compose.notSavedWhatYouWriteIs" values={{ why: sentence(entry.failure.message) }} />
     {#snippet actions()}
       <!-- Not disabled while it is busy: that would take the keyboard away from it. -->
-      <button type="button" aria-disabled={entry.status === 'saving'} onclick={() => { if (entry.status !== 'saving') entry.retry(); }}>Try again</button>
-      {#if entry.failure?.detail}<button type="button" onclick={() => void dialogs.details(entry.failure!)}>Details</button>{/if}
+      <button type="button" aria-disabled={entry.status === 'saving'} onclick={() => { if (entry.status !== 'saving') entry.retry(); }}>{t('common.tryAgain')}</button>
+      {#if entry.failure?.detail}<button type="button" onclick={() => void dialogs.details(entry.failure!)}>{t('common.details')}</button>{/if}
     {/snippet}
   </Notice>
 {:else if entry.kept}
   <Notice icon="info" tone="info">
-    {#if entry.kept === 'gone'}<b>This draft was continued, sent or discarded somewhere else.</b> What you wrote here is saved as a new one.
-    {:else}<b>This draft was changed on another device, too.</b> Both versions are in Drafts, and this is yours.{/if}
-    {#snippet actions()}<button type="button" onclick={() => { entry.kept = null; entry.focusText(); }}>Close</button>{/snippet}
+    {#if entry.kept === 'gone'}<T k="compose.thisDraftWasContinuedSentOr2" />
+    {:else}<T k="compose.thisDraftWasChangedOnAnother2" />{/if}
+    {#snippet actions()}<button type="button" onclick={() => { entry.kept = null; entry.focusText(); }}>{t('common.close')}</button>{/snippet}
   </Notice>
 {/if}
 
 {#if missing.length > 0}
-  <Notice icon="key" tone={keys ? 'danger' : 'warn'}>{keys ? 'Not sent. ' : ''}
-    {#if noted}<b>This message cannot be encrypted for {missing[0]!.email}.</b> {sentence(noted)}
-    {:else}{#if missing.length === 1}<b>{missing[0]!.email} has no key</b>{:else}<b>{plural(missing.length, 'recipient')} have no key that can be used</b> ({missing.map((a) => a.email).slice(0, 3).join(', ')}{missing.length > 3 ? ', …' : ''}){/if}, so this message cannot be encrypted for {missing.length === 1 ? 'this address' : 'them'}.{/if}{nowhere ? ` ${missing.length === 1 ? 'Their provider does' : 'Their providers do'} not know one either.` : ''}
+  <Notice icon="key" tone={keys ? 'danger' : 'warn'}>{#if keys}{t('compose.notSent')}{' '}{/if}
+    {#if noted}<T k="compose.thisMessageCannotBeEncryptedFor" values={{ email: missing[0]!.email, why: sentence(noted) }} />
+    {:else}<T k="compose.countRecipientsHaveNoKeyThat" values={{ count: missing.length, email: missing[0]!.email, emails: `${missing.map((a) => a.email).slice(0, 3).join(', ')}${missing.length > 3 ? ', …' : ''}` }} />{/if}{#if nowhere}{' '}{t('compose.theirProvidersDoNotKnowOne', { count: missing.length })}{/if}
     {#snippet actions()}
-      {#if noted}<button type="button" onclick={() => router.keysOf(missing[0]!.email)}>Show the key</button>{/if}
-      {#if !nowhere}<button type="button" aria-disabled={looking} onclick={() => { if (!looking) void p.find(missing.map((a) => a.email)); }}>{looking ? 'Looking…' : missing.length === 1 ? 'Look up the key' : 'Look up the keys'}</button>{/if}
-      <button type="button" onclick={() => p.dropMissing()}>{missing.length === 1 ? 'Remove the address' : 'Remove them'}</button>
-      {#if !p.secret}<button type="button" onclick={sendOpen}>{keys ? 'Send unencrypted' : 'Do not encrypt'}</button>{:else if entry.draft.quote_html !== null}<button type="button" onclick={removeQuote}>Remove the original</button>{/if}
+      {#if noted}<button type="button" onclick={() => router.keysOf(missing[0]!.email)}>{t('compose.showTheKey')}</button>{/if}
+      {#if !nowhere}<button type="button" aria-disabled={looking} onclick={() => { if (!looking) void p.find(missing.map((a) => a.email)); }}>{looking ? t('compose.looking') : t('compose.lookUpTheKeys', { count: missing.length })}</button>{/if}
+      <button type="button" onclick={() => p.dropMissing()}>{t('compose.removeThem', { count: missing.length })}</button>
+      {#if !p.secret}<button type="button" onclick={sendOpen}>{keys ? t('compose.sendUnencrypted') : t('compose.doNotEncrypt')}</button>{:else if entry.draft.quote_html !== null}<button type="button" onclick={removeQuote}>{t('compose.removeTheOriginal')}</button>{/if}
     {/snippet}
   </Notice>
 {/if}
 {#if doubts.length > 0}
   <Notice icon="key" tone="info">
     {#if doubts.length === 1}<b>{doubts[0]!.email}:</b> {sentence(doubts[0]!.note)}
-    {:else}<b>{plural(doubts.length, 'recipient')}</b> have more than one key, and it is not certain which are right.{/if}
+    {:else}<T k="compose.countRecipientsHaveMoreThanOne" values={{ count: doubts.length }} />{/if}
     {#snippet actions()}
-      {#if doubts.length === 1}<button type="button" onclick={() => router.keysOf(doubts[0]!.email)}>Compare the keys</button>
-      {:else}<button type="button" onclick={() => entry.handle?.lock()}>Show them</button>{/if}
-      <button type="button" onclick={() => { settled = [...settled, ...doubts.map((n) => n.email + n.note)]; entry.focusText(); }}>Close</button>
+      {#if doubts.length === 1}<button type="button" onclick={() => router.keysOf(doubts[0]!.email)}>{t('compose.compareTheKeys')}</button>
+      {:else}<button type="button" onclick={() => entry.handle?.lock()}>{t('compose.showThem')}</button>{/if}
+      <button type="button" onclick={() => { settled = [...settled, ...doubts.map((n) => n.email + n.note)]; entry.focusText(); }}>{t('common.close')}</button>
     {/snippet}
   </Notice>
 {/if}
@@ -98,17 +99,17 @@
   <Notice icon={complaint.icon} tone="danger">{complaint.text}
     {#snippet actions()}
       {#if leak}
-        <button type="button" onclick={() => { p.decide({ encrypt: true }); entry.complaint = null; }}>Encrypt</button>
-        {#if entry.draft.quote_html !== null}<button type="button" onclick={removeQuote}>Remove the original</button>{/if}
+        <button type="button" onclick={() => { p.decide({ encrypt: true }); entry.complaint = null; }}>{t('compose.encrypt')}</button>
+        {#if entry.draft.quote_html !== null}<button type="button" onclick={removeQuote}>{t('compose.removeTheOriginal')}</button>{/if}
       {:else if keys && p.unsure}
-        <button type="button" onclick={() => void send(entry)}>Try again</button>
-        <button type="button" onclick={sendOpen}>Send unencrypted</button>
+        <button type="button" onclick={() => void send(entry)}>{t('common.tryAgain')}</button>
+        <button type="button" onclick={sendOpen}>{t('compose.sendUnencrypted')}</button>
       {:else if keyless}
-        {#if entry.draft.scheme === 'smime'}<button type="button" onclick={() => router.settings('security')}>Import a certificate</button>
-        {:else}<button type="button" onclick={() => entry.handle?.lock()}>Create a key…</button>{/if}
+        {#if entry.draft.scheme === 'smime'}<button type="button" onclick={() => router.settings('security')}>{t('compose.importACertificate')}</button>
+        {:else}<button type="button" onclick={() => entry.handle?.lock()}>{t('compose.createAKey')}</button>{/if}
       {/if}
-      {#if complaint.detail}<button type="button" onclick={() => void dialogs.details(complaint)}>Details</button>{/if}
-      {#if !leak}<button type="button" onclick={() => (entry.complaint = null)}>Close</button>{/if}
+      {#if complaint.detail}<button type="button" onclick={() => void dialogs.details(complaint)}>{t('common.details')}</button>{/if}
+      {#if !leak}<button type="button" onclick={() => (entry.complaint = null)}>{t('common.close')}</button>{/if}
     {/snippet}
   </Notice>
 {/if}

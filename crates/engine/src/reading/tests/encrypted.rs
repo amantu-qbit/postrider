@@ -624,6 +624,7 @@ fn an_answer_to_an_encrypted_invitation_would_give_it_away() {
         let body = shown(&b, "...").await;
         assert_eq!(body.invite.unwrap().title, "The heist");
         let req = RespondInviteReq {
+            calendar_id: None,
             message_id: body.message_id,
             response: InviteResponse::Accepted,
             comment: None,

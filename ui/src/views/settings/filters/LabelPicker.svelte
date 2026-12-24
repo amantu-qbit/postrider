@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Choosing a label for a filter. Some people have hundreds, so typing a part of the name finds it.
   import Icon from '$lib/components/Icon.svelte';
   import Popover from '$lib/components/Popover.svelte';
@@ -58,25 +59,25 @@
   }
 </script>
 
-<Popover {anchor} {onclose} label="Add a label">
+<Popover {anchor} {onclose} label={t('filters.addALabel')}>
   <div class="find">
     <Icon name="search" size={16} />
-    <input bind:value={typed} data-autofocus placeholder="Find a label" aria-label="Find a label" role="combobox" aria-expanded="true" aria-controls="{id}-options" aria-autocomplete="list" aria-activedescendant={last < 0 ? undefined : `${id}-${at}`}
+    <input bind:value={typed} data-autofocus placeholder={t('filters.findALabel')} aria-label={t('filters.findALabel')} role="combobox" aria-expanded="true" aria-controls="{id}-options" aria-autocomplete="list" aria-activedescendant={last < 0 ? undefined : `${id}-${at}`}
       autocomplete="off" autocapitalize="off" spellcheck="false" oninput={() => (at = 0)} {onkeydown} />
   </div>
-  <div bind:this={options} id="{id}-options" class="options scroll" role="listbox" aria-label="Labels">
+  <div bind:this={options} id="{id}-options" class="options scroll" role="listbox" aria-label={t('action.labels')}>
     {#each found as o, i (o.label.id)}
       {#if accounts.length > 1 && o.account !== found[i - 1]?.account}<div class="heading" role="presentation">{o.account.name}</div>{/if}
       <button type="button" id="{id}-{i}" role="option" aria-selected={i === at} class={{ at: i === at }} tabindex="-1" onpointermove={() => (at = i)} onclick={() => pick(o.label)}>
         <span class="dot" style:background={o.label.color ?? 'var(--text-3)'}></span>
-        <span class="name"><span class="ellipsis">{o.label.name}</span>{#if o.path !== o.label.name}{' '}<small class="ellipsis">in {o.path.split(' / ').slice(0, -1).join(' / ')}</small>{/if}</span>
+        <span class="name"><span class="ellipsis">{o.label.name}</span>{#if o.path !== o.label.name}{' '}<small class="ellipsis">{t('filters.inPath', { path: o.path.split(' / ').slice(0, -1).join(' / ') })}</small>{/if}</span>
       </button>
     {:else}
-      {#if !home}<p>{wanted ? 'No label is called like that.' : chosen.length ? 'There are no more labels.' : 'There are no labels yet.'}</p>{/if}
+      {#if !home}<p>{wanted ? t('filters.noLabelIsCalledLikeThat') : chosen.length ? t('filters.thereAreNoMoreLabels') : t('filters.thereAreNoLabelsYet')}</p>{/if}
     {/each}
     {#if home}
       <button type="button" id="{id}-{found.length}" role="option" aria-selected={at === found.length} class={['new', { at: at === found.length }]} tabindex="-1" onpointermove={() => (at = found.length)} onclick={() => create(home)}>
-        <Icon name="plus" size={16} /><span class="ellipsis">{typed.trim() ? `New label “${typed.trim()}”` : 'New label'}</span></button>
+        <Icon name="plus" size={16} /><span class="ellipsis">{typed.trim() ? t('filters.newLabelTyped', { typed: typed.trim() }) : t('filters.newLabel')}</span></button>
     {/if}
   </div>
 </Popover>
@@ -87,7 +88,7 @@
   input:focus-visible { outline: none; }
   .options { width: 300px; max-height: 320px; }
   .heading { padding: 8px 12px 4px; font-size: 12px; font-weight: 600; color: var(--text-3); }
-  button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 5px 12px; border-radius: 7px; text-align: left; }
+  button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 5px 12px; border-radius: 7px; text-align: start; }
   .at { background: var(--hover); }
   .dot { flex: none; width: 10px; height: 10px; border-radius: 3px; }
   .name { display: grid; flex: 1; min-width: 0; line-height: 1.3; }

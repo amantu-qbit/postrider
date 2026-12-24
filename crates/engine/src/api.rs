@@ -2,8 +2,8 @@
 //! locked, and what it does is in the module it names.
 
 use crate::{
-    Engine, accounts, actions, keys, lists, mailboxes, outbox, people, reading, rules, search,
-    setup, writing,
+    Engine, accounts, actions, calendar, keys, lists, mailboxes, outbox, people, reading, rules,
+    search, setup, writing,
 };
 use async_trait::async_trait;
 use pr_types::api::*;
@@ -154,9 +154,8 @@ impl Api for Engine {
     async fn messages_unsubscribe(&self, req: MessageRef) -> ApiResult<UnsubscribeRes> {
         Ok(reading::unsubscribe(&self.0.session()?, req).await?)
     }
-    async fn messages_respond_invite(&self, req: RespondInviteReq) -> ApiResult<Empty> {
-        reading::respond_invite(&self.0.session()?, req).await?;
-        Ok(Empty {})
+    async fn messages_respond_invite(&self, req: RespondInviteReq) -> ApiResult<RespondInviteRes> {
+        Ok(reading::respond_invite(&self.0.session()?, req).await?)
     }
     async fn messages_send_receipt(&self, req: MessageRef) -> ApiResult<Empty> {
         reading::send_receipt(&self.0.session()?, req).await?;
@@ -311,5 +310,61 @@ impl Api for Engine {
     }
     async fn keys_lookup(&self, req: LookupKeyReq) -> ApiResult<Vec<Key>> {
         Ok(keys::lookup(&self.0.session()?, req).await?)
+    }
+
+    async fn calendars_list(&self, _: Empty) -> ApiResult<Calendars> {
+        Ok(calendar::list(&self.0.session()?).await?)
+    }
+    async fn calendars_sync_now(&self, _: Empty) -> ApiResult<Empty> {
+        calendar::sync_now(&self.0.session()?).await?;
+        Ok(Empty {})
+    }
+    async fn calendars_look(&self, req: AccountRef) -> ApiResult<CalendarOffer> {
+        Ok(calendar::look(&self.0.session()?, req).await?)
+    }
+    async fn calendars_oauth_start(&self, req: AccountRef) -> ApiResult<OAuthStartRes> {
+        Ok(calendar::oauth_start(&self.0.session()?, req).await?)
+    }
+    async fn calendars_connect(&self, req: ConnectCalendarsReq) -> ApiResult<CalendarSource> {
+        Ok(calendar::connect(&self.0.session()?, req).await?)
+    }
+    async fn calendars_add_server(&self, req: AddCalendarServerReq) -> ApiResult<CalendarSource> {
+        Ok(calendar::add_server(&self.0.session()?, req).await?)
+    }
+    async fn calendars_update_source(
+        &self,
+        req: UpdateCalendarSourceReq,
+    ) -> ApiResult<CalendarSource> {
+        Ok(calendar::update_source(&self.0.session()?, req).await?)
+    }
+    async fn calendars_disconnect(&self, req: CalendarSourceRef) -> ApiResult<Empty> {
+        calendar::disconnect(&self.0.session()?, req).await?;
+        Ok(Empty {})
+    }
+    async fn calendars_update(&self, req: UpdateCalendarReq) -> ApiResult<Calendar> {
+        Ok(calendar::update(&self.0.session()?, req).await?)
+    }
+    async fn events_list(&self, req: EventListReq) -> ApiResult<EventPage> {
+        Ok(calendar::list_events(&self.0.session()?, req).await?)
+    }
+    async fn events_get(&self, req: EventRef) -> ApiResult<EventDetail> {
+        Ok(calendar::get(&self.0.session()?, req).await?)
+    }
+    async fn events_save(&self, req: SaveEventReq) -> ApiResult<EventSaved> {
+        Ok(calendar::save(&self.0.session()?, req).await?)
+    }
+    async fn events_move(&self, req: MoveEventReq) -> ApiResult<EventSaved> {
+        Ok(calendar::r#move(&self.0.session()?, req).await?)
+    }
+    async fn events_delete(&self, req: DeleteEventReq) -> ApiResult<EventSaved> {
+        Ok(calendar::delete(&self.0.session()?, req).await?)
+    }
+    async fn events_undo(&self, req: UndoEventReq) -> ApiResult<Empty> {
+        calendar::undo(&self.0.session()?, req).await?;
+        Ok(Empty {})
+    }
+    async fn events_settle(&self, req: SettleEventReq) -> ApiResult<Empty> {
+        calendar::settle(&self.0.session()?, req).await?;
+        Ok(Empty {})
     }
 }

@@ -30,12 +30,14 @@ async fn respond(
     respond_invite(
         &b.session,
         RespondInviteReq {
+            calendar_id: None,
             message_id,
             response,
             comment: comment.map(Into::into),
         },
     )
     .await
+    .map(drop)
 }
 
 /// What the interface shows as the user's answer, in the conversation and next to the text.

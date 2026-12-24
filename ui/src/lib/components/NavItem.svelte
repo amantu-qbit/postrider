@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   import type { Target } from '$lib/ipc/client';
   import { dragged } from '$lib/state/actions.svelte';
   import { count as format } from '$lib/util/format';
@@ -36,7 +37,7 @@
 
 <div class={['item', { current, strong: strong && count > 0, narrow, over }]} style="--depth:{narrow ? 0 : depth}" role="none">
   {#if folded !== undefined && !narrow}
-    <button type="button" class="fold" aria-label={folded ? `Unfold ${label}` : `Fold ${label}`} aria-expanded={!folded} onclick={onfold}><Icon name={folded ? 'right' : 'down'} size={14} /></button>
+    <button type="button" class="fold" aria-label={folded ? t('nav.unfoldLabel', { label }) : t('nav.foldLabel', { label })} aria-expanded={!folded} onclick={onfold}><Icon name={folded ? 'right' : 'down'} size={14} /></button>
   {/if}
   <a {href} draggable="false" title={narrow ? label : undefined} aria-current={current ? 'page' : undefined}
     onclick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); onopen(); }}
@@ -59,8 +60,8 @@
 <style>
   .item { position: relative; display: flex; align-items: center; }
   a {
-    position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; height: 32px; padding: 0 12px 0 calc(24px + var(--depth) * 14px);
-    border-radius: 0 16px 16px 0; color: var(--text-2); text-decoration: none; transition: background-color 0.1s var(--ease);
+    position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; height: 32px; padding-block: 0; padding-inline: calc(24px + var(--depth) * 14px) 12px;
+    border-radius: 0; border-start-end-radius: 16px; border-end-end-radius: 16px; color: var(--text-2); text-decoration: none; transition: background-color 0.1s var(--ease);
   }
   a:hover { background: var(--hover); color: var(--text); }
   .current a { background: var(--soft); color: var(--on-soft); font-weight: 650; }
@@ -72,8 +73,8 @@
   .count { font-size: 12px; }
   .icon { display: grid; }
   .over .icon { color: inherit !important; }
-  .fold { position: absolute; z-index: 1; left: calc(4px + var(--depth) * 14px); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; color: var(--text-3); }
+  .fold { position: absolute; z-index: 1; inset-inline-start: calc(4px + var(--depth) * 14px); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; color: var(--text-3); }
   .fold:hover { background: var(--press); }
   .narrow a { flex: none; justify-content: center; width: 44px; height: 36px; margin: 0 12px; padding: 0; border-radius: 12px; }
-  .dot { position: absolute; top: 7px; right: 9px; width: 8px; height: 8px; border: 2px solid var(--bg); border-radius: 50%; background: var(--danger); box-sizing: content-box; }
+  .dot { position: absolute; top: 7px; inset-inline-end: 9px; width: 8px; height: 8px; border: 2px solid var(--bg); border-radius: 50%; background: var(--danger); box-sizing: content-box; }
 </style>

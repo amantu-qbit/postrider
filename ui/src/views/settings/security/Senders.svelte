@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Senders the user has decided something about. The decisions are made in a message; here they are taken back.
   import LoadError from '$lib/components/form/LoadError.svelte';
   import Section from '$lib/components/form/Section.svelte';
@@ -15,7 +16,12 @@
   const senders = loaded(() => rpc('senders.list'), 'contacts_changed');
   let adding = $state(false);
 
-  const who = (e: SenderEntry, everyone = 'everyone') => (e.sender.startsWith('@') ? `${everyone} at ${e.sender.slice(1)}` : e.sender);
+  /** `begins`: a line, not somewhere in it. */
+  const who = (e: SenderEntry, begins = false) => {
+    if (!e.sender.startsWith('@')) return e.sender;
+    const domain = e.sender.slice(1);
+    return begins ? t('security.everyoneAtBegins', { domain }) : t('security.everyoneAt', { domain });
+  };
   const sorted = $derived([...(senders.value ?? [])].filter((e) => e.blocked || e.allow_images).sort((a, b) => Number(b.blocked) - Number(a.blocked) || a.sender.localeCompare(b.sender)));
 
   async function decide(e: SenderEntry, on: boolean): Promise<void> {
@@ -24,29 +30,29 @@
     await senders.load();
   }
   function remove(e: SenderEntry): Promise<void> {
-    const [gone, back] = e.blocked ? [`${who(e, 'Everyone')} is no longer blocked`, `${who(e, 'Everyone')} is blocked again`]
-      : [`Pictures from ${who(e)} are no longer shown by themselves`, `Pictures from ${who(e)} are always shown again`];
+    const [gone, back] = e.blocked ? [t('security.whoIsNoLongerBlocked', { who: who(e, true) }), t('security.whoIsBlockedAgain', { who: who(e, true) })]
+      : [t('security.picturesFromNameAreNoLonger', { name: who(e) }), t('security.picturesFromNameAreAlwaysShown', { name: who(e) })];
     return offerUndo(decide(e, false), gone, () => decide(e, true), back);
   }
 </script>
 
-<Section title="Blocked and trusted senders" text="What you decided about single senders, and about everyone at a domain.">
-  {#snippet actions()}<button type="button" class="btn" onclick={() => (adding = true)}>Add a sender</button>{/snippet}
-  <LoadError what="Your decisions" of={senders} />
+<Section title={t('security.blockedAndTrustedSenders')} text={t('security.whatYouDecidedAboutSingleSenders')}>
+  {#snippet actions()}<button type="button" class="btn" onclick={() => (adding = true)}>{t('security.addASender')}</button>{/snippet}
+  <LoadError what={t('security.yourDecisions')} of={senders} />
   {#if sorted.length}
     <div>
-      <Few label="Senders" items={sorted} key={(e) => e.sender} words={(e) => `${who(e)} ${e.blocked ? 'blocked' : ''}`}>
+      <Few label={t('security.senders')} items={sorted} key={(e) => e.sender} words={(e) => `${who(e)} ${e.blocked ? t('security.blockedWord') : ''}`}>
         {#snippet row(e)}
           <div class="row">
-            <span class="who ellipsis" title={who(e, 'Everyone')}>{who(e, 'Everyone')}</span>
-            {#if e.blocked}<span class="what blocked"><Icon name="block" size={15} />Blocked</span>{:else}<span class="what"><Icon name="image" size={15} />Pictures always shown</span>{/if}
-            <IconButton small icon="close" label={e.blocked ? `Unblock ${who(e)}` : `Stop showing pictures from ${who(e)}`} onclick={once(() => attempt(remove(e)))} />
+            <span class="who ellipsis" title={who(e, true)}>{who(e, true)}</span>
+            {#if e.blocked}<span class="what blocked"><Icon name="block" size={15} />{t('security.blocked')}</span>{:else}<span class="what"><Icon name="image" size={15} />{t('security.picturesAlwaysShown')}</span>{/if}
+            <IconButton small icon="close" label={e.blocked ? t('security.unblockName', { name: who(e) }) : t('security.stopShowingPicturesFromName', { name: who(e) })} onclick={once(() => attempt(remove(e)))} />
           </div>
         {/snippet}
       </Few>
     </div>
   {:else if senders.value}
-    <p class="none">None yet. You can block a sender, or always show their pictures, in every message from them.</p>
+    <p class="none">{t('security.noneYetYouCanBlockA')}</p>
   {/if}
 </Section>
 

@@ -479,7 +479,8 @@ test.describe('where another calendar is usual', () => {
 });
 
 test.describe('where am and pm have other names', () => {
-  test.use({ locale: 'ko-KR' });
+  // There is no translation for it, so everything but the time is in English.
+  test.use({ locale: 'zh-TW' });
   test('a time that is offered can be taken, and another one written', async ({ mail }) => {
     await open(mail, '?still');
     await mail.getByRole('row').filter({ hasText: 'Three books are due on Friday' }).click();

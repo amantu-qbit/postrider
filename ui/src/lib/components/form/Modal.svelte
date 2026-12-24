@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // A window over the page for one task. However it is closed, it asks before input is lost.
   import { discard, holdWhile } from '$lib/state/unsaved.svelte';
   import { composing } from '$lib/util/events';
@@ -32,7 +33,7 @@
 <dialog {@attach modal} class={{ wide }} aria-labelledby={id} oncancel={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); void close(); } }}
   onkeydown={(e) => { e.stopPropagation(); if (e.key === 'Escape' && !composing(e)) { e.preventDefault(); void close(); } }}
   onpointerdown={(e) => (outside = e.target === e.currentTarget)} onclick={(e) => { if (outside && e.target === e.currentTarget) void close(); }}>
-  <header><h2 {id}>{title}</h2><IconButton small icon="close" label="Close" onclick={close} /></header>
+  <header><h2 {id}>{title}</h2><IconButton small icon="close" label={t('common.close')} onclick={close} /></header>
   <div class="scroll body">{@render children()}</div>
 </dialog>
 
@@ -44,7 +45,7 @@
   dialog[open] { display: flex; flex-direction: column; }
   dialog::backdrop { background: var(--scrim); }
   .wide { width: min(640px, calc(100vw - 32px)); }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; padding: 20px 16px 10px 24px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; padding-block: 20px 10px; padding-inline: 24px 16px; }
   h2 { font-size: 18px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
   .body { padding: 2px 24px 22px; }
   /* What ends the form stays in sight, however long it is. It never covers what has the focus, nor the line below that. */

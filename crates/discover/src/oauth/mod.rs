@@ -75,9 +75,24 @@ pub struct SignInRequest<'a> {
 /// neither the provider's nor confirmed. A client id is also needed where a service that is not built
 /// in does not promise to name itself in its answers.
 pub async fn start(net: &NetContext, request: &SignInRequest<'_>) -> Result<Flow> {
+    prepare(net, request, service::service(net, request.config).await?).await
+}
+
+/// The same for the calendars of an account. It is a sign-in of its own: the one for mail goes on as it
+/// is, and nobody is asked for calendars who does not want to see them. The settings are those of
+/// [`calendar_config`](crate::calendar_config).
+pub async fn start_for_calendars(net: &NetContext, request: &SignInRequest<'_>) -> Result<Flow> {
+    prepare(
+        net,
+        request,
+        service::for_calendars(net, request.config).await?,
+    )
+    .await
+}
+
+async fn prepare(net: &NetContext, request: &SignInRequest<'_>, service: Service) -> Result<Flow> {
     let who = Address::parse(request.email)?;
     let provider = service::provider(request.config)?.clone();
-    let service = service::service(net, request.config).await?;
     let mut trusted = Trusted::new(&who, &provider, service.hosts.clone());
     trusted
         .hosts
@@ -256,11 +271,13 @@ impl Rest {
             .await
             .map_err(|f| f.error)?;
         // The user can leave out single permissions there.
-        if self.kept.provider == OAuthProvider::Google && !tokens.allows("https://mail.google.com/")
-        {
-            return Err(Error::permission(
-                "Google was not allowed to give access to your mail. Sign in again and tick every box",
-            ));
+        if self.kept.provider == OAuthProvider::Google {
+            let wanted = self.service.scope.split(' ').next().unwrap_or_default();
+            if !tokens.allows(wanted) {
+                return Err(Error::permission(
+                    "Google was not allowed to give the access that was asked for. Sign in again and tick every box",
+                ));
+            }
         }
         let question = Question {
             net: &self.net,

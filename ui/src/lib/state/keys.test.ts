@@ -164,9 +164,11 @@ describe('while a conversation opens', () => {
 describe('the command list', () => {
   it('has unique ids, and no key that two commands could both claim in the same place', () => {
     expect(new Set(commands.map((c) => c.id)).size).toBe(commands.length);
-    for (const inside of [false, true]) {
+    // The calendar comes first where it is open, and nowhere else.
+    const place = (c: Command) => (c.group === 'Calendar' ? 'calendar' : c.scope !== undefined);
+    for (const inside of [false, true, 'calendar']) {
       const seen = new Map<string, string>();
-      for (const c of commands.filter((x) => (x.scope !== undefined) === inside)) for (const k of c.keys) {
+      for (const c of commands.filter((x) => place(x) === inside)) for (const k of c.keys) {
         // These two are one key with two meanings, and never possible at the same time.
         if (c.id === 'delete_forever' && seen.get(k) === 'trash') continue;
         expect(seen.get(k), `${k} is used by ${seen.get(k)} and ${c.id}`).toBeUndefined();

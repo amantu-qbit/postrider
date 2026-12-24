@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   import Empty from '$lib/components/form/Empty.svelte';
   import Sortable from '$lib/components/form/Sortable.svelte';
   import Icon from '$lib/components/Icon.svelte';
@@ -44,14 +45,14 @@
 </script>
 
 {#snippet add(first: boolean)}
-  <button type="button" class={['btn', { primary: first }]} onclick={() => router.go({ page: 'add_account' })}><Icon name="plus" size={16} />Add account</button>
+  <button type="button" class={['btn', { primary: first }]} onclick={() => router.go({ page: 'add_account' })}><Icon name="plus" size={16} />{t('accounts.addAccount')}</button>
 {/snippet}
 
 {#if app.accounts.length === 0}
-  <Empty icon="user"><p>There is no account yet. Add one to read and write mail here.</p>{@render add(true)}</Empty>
+  <Empty icon="user"><p>{t('accounts.thereIsNoAccountYetAdd')}</p>{@render add(true)}</Empty>
 {:else}
-  <div class="top"><p>{app.accounts.length > 1 ? 'The sidebar shows them in this order.' : ''}</p>{@render add(false)}</div>
-  <Sortable cards label="Accounts" items={accounts} key={(a) => a.id} name={(a) => a.name} fixed={accounts.some((a) => a.id === open)} onsort={sort}>
+  <div class="top"><p>{app.accounts.length > 1 ? t('accounts.theSidebarShowsThemInThis') : ''}</p>{@render add(false)}</div>
+  <Sortable cards label={t('accounts.accounts')} items={accounts} key={(a) => a.id} name={(a) => a.name} fixed={accounts.some((a) => a.id === open)} onsort={sort}>
     {#snippet row(a)}<div class="card"><AccountCard account={a} open={open === a.id} {now} ontoggle={() => toggle(a.id)} /></div>{/snippet}
   </Sortable>
 {/if}

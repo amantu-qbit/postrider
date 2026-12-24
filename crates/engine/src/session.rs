@@ -12,8 +12,8 @@ use crate::host::Host;
 use crate::paths::AllowedPaths;
 use crate::tasks::Tasks;
 use crate::{
-    accounts, actions, arrivals, filters, keys, lists, mailboxes, outbox, reading, rules, search,
-    setup, timers, writing,
+    accounts, actions, arrivals, calendar, filters, keys, lists, mailboxes, outbox, reading, rules,
+    search, setup, timers, writing,
 };
 use pr_crypto::vault::MasterKey;
 use pr_net::NetContext;
@@ -65,6 +65,7 @@ pub(crate) struct Session {
     pub about: accounts::Memory,
     pub actions: actions::Memory,
     pub arrivals: arrivals::Memory,
+    pub calendar: calendar::Memory,
     pub filters: filters::Memory,
     pub keys: keys::Memory,
     pub lists: lists::Memory,
@@ -130,6 +131,7 @@ impl Session {
             about: Default::default(),
             actions: Default::default(),
             arrivals: Default::default(),
+            calendar: Default::default(),
             filters: Default::default(),
             keys: Default::default(),
             lists: Default::default(),
@@ -161,6 +163,7 @@ impl Session {
             return Err(e);
         }
         self.tasks.spawn(outbox::run(self.clone()));
+        self.tasks.spawn(calendar::run(self.clone()));
         self.tasks.spawn(timers::run(self.clone()));
         self.tasks.spawn(writing::run(self.clone()));
         Ok(())
@@ -186,10 +189,13 @@ impl Session {
         keys::forget(self);
         // Somebody may have needed a new token after its account had stopped, for sending. If the one that
         // came with it was lost, the user would have to sign in again.
-        if tokio::time::timeout(SETTLING, self.setup.tokens.retire_all())
-            .await
-            .is_err()
-        {
+        let settled = async {
+            tokio::join!(
+                self.setup.tokens.retire_all(),
+                self.setup.calendar_tokens.retire_all()
+            )
+        };
+        if tokio::time::timeout(SETTLING, settled).await.is_err() {
             tracing::warn!("a sign-in was still being renewed at the end");
         }
         self.store.close().await

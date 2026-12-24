@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { along, t } from '$lib/i18n/i18n.svelte';
   // Formatted text in a form, for signatures and templates: the usual buttons and an editor below them.
   import type { IconName } from '../icons.gen';
   import { dialogs } from '$lib/state/ui.svelte';
@@ -26,8 +27,8 @@
 
   async function link(e: Squire): Promise<void> {
     if (on.has('A')) return void e.removeLink();
-    for (let typed = '', text: string | undefined; ; text = 'A link leads to a web address or to a mail address.') {
-      const given = await dialogs.ask({ title: 'Add a link', text, confirm: 'Add', input: { label: 'Address', value: typed, placeholder: 'https://' } });
+    for (let typed = '', text: string | undefined; ; text = t('app.aLinkLeadsToAWeb')) {
+      const given = await dialogs.ask({ title: t('app.addALink'), text, confirm: t('common.add'), input: { label: t('common.address'), value: typed, placeholder: 'https://' } });
       if (given === null) return void e.focus();
       const url = linkTarget(given);
       // Without a selection the address itself is what one can click.
@@ -37,12 +38,12 @@
   }
 
   const tools: readonly { tag: string; icon: IconName; label: string; run: (e: Squire, on: boolean) => unknown }[] = [
-    { tag: 'B', icon: 'bold', label: 'Bold', run: (e, on) => (on ? e.removeBold() : e.bold()) },
-    { tag: 'I', icon: 'italic', label: 'Italic', run: (e, on) => (on ? e.removeItalic() : e.italic()) },
-    { tag: 'U', icon: 'underline', label: 'Underline', run: (e, on) => (on ? e.removeUnderline() : e.underline()) },
-    { tag: 'A', icon: 'link', label: 'Link', run: link },
-    { tag: 'UL', icon: 'ul', label: 'Bulleted list', run: (e, on) => (on ? e.removeList() : e.makeUnorderedList()) },
-    { tag: '', icon: 'clear', label: 'Remove formatting', run: (e) => e.removeAllFormatting() },
+    { tag: 'B', icon: 'bold', get label() { return t('action.bold'); }, run: (e, on) => (on ? e.removeBold() : e.bold()) },
+    { tag: 'I', icon: 'italic', get label() { return t('action.italic'); }, run: (e, on) => (on ? e.removeItalic() : e.italic()) },
+    { tag: 'U', icon: 'underline', get label() { return t('action.underline'); }, run: (e, on) => (on ? e.removeUnderline() : e.underline()) },
+    { tag: 'A', icon: 'link', get label() { return t('app.link'); }, run: link },
+    { tag: 'UL', icon: 'ul', get label() { return t('action.bulletedList'); }, run: (e, on) => (on ? e.removeList() : e.makeUnorderedList()) },
+    { tag: '', icon: 'clear', get label() { return t('action.removeFormatting'); }, run: (e) => e.removeAllFormatting() },
   ];
 
   // The editor writes the same text in its own way, and reports changes that are none. Only another
@@ -63,7 +64,7 @@
     look(e);
   }
   function onkeydown(e: KeyboardEvent & { currentTarget: HTMLElement }): void {
-    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: tools.length - 1 }[e.key];
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: tools.length - 1 }[along(e.key)];
     if (to === undefined) return;
     e.preventDefault();
     at = (to + tools.length) % tools.length;
@@ -73,7 +74,7 @@
 
 <Frame group {label} {hint}>
   {#snippet children()}<div class="box">
-    <div class="tools" role="toolbar" aria-label="Formatting of: {label}" tabindex="-1" {onkeydown}>
+    <div class="tools" role="toolbar" aria-label={t('app.formattingOfLabel', { label })} tabindex="-1" {onkeydown}>
       {#each tools as t, i (t.icon)}
         <!-- Pressing a button must not take the selection out of the text. -->
         <button type="button" tabindex={i === at ? 0 : -1} aria-label={t.label} title={t.label} aria-pressed={t.tag ? on.has(t.tag) : undefined} onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}

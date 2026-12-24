@@ -1,4 +1,7 @@
 // Mail on its way out: stop it, hurry it up, or put it to rest. Taking it back is in `sending.ts`.
+import { engine } from '$lib/i18n/engine';
+import { sentences } from '$lib/util/format';
+import { t } from '$lib/i18n/i18n.svelte';
 import type { IconName } from '$lib/components/icons.gen';
 import { rpc, type Message, type OutboxItem } from '$lib/ipc/client';
 import { sentence } from '$lib/util/signin';
@@ -15,7 +18,7 @@ export const filed = (m: Message): boolean => m.outbox === null || m.mailbox_ids
 /** Stop messages without opening them. They are in Drafts then. */
 export async function cancel(ids: number[]): Promise<void> {
   const stopped = ids.length - await each(ids, async (outbox_id) => void await rpc('outbox.cancel', { outbox_id }));
-  if (stopped > 0) toasts.show(stopped === 1 ? 'Not sent. The message is in Drafts' : `Not sent. ${stopped} messages are in Drafts`);
+  if (stopped > 0) toasts.show(t('outbox.notSentCountMessagesAreIn', { count: stopped }));
 }
 const send = async (ids: number[]): Promise<void> => void await each(ids, async (outbox_id) => void await rpc('outbox.send_now', { outbox_id }));
 /** The user has seen it, or knows that it arrived. */
@@ -24,15 +27,15 @@ const settle = async (ids: number[]): Promise<void> => void await each(ids, asyn
 /** Something that can be done about one message, or about several at once. */
 export interface Choice { label: string; icon: IconName; run: (ids: number[]) => Promise<void> }
 /** Nobody has it yet: only then a message can be stopped, or taken back. */
-export const stop: Choice = { label: 'Do not send', icon: 'undo', run: cancel };
-const now: Choice = { label: 'Send now', icon: 'sent', run: send };
-const retry: Choice = { label: 'Try now', icon: 'sent', run: send };
-const rest: Choice = { label: 'Try them again', icon: 'sent', run: send };
-const dismiss: Choice = { label: 'Dismiss', icon: 'check', run: settle };
-const arrived: Choice = { label: 'It did arrive', icon: 'check', run: settle };
+export const stop: Choice = { get label() { return t('outbox.doNotSend'); }, icon: 'undo', run: cancel };
+const now: Choice = { get label() { return t('outbox.sendNow'); }, icon: 'sent', run: send };
+const retry: Choice = { get label() { return t('outbox.tryNow'); }, icon: 'sent', run: send };
+const rest: Choice = { get label() { return t('outbox.tryThemAgain'); }, icon: 'sent', run: send };
+const dismiss: Choice = { get label() { return t('outbox.dismiss'); }, icon: 'check', run: settle };
+const arrived: Choice = { get label() { return t('outbox.itDidArrive'); }, icon: 'check', run: settle };
 const again: Choice = {
-  label: 'Send again', icon: 'sent',
-  run: async (ids) => { if (await dialogs.confirm({ title: ids.length === 1 ? 'Send it again?' : 'Send them again?', text: 'If the first attempt did arrive, the recipients get the message twice.', confirm: 'Send again' })) await send(ids); },
+  get label() { return t('outbox.sendAgain'); }, icon: 'sent',
+  run: async (ids) => { if (await dialogs.confirm({ title: t('outbox.sendThemAgain', { count: ids.length }), text: t('outbox.ifTheFirstAttemptDidArrive'), confirm: t('outbox.sendAgain') })) await send(ids); },
 };
 
 /** What can be done about a message, which depends on how far it has come. */
@@ -61,14 +64,14 @@ export const refused = (o: OutboxItem): boolean => o.state === 'waiting' && o.er
 export function trouble(o: OutboxItem): { title: string; text: string; tone: 'warn' | 'danger' } | null {
   const why = sentence(o.error?.message ?? '');
   switch (o.state) {
-    case 'waiting': return { tone: 'warn', title: 'Not sent yet', text: offline(o) ? 'It goes out as soon as there is a connection.' : `${why} ${refused(o) ? 'It goes out as soon as that is put right.' : 'Postrider tries again by itself.'}`.trim() };
-    case 'failed': return { tone: 'danger', title: 'Not sent', text: why };
-    case 'uncertain': return { tone: 'warn', title: 'Perhaps not sent', text: 'The connection broke before the server confirmed the message. Look in Sent on another device, or ask the recipient, before you send it again.' };
+    case 'waiting': return { tone: 'warn', title: t('outbox.notSentYet'), text: offline(o) ? t('outbox.itGoesOutAsSoonAs') : sentences(why, refused(o) ? t('outbox.itGoesOutAsSoonAs2') : t('outbox.postriderTriesAgainByItself')) };
+    case 'failed': return { tone: 'danger', title: t('outbox.notSent'), text: why };
+    case 'uncertain': return { tone: 'warn', title: t('outbox.perhapsNotSent'), text: t('outbox.theConnectionBrokeBeforeTheServer') };
     case 'sent': {
       if (o.rejected.length === 0) return null;
       const one = o.rejected.length === 1 ? o.rejected[0]! : null;
-      const why = one ? `The server said “${one.message}”.` : 'The server does not know these addresses or refuses mail for them.';
-      return { tone: 'danger', title: `Not delivered to ${o.rejected.map((r) => r.email).join(', ')}`, text: `${why} Everybody else has it.` };
+      const why = one ? t('outbox.theServerSaidMessage', { message: engine(one.message) }) : t('outbox.theServerDoesNotKnowThese');
+      return { tone: 'danger', title: t('outbox.notDeliveredToNames', { names: o.rejected.map((r) => r.email).join(', ') }), text: sentences(why, t('outbox.everybodyElseHasIt')) };
     }
     default: return null;
   }

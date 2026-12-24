@@ -5,6 +5,7 @@
 mod adding;
 mod arriving;
 mod browser;
+mod calendars;
 mod certificates;
 mod changing;
 mod desk;
@@ -18,6 +19,7 @@ mod reading;
 mod sealed;
 mod sending;
 mod service;
+mod struck;
 mod tiny;
 mod weighing;
 mod writing;

@@ -20,6 +20,10 @@ macro_rules! ids {
 ids! {
     AccountId, IdentityId, MailboxId, ThreadId, MessageId, DraftId, OutboxId, RuleId, TemplateId,
     ContactId,
+    /// Where calendars come from: a mail account, or a server that has only those.
+    CalendarSourceId, CalendarId,
+    /// An event with all its repetitions.
+    EventId,
     /// A user action that can be undone.
     ActionId,
 }

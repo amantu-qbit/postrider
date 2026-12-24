@@ -5,10 +5,10 @@
 //! method that is missing or has the wrong type on either side does not compile.
 
 use crate::{
-    AccountConfig, AccountId, ActionId, Address, ApiError, Category, CertificateProblem, ContactId,
-    DraftId, ErrorKind, IdentityId, MailboxId, MailboxKind, MailboxRole, MessageId, OAuthProvider,
-    OutboxId, ProviderCaps, Quota, RejectedRecipient, RuleId, Secret, TemplateId, ThreadId,
-    Timestamp, TlsMode, Vacation,
+    AccountConfig, AccountId, ActionId, Address, ApiError, CalendarId, CalendarSourceId, Category,
+    CertificateProblem, ContactId, DraftId, ErrorKind, EventId, EventStatus, IdentityId, MailboxId,
+    MailboxKind, MailboxRole, MessageId, OAuthProvider, OutboxId, ProviderCaps, Quota,
+    RejectedRecipient, RuleId, Secret, TemplateId, ThreadId, Timestamp, TlsMode, Vacation,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
@@ -169,6 +169,14 @@ dto! {
         #[serde(default)]
         #[cfg_attr(feature = "ts", ts(as = "Vec<String>"))]
         pub recent_emoji: Vec<String>,
+        /// Of the interface, as a language tag such as `pt-BR`. Empty: that of the system.
+        pub language: String,
+        /// Which day a week begins with in the calendar.
+        pub week_start: WeekStart,
+        /// Announce events that are about to begin. Like everything else, not during quiet hours.
+        pub event_reminders: bool,
+        /// Minutes before a new event begins at which to announce it. `None`: not at all.
+        pub default_reminder: Option<u32>,
     }
 
     /// With a proxy every connection goes through it: to mail servers, for pictures, keys, discovery
@@ -243,6 +251,12 @@ dto! {
     #[derive(Copy, Eq, Default)]
     pub enum AfterArchive { #[default] List, Newer, Older }
     #[derive(Copy, Eq, Default)]
+    pub enum WeekStart {
+        /// As is usual where the user is.
+        #[default] System,
+        Monday, Saturday, Sunday,
+    }
+    #[derive(Copy, Eq, Default)]
     pub enum ReceiptPolicy { #[default] Ask, Never, Always }
 }
 
@@ -279,6 +293,10 @@ impl Default for Settings {
             key_lookup: true,
             onboarding_done: false,
             recent_emoji: Vec::new(),
+            language: String::new(),
+            week_start: WeekStart::default(),
+            event_reminders: true,
+            default_reminder: Some(10),
         }
     }
 }
@@ -844,6 +862,9 @@ dto! {
         pub recurrence: Option<String>,
         /// The user's own answer so far.
         pub my_response: Option<InviteResponse>,
+        /// The event is in one of the user's calendars.
+        #[serde(default)]
+        pub in_calendar: Option<EventRef>,
     }
 
     pub struct InviteAttendee { pub address: Address, pub response: Option<InviteResponse> }
@@ -952,7 +973,21 @@ dto! {
         pub open_url: Option<String>,
     }
 
-    pub struct RespondInviteReq { pub message_id: MessageId, pub response: InviteResponse, pub comment: Option<String> }
+    pub struct RespondInviteReq {
+        pub message_id: MessageId,
+        pub response: InviteResponse,
+        pub comment: Option<String>,
+        /// Put the event into this calendar as well. One that is in a calendar already gets the answer
+        /// there, and is not added a second time.
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        pub calendar_id: Option<CalendarId>,
+    }
+
+    pub struct RespondInviteRes {
+        /// Where the event is now, if it is in a calendar.
+        pub in_calendar: Option<EventRef>,
+    }
 
     pub struct ActionReq { pub target: Target, pub action: Action }
 
@@ -1548,6 +1583,297 @@ dto! {
     pub enum KeySource { Own, Imported, Autocrypt, Wkd, Message }
 }
 
+// ───────────────────────────── Calendars ─────────────────────────────
+
+dto! {
+    /// Everything the side of the calendar shows.
+    pub struct Calendars {
+        /// In the order in which they were added.
+        pub sources: Vec<CalendarSource>,
+        /// By source, and there in the order of the server.
+        pub calendars: Vec<Calendar>,
+        /// Mail accounts whose calendars are not shown.
+        pub offers: Vec<CalendarOffer>,
+    }
+
+    /// A mail account whose calendars are shown, or a server that was added for its calendars alone.
+    pub struct CalendarSource {
+        pub id: CalendarSourceId,
+        /// `None` for a server that was added by itself.
+        pub account_id: Option<AccountId>,
+        /// The address of the account, or what the user calls the server.
+        pub name: String,
+        /// Where the calendars are, e.g. `caldav.example.com`.
+        pub host: String,
+        pub syncing: bool,
+        /// Why nothing new comes from there at the moment. It is tried again without being asked, but
+        /// for `Auth` the user has to do something.
+        pub error: Option<ApiError>,
+        pub last_sync: Option<Timestamp>,
+    }
+
+    pub struct Calendar {
+        pub id: CalendarId,
+        pub source_id: CalendarSourceId,
+        pub name: String,
+        /// Hex colour, from the server unless the user has chosen another one.
+        pub color: String,
+        /// Its events are shown and announced.
+        pub visible: bool,
+        /// If not, its events can only be looked at.
+        pub writable: bool,
+        /// New events go here. There is exactly one, if there is any that can be written to.
+        pub is_default: bool,
+        /// The server tells guests about changes by itself.
+        pub schedules: bool,
+    }
+
+    /// The calendars of a mail account that could be shown.
+    pub struct CalendarOffer {
+        pub account_id: AccountId,
+        /// The address of the account.
+        pub name: String,
+        pub access: CalendarAccess,
+    }
+
+    pub struct ConnectCalendarsReq {
+        pub account_id: AccountId,
+        /// The user has seen that the password of the account goes to this server as well. Without it, a
+        /// server that is not the one of the mail is not signed in to.
+        pub confirmed_host: Option<String>,
+        /// From a finished `calendars.oauth_start`, where `access` is `Browser`.
+        pub oauth_flow: Option<String>,
+    }
+
+    pub struct AddCalendarServerReq {
+        /// What the user calls it. Empty: the name of the server.
+        pub name: String,
+        /// `https://…`, or only the name of a server.
+        pub url: String,
+        pub username: String,
+        pub password: Secret,
+    }
+
+    pub struct UpdateCalendarSourceReq {
+        pub source_id: CalendarSourceId,
+        pub name: Option<String>,
+        /// For a server that was added by itself. It is tried first.
+        pub password: Option<Secret>,
+    }
+
+    pub struct CalendarSourceRef { pub source_id: CalendarSourceId }
+
+    /// `None` changes nothing.
+    pub struct UpdateCalendarReq {
+        pub calendar_id: CalendarId,
+        /// Only on this device, like the colour.
+        pub name: Option<String>,
+        pub color: Option<String>,
+        pub visible: Option<bool>,
+        /// `true` makes it the one for new events.
+        pub is_default: Option<bool>,
+    }
+
+    pub struct EventListReq {
+        /// Everything that takes place between these two, or in part. At most 400 days.
+        pub from: Timestamp,
+        pub until: Timestamp,
+        /// Only events with all of these words. Empty: all.
+        #[serde(default)]
+        pub search: String,
+    }
+
+    pub struct EventPage {
+        /// By beginning; whole days first.
+        pub events: Vec<Occurrence>,
+        /// There are more than can be shown.
+        pub truncated: bool,
+    }
+
+    /// One time at which an event takes place.
+    pub struct Occurrence {
+        pub event_id: EventId,
+        /// Which one of a series: when it would begin if it had never been moved. `None` if it does not
+        /// repeat.
+        pub instance: Option<Timestamp>,
+        pub calendar_id: CalendarId,
+        pub title: String,
+        pub location: String,
+        pub start: Timestamp,
+        /// For whole days as in [`Invite`]: midnight UTC of the last day.
+        pub end: Timestamp,
+        pub all_day: bool,
+        pub status: EventStatus,
+        pub busy: bool,
+        /// The user has been invited and has not said yes.
+        pub my_response: Option<InviteResponse>,
+        /// Somebody else has invited the user, so the time is not theirs to change.
+        pub invited: bool,
+        pub state: EventState,
+    }
+
+    #[derive(Copy, Eq)]
+    pub struct EventRef {
+        pub event_id: EventId,
+        /// See [`Occurrence::instance`].
+        pub instance: Option<Timestamp>,
+    }
+
+    /// Everything about one time at which an event takes place.
+    pub struct EventDetail {
+        pub event_id: EventId,
+        pub instance: Option<Timestamp>,
+        pub calendar_id: CalendarId,
+        pub fields: EventFields,
+        pub status: EventStatus,
+        pub organizer: Option<Address>,
+        pub attendees: Vec<InviteAttendee>,
+        pub my_response: Option<InviteResponse>,
+        /// The calendar can be written to, and nobody else has invited the user.
+        pub can_edit: bool,
+        /// The calendar can be written to.
+        pub can_delete: bool,
+        pub state: EventState,
+        /// With `state: Conflict`: what the event is like on the server. `None`: it was deleted there.
+        pub theirs: Option<EventFields>,
+        /// Why the change has not arrived at the server.
+        pub error: Option<ApiError>,
+    }
+
+    /// What the user can fill in.
+    pub struct EventFields {
+        pub title: String,
+        pub location: String,
+        /// Plain text.
+        pub description: String,
+        /// A web page, or empty.
+        pub url: String,
+        pub start: Timestamp,
+        /// For whole days as in [`Invite`]: midnight UTC of the last day.
+        pub end: Timestamp,
+        pub all_day: bool,
+        /// The time zone it was planned in, such as `Europe/Berlin`. The same event keeps its time there when
+        /// clocks are changed. `None`: wherever the user is.
+        pub zone: Option<String>,
+        pub repeat: Repeat,
+        /// Minutes before it begins, at most ten. Negative: after that.
+        pub reminders: Vec<i32>,
+        pub busy: bool,
+        pub private: bool,
+    }
+
+    /// The usual ways to repeat something.
+    pub struct RepeatRule {
+        pub every: RepeatUnit,
+        /// Every so many of them, from 1 to 999.
+        pub interval: u32,
+        /// With `Week`: on these days, 1 for Monday to 7 for Sunday. Empty: on that of the beginning.
+        pub weekdays: Vec<u8>,
+        /// With `Month`: on the same weekday, such as the second Tuesday, and not on the same date. The
+        /// fifth one is always the last.
+        pub same_weekday: bool,
+        /// Midnight UTC of the last possible day.
+        pub until: Option<Timestamp>,
+        /// This many times in all. Not together with `until`.
+        pub count: Option<u32>,
+    }
+
+    pub struct SaveEventReq {
+        /// `None` creates one.
+        pub event: Option<EventRef>,
+        /// The other one if it is to be moved there.
+        pub calendar_id: CalendarId,
+        pub fields: EventFields,
+        /// What the user began with. Fields that are the same in both have not been touched, so they keep
+        /// what somebody else may have written into them meanwhile.
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        pub was: Option<EventFields>,
+        /// For a series. `All` moves the others by as much as this one, and is the only choice if `repeat`
+        /// has changed.
+        pub scope: EventScope,
+    }
+
+    /// Only the time, as when it is dragged. All other fields stay.
+    pub struct MoveEventReq {
+        pub event: EventRef,
+        pub start: Timestamp,
+        pub end: Timestamp,
+        pub all_day: bool,
+        pub scope: EventScope,
+    }
+
+    pub struct DeleteEventReq { pub event: EventRef, pub scope: EventScope }
+
+    pub struct SettleEventReq {
+        pub event_id: EventId,
+        /// The user's own version goes to the server; otherwise it is given up.
+        pub keep_mine: bool,
+    }
+
+    pub struct EventSaved {
+        pub event: EventRef,
+        /// For `events.undo`, for some minutes.
+        pub undo: Option<u32>,
+    }
+
+    pub struct UndoEventReq { pub undo: u32 }
+}
+
+/// How the calendars of a mail account can be reached.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum CalendarAccess {
+    /// With the sign-in of the account, at its own server.
+    Ready,
+    /// With the password of the account at another server, which the user has to agree to.
+    Elsewhere { host: String },
+    /// Its calendars need a sign-in of their own in the browser.
+    Browser {
+        provider: OAuthProvider,
+        /// If not, a client id has to be entered in the settings first.
+        available: bool,
+    },
+    /// It has not been looked for yet. `calendars.look` does that.
+    Unknown,
+    /// Nothing was found, or the provider has none. The sentence says what can be done.
+    None { reason: String },
+}
+
+/// Whether and how an event repeats.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Repeat {
+    Never,
+    Rule(RepeatRule),
+    /// In a way that cannot be edited here, in words. Sent back, it stays as it is.
+    Other {
+        text: String,
+    },
+}
+
+dto! {
+    #[derive(Copy, Eq)]
+    pub enum RepeatUnit { Day, Week, Month, Year }
+    #[derive(Copy, Eq)]
+    pub enum EventScope {
+        /// Only the one that `instance` names.
+        This,
+        All,
+    }
+    #[derive(Copy, Eq)]
+    pub enum EventState {
+        /// As on the server.
+        Synced,
+        /// The change is on its way.
+        Waiting,
+        /// It was changed here and elsewhere at the same time, and the user has to choose.
+        Conflict,
+    }
+}
+
 // ───────────────────────────── Events ─────────────────────────────
 
 /// Pushed to the UI. Events say what became stale; the UI fetches what it currently shows.
@@ -1577,6 +1903,21 @@ pub enum AppEvent {
     /// Also: what `rules.list` says about the filters on servers has changed.
     SettingsChanged,
     ContactsChanged,
+    /// Sources, calendars or offers: ask `calendars.list` again.
+    CalendarsChanged,
+    /// Events were added, removed or changed: ask `events.list` again for what is on the screen.
+    EventsChanged,
+    /// A change of an event was refused by the server and has been taken back.
+    EventFailed {
+        title: String,
+        error: ApiError,
+    },
+    /// The server has another version of an event that was changed here. The user has to choose; see
+    /// [`EventState::Conflict`].
+    EventConflict {
+        event_id: EventId,
+        title: String,
+    },
     Sync {
         status: SyncStatus,
     },
@@ -1591,6 +1932,14 @@ pub enum AppEvent {
         title: String,
         body: String,
         more: u32,
+        sound: bool,
+    },
+    /// Show this notification: an event is about to begin. Settings and quiet hours have been applied, as
+    /// with `Notify`.
+    Remind {
+        event: EventRef,
+        title: String,
+        body: String,
         sound: bool,
     },
     Outbox {
@@ -1637,6 +1986,10 @@ pub enum AppEvent {
     /// From a notification click or the tray.
     OpenThread {
         thread_id: ThreadId,
+    },
+    /// The same for an event.
+    OpenEvent {
+        event: EventRef,
     },
     /// From a `mailto:` link or the tray.
     OpenComposer {
@@ -1853,7 +2206,7 @@ rpc_api! {
     /// Save as .eml.
     "messages.export" => messages_export(ExportReq) -> SavedPaths;
     "messages.unsubscribe" => messages_unsubscribe(MessageRef) -> UnsubscribeRes;
-    "messages.respond_invite" => messages_respond_invite(RespondInviteReq) -> Empty;
+    "messages.respond_invite" => messages_respond_invite(RespondInviteReq) -> RespondInviteRes;
     "messages.send_receipt" => messages_send_receipt(MessageRef) -> Empty;
     /// Download if necessary and open a read-only copy with the default application. A message is handed to the
     /// interface instead.
@@ -1940,6 +2293,32 @@ rpc_api! {
     /// Ask the recipient's mail provider for their key (WKD), also if `Settings::key_lookup` is off. What
     /// is found is stored as unverified, as if it had come by itself.
     "keys.lookup" => keys_lookup(LookupKeyReq) -> Vec<Key>;
+
+    // Calendars
+    "calendars.list" => calendars_list(Empty) -> Calendars;
+    /// Find out where the calendars of a mail account are. No password is sent for that.
+    "calendars.look" => calendars_look(AccountRef) -> CalendarOffer;
+    /// Open the browser to sign in for the calendars of an account; goes on like `accounts.oauth_start`.
+    "calendars.oauth_start" => calendars_oauth_start(AccountRef) -> OAuthStartRes;
+    /// Show the calendars of a mail account. Answers when they are listed; their events follow.
+    "calendars.connect" => calendars_connect(ConnectCalendarsReq) -> CalendarSource;
+    /// Show the calendars of a CalDAV server.
+    "calendars.add_server" => calendars_add_server(AddCalendarServerReq) -> CalendarSource;
+    "calendars.update_source" => calendars_update_source(UpdateCalendarSourceReq) -> CalendarSource;
+    /// Take the calendars off this device. On the server nothing changes, and changes that have not
+    /// arrived there are lost.
+    "calendars.disconnect" => calendars_disconnect(CalendarSourceRef) -> Empty;
+    "calendars.update" => calendars_update(UpdateCalendarReq) -> Calendar;
+    /// Answers at once; `AppEvent::CalendarsChanged` tells how it goes.
+    "calendars.sync_now" => calendars_sync_now(Empty) -> Empty;
+    "events.list" => events_list(EventListReq) -> EventPage;
+    "events.get" => events_get(EventRef) -> EventDetail;
+    /// Stored at once, and sent to the server by and by, as everything below.
+    "events.save" => events_save(SaveEventReq) -> EventSaved;
+    "events.move" => events_move(MoveEventReq) -> EventSaved;
+    "events.delete" => events_delete(DeleteEventReq) -> EventSaved;
+    "events.undo" => events_undo(UndoEventReq) -> Empty;
+    "events.settle" => events_settle(SettleEventReq) -> Empty;
 }
 
 dto! {

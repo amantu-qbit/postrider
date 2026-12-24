@@ -1,11 +1,15 @@
 // The current place, kept in the URL hash so that back and forward work as expected.
+import { dateKey, dayOf, MODES, type Mode } from '$lib/util/calendar';
 import type { Category, MailboxRole, View } from '$lib/ipc/client';
+import { prefs } from './prefs.svelte';
 
 export type SettingsTab =
   | 'general' | 'accounts' | 'compose' | 'filters' | 'labels' | 'contacts' | 'security' | 'notifications' | 'shortcuts' | 'about';
 
 export type Route =
   | { page: 'mail'; view: View; thread: number | null }
+  /** `date`: a day that is shown, as `2026-03-01`. */
+  | { page: 'calendar'; mode: Mode; date: string }
   | { page: 'settings'; tab: SettingsTab }
   | { page: 'add_account' };
 
@@ -28,6 +32,7 @@ function numberOf(query: string): number {
 export function toPath(r: Route): string {
   if (r.page === 'settings') return `/settings/${r.tab}`;
   if (r.page === 'add_account') return '/add-account';
+  if (r.page === 'calendar') return `/calendar/${r.mode}/${r.date}`;
   return viewPath(r.view) + (r.thread === null ? '' : `/t/${r.thread}`);
 }
 
@@ -57,6 +62,10 @@ export function parsePath(path: string): Route {
     return { page: 'settings', tab: TABS.includes(tab) ? tab : 'general' };
   }
   if (head === 'add-account') return { page: 'add_account' };
+  if (head === 'calendar') {
+    const mode = next() as Mode, date = next();
+    return { page: 'calendar', mode: MODES.includes(mode) ? mode : 'week', date: dayOf(date) ? date : dateKey(new Date()) };
+  }
   if (head === 'u') {
     account_id = id(next());
     head = next();
@@ -94,6 +103,9 @@ class Router {
   /** The mail that was shown last, for the way back from the settings. */
   mail: Extract<Route, { page: 'mail' }> = this.route.page === 'mail' ? this.route : { page: 'mail', view: INBOX, thread: null };
 
+  /** The same for the calendar: how it was looked at last. The day is always today again after a restart. */
+  calendar: Extract<Route, { page: 'calendar' }> | null = this.route.page === 'calendar' ? this.route : null;
+
   /** Set by `holdWhile` while a form has input that would be lost: asks, and answers whether to go on. */
   hold: (() => Promise<boolean>) | null = null;
 
@@ -124,12 +136,16 @@ class Router {
   #show(route: Route): void {
     this.route = route;
     if (route.page === 'mail') this.mail = route;
+    else if (route.page === 'calendar') this.calendar = route;
   }
   openView(view: View): void {
     this.go({ page: 'mail', view, thread: null });
   }
   openThread(thread: number | null, replace = false): void {
     this.go({ page: 'mail', view: this.view ?? INBOX, thread }, replace);
+  }
+  openCalendar(): void {
+    this.go(this.calendar ?? { page: 'calendar', mode: prefs.value.calendar, date: dateKey(new Date()) });
   }
   settings(tab: SettingsTab = 'general'): void {
     this.go({ page: 'settings', tab });

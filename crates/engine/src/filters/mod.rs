@@ -24,7 +24,8 @@
 //!
 //! **Trust.** What comes from a server is data from outside. Of a script only the filters as the user
 //! wrote them are taken over, for this account only, and only if they could have been saved here; the
-//! rest is made from them again. And no computer ever forwards anything because a server said so: only to
+//! rest is made from them again. The list of filters points out a forward that nobody has entered on this
+//! computer, since the server carries it out without asking anybody. And no computer ever forwards anything because a server said so: only to
 //! addresses that somebody has entered on this very computer.
 
 mod already;
@@ -53,7 +54,9 @@ pub(crate) use keeper::keep;
 pub(crate) use leaving::{let_go, moves};
 pub(crate) use server::FilterServer;
 pub(crate) use sorted::{sort, synced, syncs};
-pub(crate) use vacation::{addresses_changed, can_reply, reply, reply_was_set, set_reply};
+pub(crate) use vacation::{
+    addresses_changed, can_reply, end_reply, own_reply, reply, reply_was_set, set_reply,
+};
 pub(crate) use words::explain;
 
 use crate::account::Account;

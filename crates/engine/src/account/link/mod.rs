@@ -10,7 +10,9 @@ mod keys;
 mod refusal;
 mod side;
 
-pub(crate) use keys::{Entered, GRANT, Keys, PASSWORD, Register, Tokens};
+pub(crate) use keys::{
+    CALENDAR_GRANT, Entered, GRANT, Keys, PASSWORD, Register, Tokens, for_calendars,
+};
 
 use crate::filters::{self, FilterServer};
 use crate::session::Session;

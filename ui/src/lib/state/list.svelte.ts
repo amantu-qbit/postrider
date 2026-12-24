@@ -1,5 +1,6 @@
 // A window onto a list that may have hundreds of thousands of rows. Only pages near the viewport
 // are kept, so memory does not depend on the size of the mailbox.
+import { engine } from '$lib/i18n/engine';
 import { rpc, RpcError, type AppEvent, type Coverage, type Target, type ThreadPage, type ThreadRow, type View } from '$lib/ipc/client';
 import { sameView, viewPath } from './router.svelte';
 
@@ -203,7 +204,7 @@ export class ThreadList {
       const page = await this.#fetch(this.view!, p * PAGE, PAGE);
       if (state === this.#state) this.#apply(page, p);
     } catch (e) {
-      if (state === this.#state) this.error = RpcError.from(e).message;
+      if (state === this.#state) this.error = engine(RpcError.from(e).message);
     } finally {
       if (state === this.#state) this.#inflight.delete(p);
     }
@@ -266,7 +267,7 @@ export class ThreadList {
         this.onshift(now - first);
       }
     } catch (e) {
-      if (visit === this.#visit) this.error = RpcError.from(e).message;
+      if (visit === this.#visit) this.error = engine(RpcError.from(e).message);
     }
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Where one server is, and how to talk to it. A part of ServerForm.
   import type { AuthMethod, ServerPart, TlsMode } from '$lib/ipc/client';
   import { isLoopback, portHint, tlsNames, withTls, type Endpoint, type Errors, type Kind } from '$lib/util/servers';
@@ -34,9 +35,9 @@
   // A password without encryption is only for this computer, so elsewhere the choice is shown but not offered.
   const local = $derived(isLoopback(v.host));
   const encryption = $derived((['implicit', 'start_tls', 'none'] as const).map((value: TlsMode) =>
-    ({ value, label: value === 'none' ? 'None (only on this computer)' : tlsNames[value], disabled: value === 'none' && !local && v.tls !== 'none' })));
+    ({ value, label: value === 'none' ? t('connection.noneOnlyOnThisComputer') : tlsNames[value], disabled: value === 'none' && !local && v.tls !== 'none' })));
   const methods: { value: AuthMethod; label: string }[] = [
-    { value: 'auto', label: 'Automatic' }, { value: 'plain', label: 'PLAIN' }, { value: 'login', label: 'LOGIN' },
+    { value: 'auto', get label() { return t('connection.automatic'); } }, { value: 'plain', label: 'PLAIN' }, { value: 'login', label: 'LOGIN' },
     { value: 'cram_md5', label: 'CRAM-MD5' }, { value: 'scram_sha1', label: 'SCRAM-SHA-1' }, { value: 'scram_sha256', label: 'SCRAM-SHA-256' },
   ];
 </script>
@@ -44,16 +45,16 @@
 {#snippet blame(fields: Name[])}{#if problem && fields.some(isAbout)}<Blame id={uid} {problem} {actions} />{/if}{/snippet}
 
 <div class="host">
-  <Field label="Server" inputmode="url" value={v.host} placeholder="{kind === 'smtp' ? 'smtp' : kind === 'pop3' ? 'pop' : 'imap'}.example.com" {...state('host')} onchange={(host) => onchange({ ...v, host })} {onleave} />
-  <Field label="Port" inputmode="numeric" value={v.port} {...state('port')} onchange={(port) => onchange({ ...v, port })} {onleave} />
+  <Field label={t('connection.server')} inputmode="url" value={v.host} placeholder="{kind === 'smtp' ? 'smtp' : kind === 'pop3' ? 'pop' : 'imap'}.example.com" {...state('host')} onchange={(host) => onchange({ ...v, host })} {onleave} />
+  <Field label={t('connection.port')} inputmode="numeric" value={v.port} {...state('port')} onchange={(port) => onchange({ ...v, port })} {onleave} />
 </div>
 {@render blame(['host', 'port'])}
 <div class="pair">
-  <SelectField label="Encryption" value={v.tls} options={encryption} {...state('tls')} hint={portHint(kind, v)} onchange={(tls) => onchange(withTls(kind, v, tls))} />
-  {#if !oauth}<SelectField label="Authentication" value={v.auth} options={methods} {...state('auth')} onchange={(auth) => onchange({ ...v, auth })} />{/if}
+  <SelectField label={t('connection.encryption')} value={v.tls} options={encryption} {...state('tls')} hint={portHint(kind, v)} onchange={(tls) => onchange(withTls(kind, v, tls))} />
+  {#if !oauth}<SelectField label={t('connection.authentication')} value={v.auth} options={methods} {...state('auth')} onchange={(auth) => onchange({ ...v, auth })} />{/if}
 </div>
 {@render blame(['tls', 'auth'])}
-<Field label="User name" value={username} autocomplete="username" error={errors[`${part}.username`]} hint={kind === 'smtp' && !username.trim() ? 'Without one, mail is sent without signing in. Only few servers allow that.' : null} onchange={onusername} />
+<Field label={t('common.userName')} value={username} autocomplete="username" error={errors[`${part}.username`]} hint={kind === 'smtp' && !username.trim() ? t('connection.withoutOneMailIsSentWithout') : null} onchange={onusername} />
 
 <style>
   .host { display: grid; grid-template-columns: minmax(0, 1fr) 108px; gap: 12px; }

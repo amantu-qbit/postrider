@@ -1,6 +1,7 @@
 //! How messages begin, with the store and a server behind them.
 
 mod answers;
+mod disputed;
 mod recipients;
 mod resumed;
 

@@ -11,6 +11,7 @@ pub use linux::Tray;
 pub use native::Tray;
 
 use crate::NAME;
+use crate::language::{fill, say};
 
 /// What the user wants from the icon. The token is the desktop's proof that they clicked.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,8 +35,8 @@ const QUIT: &str = "Quit";
 /// Says how much, never what: anybody who walks by can read it.
 fn describe(unread: u32) -> String {
     match unread {
-        0 => "No unread mail".into(),
-        1 => "1 unread conversation".into(),
-        n => format!("{n} unread conversations"),
+        0 => say("No unread mail").into(),
+        1 => say("1 unread conversation").into(),
+        n => fill("{n} unread conversations", &[("n", &n.to_string())]),
     }
 }

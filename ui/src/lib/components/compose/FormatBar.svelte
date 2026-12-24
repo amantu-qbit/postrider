@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Everything that changes how the text looks. What does not fit into the line goes into a menu.
   import { showKeys } from '$lib/state/keys';
   import { floating } from '$lib/state/ui.svelte';
   import type { Editor, Formats } from '$lib/util/editor';
-  import { firstFont, FONTS, SIZES } from '$lib/util/fonts';
+  import { firstFont, fontName, FONTS, sizeName, SIZES } from '$lib/util/fonts';
   import IconButton from '../IconButton.svelte';
   import type { IconName } from '../icons.gen';
   import type { MenuItem } from '../Menu.svelte';
@@ -26,39 +27,39 @@
   const menu = (label: string, items: MenuItem[]) => (at: Element) => floating.openMenu(at, label, items);
   const listed = (label: string): boolean => floating.menu?.label === label && !!bar?.contains(floating.menu.anchor as Node);
 
-  const fonts = $derived(FONTS.map(([label, stack]): MenuItem => ({ label, chosen: firstFont(stack) === formats.font, run: then(() => editor.font(stack)) })));
-  const sizes = $derived(SIZES.map(([label, px]): MenuItem => ({ label, chosen: formats.size === px, run: then(() => editor.size(px)) })));
-  const aligns = $derived(([['Left', 'left', 'l'], ['Centre', 'center', 'e'], ['Right', 'right', 'r']] as const).map(([label, to, key]): MenuItem => ({ label, chosen: formats.align === to, keys: showKeys(`Mod+Shift+${key}`), run: () => editor.align(to) })));
+  const fonts = $derived(FONTS.map(([name, stack]): MenuItem => ({ label: fontName(name), chosen: firstFont(stack) === formats.font, run: then(() => editor.font(stack)) })));
+  const sizes = $derived(SIZES.map(([name, px]): MenuItem => ({ label: sizeName(name), chosen: formats.size === px, run: then(() => editor.size(px)) })));
+  const aligns = $derived(([[t('compose.alignLeft'), 'left', 'l'], [t('compose.alignCentre'), 'center', 'e'], [t('compose.alignRight'), 'right', 'r']] as const).map(([label, to, key]): MenuItem => ({ label, chosen: formats.align === to, keys: showKeys(`Mod+Shift+${key}`), run: () => editor.align(to) })));
 
   const groups = $derived<Tool[][]>([
     [
-      { icon: 'undo', label: 'Undo', keys: 'Mod+z', run: then(() => editor.undo()) },
-      { icon: 'redo', label: 'Redo', keys: 'Mod+y', run: then(() => editor.redo()) },
+      { icon: 'undo', label: t('common.undo'), keys: 'Mod+z', run: then(() => editor.undo()) },
+      { icon: 'redo', label: t('action.redo'), keys: 'Mod+y', run: then(() => editor.redo()) },
     ],
     [
-      { icon: 'bold', label: 'Bold', keys: 'Mod+b', on: formats.bold, run: then(() => editor.toggle('B')) },
-      { icon: 'italic', label: 'Italic', keys: 'Mod+i', on: formats.italic, run: then(() => editor.toggle('I')) },
-      { icon: 'underline', label: 'Underline', keys: 'Mod+u', on: formats.underline, run: then(() => editor.toggle('U')) },
-      { icon: 'strike', label: 'Strikethrough', keys: 'Mod+Shift+x', on: formats.strike, run: then(() => editor.toggle('S')) },
+      { icon: 'bold', label: t('action.bold'), keys: 'Mod+b', on: formats.bold, run: then(() => editor.toggle('B')) },
+      { icon: 'italic', label: t('action.italic'), keys: 'Mod+i', on: formats.italic, run: then(() => editor.toggle('I')) },
+      { icon: 'underline', label: t('action.underline'), keys: 'Mod+u', on: formats.underline, run: then(() => editor.toggle('U')) },
+      { icon: 'strike', label: t('action.strikethrough'), keys: 'Mod+Shift+x', on: formats.strike, run: then(() => editor.toggle('S')) },
     ],
     [
-      { icon: 'ul', label: 'Bulleted list', keys: 'Mod+Shift+8', on: formats.list === 'UL', run: () => editor.list('UL') },
-      { icon: 'ol', label: 'Numbered list', keys: 'Mod+Shift+7', on: formats.list === 'OL', run: () => editor.list('OL') },
+      { icon: 'ul', label: t('action.bulletedList'), keys: 'Mod+Shift+8', on: formats.list === 'UL', run: () => editor.list('UL') },
+      { icon: 'ol', label: t('action.numberedList'), keys: 'Mod+Shift+7', on: formats.list === 'OL', run: () => editor.list('OL') },
     ],
     [
-      { icon: 'type', label: 'Font', open: listed('Font'), on: formats.font !== '', run: menu('Font', fonts) },
-      { icon: 'textsize', label: 'Size', open: listed('Size'), on: formats.size !== '', run: menu('Size', sizes) },
-      { icon: 'color', label: 'Text colour', keys: 'Mod+Shift+t', open: coloring === 'color', popup: 'dialog', on: formats.color !== '', run: (at) => oncolor('color', at) },
-      { icon: 'highlighter', label: 'Highlight', keys: 'Mod+Shift+h', open: coloring === 'highlight', popup: 'dialog', on: formats.highlight !== '', run: (at) => oncolor('highlight', at) },
+      { icon: 'type', label: t('compose.font'), open: listed(t('compose.font')), on: formats.font !== '', run: menu(t('compose.font'), fonts) },
+      { icon: 'textsize', label: t('compose.size'), open: listed(t('compose.size')), on: formats.size !== '', run: menu(t('compose.size'), sizes) },
+      { icon: 'color', label: t('action.textColour'), keys: 'Mod+Shift+t', open: coloring === 'color', popup: 'dialog', on: formats.color !== '', run: (at) => oncolor('color', at) },
+      { icon: 'highlighter', label: t('action.highlight'), keys: 'Mod+Shift+h', open: coloring === 'highlight', popup: 'dialog', on: formats.highlight !== '', run: (at) => oncolor('highlight', at) },
     ],
     [
-      { icon: 'quote', label: 'Quote', keys: 'Mod+Shift+9', on: formats.quote, run: () => editor.quote() },
-      { icon: 'outdent', label: 'Indent less', keys: 'Mod+[', run: () => editor.shift(-1) },
-      { icon: 'indent', label: 'Indent more', keys: 'Mod+]', run: () => editor.shift(1) },
-      { icon: formats.align === 'center' ? 'aligncenter' : formats.align === 'right' ? 'alignright' : 'alignleft', label: 'Align', open: listed('Align'), on: formats.align !== 'left', run: menu('Align', aligns) },
-      { icon: 'codeblock', label: 'Code', keys: 'Mod+e', on: formats.code, run: then(() => editor.toggleCode()) },
+      { icon: 'quote', label: t('action.quote'), keys: 'Mod+Shift+9', on: formats.quote, run: () => editor.quote() },
+      { icon: 'outdent', label: t('action.indentLess'), keys: 'Mod+[', run: () => editor.shift(-1) },
+      { icon: 'indent', label: t('action.indentMore'), keys: 'Mod+]', run: () => editor.shift(1) },
+      { icon: formats.align === 'center' ? 'aligncenter' : formats.align === 'right' ? 'alignright' : 'alignleft', label: t('compose.align'), open: listed(t('compose.align')), on: formats.align !== 'left', run: menu(t('compose.align'), aligns) },
+      { icon: 'codeblock', label: t('action.code'), keys: 'Mod+e', on: formats.code, run: then(() => editor.toggleCode()) },
     ],
-    [{ icon: 'clear', label: 'Remove formatting', keys: 'Mod+\\', run: then(() => editor.plain()) }],
+    [{ icon: 'clear', label: t('action.removeFormatting'), keys: 'Mod+\\', run: then(() => editor.plain()) }],
   ]);
   const wide = (group: Tool[]) => group.length * BUTTON + GAP;
   /** How many groups fit. If not all do, the button for the rest needs its place as well. */
@@ -74,26 +75,26 @@
     const items = groups.slice(fits).flatMap((g, i): MenuItem[] => [
       ...(i > 0 ? ['separator' as const] : []),
       // A menu cannot hold another one, so the choices of some tools open in its place.
-      ...g.map((t): MenuItem => {
-        const opens = t.open !== undefined;
-        return { label: opens ? `${t.label}…` : t.label, icon: t.icon, checked: opens ? undefined : t.on, keys: t.keys && showKeys(t.keys), run: () => { if (opens) setTimeout(() => t.run(at)); else t.run(at); } };
+      ...g.map((x): MenuItem => {
+        const opens = x.open !== undefined;
+        return { label: opens ? `${x.label}…` : x.label, icon: x.icon, checked: opens ? undefined : x.on, keys: x.keys && showKeys(x.keys), run: () => { if (opens) setTimeout(() => x.run(at)); else x.run(at); } };
       }),
     ]);
-    floating.openMenu(at, 'More formatting', items);
+    floating.openMenu(at, t('compose.moreFormatting'), items);
   }
 </script>
 
 <!-- A press on a button must not take the selection out of the text. -->
-<div bind:this={bar} bind:clientWidth={width} class="bar" role="toolbar" tabindex="-1" aria-label="Formatting" onmousedown={(e) => e.preventDefault()} {@attach roving}>
+<div bind:this={bar} bind:clientWidth={width} class="bar" role="toolbar" tabindex="-1" aria-label={t('compose.formatting')} onmousedown={(e) => e.preventDefault()} {@attach roving}>
   {#each groups.slice(0, fits) as group, i (i)}
     {#if i > 0}<span class="sep"></span>{/if}
-    {#each group as t (t.label)}
-      <IconButton small icon={t.icon} label={t.label} keys={t.keys && showKeys(t.keys)} pressed={t.open === undefined ? t.on : t.on || undefined} expanded={t.open} popup={t.popup} onclick={(e) => t.run(e.currentTarget)} />
+    {#each group as x (x.icon)}
+      <IconButton small icon={x.icon} label={x.label} keys={x.keys && showKeys(x.keys)} pressed={x.open === undefined ? x.on : x.on || undefined} expanded={x.open} popup={x.popup} onclick={(e) => x.run(e.currentTarget)} />
     {/each}
   {/each}
   {#if fits < groups.length}
     {#if fits > 0}<span class="sep"></span>{/if}
-    <IconButton small icon="dots" label="More formatting" expanded={listed('More formatting')} onclick={rest} />
+    <IconButton small icon="dots" label={t('compose.moreFormatting')} expanded={listed(t('compose.moreFormatting'))} onclick={rest} />
   {/if}
 </div>
 

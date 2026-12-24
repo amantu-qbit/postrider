@@ -1,5 +1,7 @@
 // How this window is arranged. The engine does not need to know, so it stays in the webview.
 // Only ids and sizes belong here: nothing in this file is encrypted.
+import type { Mode } from '$lib/util/calendar';
+
 interface Stored {
   /** The sidebar shows icons only. */
   narrow: boolean;
@@ -11,10 +13,12 @@ interface Stored {
   split: number;
   /** The composer shows the line with the formatting. */
   formats: boolean;
+  /** How the calendar is looked at. */
+  calendar: Mode;
 }
 
 const KEY = 'postrider.window';
-const initial: Stored = { narrow: false, more: false, folded: [], split: 42, formats: true };
+const initial: Stored = { narrow: false, more: false, folded: [], split: 42, formats: true, calendar: 'week' };
 
 function read(): Stored {
   try {

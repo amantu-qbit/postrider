@@ -166,7 +166,7 @@ impl Rule {
 
 /// `None` if there is no usable rule. Something that is too complicated for a short text is
 /// called custom rather than described wrongly.
-pub(super) fn describe(rule: &str, start: DateTime) -> Option<String> {
+pub(crate) fn describe(rule: &str, start: DateTime) -> Option<String> {
     let rule = Rule::parse(rule);
     let mut text = match rule.describe(start).filter(|_| !rule.is_odd) {
         Some(text) => text,

@@ -1,13 +1,16 @@
 // Everything that can be done from the keyboard, in one list. The key handler, the command palette
 // and the shortcut help all read it, so they cannot disagree. The keys are the ones that many people know from the web.
+import { along, t } from '$lib/i18n/i18n.svelte';
 import { searchField } from '$lib/components/SearchBox.svelte';
 import type { IconName } from '$lib/components/icons.gen';
-import type { Action, ThreadRow, View } from '$lib/ipc/client';
+import { rpc, type Action, type ThreadRow, type View } from '$lib/ipc/client';
+import type { Mode } from '$lib/util/calendar';
 import { act, currentTarget, removal } from './actions.svelte';
 import { app, composeRequests } from './app.svelte';
 import { conversation } from './conversation.svelte';
 import { cursor } from './cursor.svelte';
 import { list } from './list.svelte';
+import { calendar } from './calendar-keys.svelte';
 import { backToMail, isBin, roleOf, thrown, unsent } from './nav';
 import { filed } from './outbox';
 import { INBOX, router } from './router.svelte';
@@ -17,8 +20,13 @@ import { writing } from './writing';
 import { zoom } from './zoom.svelte';
 
 /** In the order in which they are listed. */
-export const groups = ['Write', 'In a message', 'Conversations', 'Reading', 'Selecting', 'Go to', 'App'] as const;
+// i18n: only names, see groupNames.
+export const groups = ['Write', 'In a message', 'Conversations', 'Reading', 'Selecting', 'Calendar', 'Go to', 'App'] as const;
 export type Group = (typeof groups)[number];
+export const groupNames: Record<Group, string> = {
+  get Write() { return t('commands.groupWrite'); }, get 'In a message'() { return t('commands.groupInAMessage'); }, get Conversations() { return t('commands.groupConversations'); },
+  get Reading() { return t('commands.groupReading'); }, get Selecting() { return t('commands.groupSelecting'); }, get Calendar() { return t('commands.groupCalendar'); }, get 'Go to'() { return t('commands.groupGoTo'); }, get App() { return t('commands.groupApp'); },
+};
 export interface Command {
   id: string;
   label: string;
@@ -44,8 +52,8 @@ const inList = () => router.view !== null && (router.thread === null || conversa
 const reading = () => router.thread !== null;
 const role = () => roleOf(router.view);
 /** There is a conversation to act on. Mail that has not been sent can only be opened or thrown away. */
-const target = () => currentTarget() !== null && (router.thread !== null ? (conversation.detail?.messages.some(filed) ?? true) : unsent(router.view) === null);
-const deletable = () => target() || (router.thread === null && currentTarget() !== null && unsent(router.view) === 'drafts');
+const target = () => router.view !== null && currentTarget() !== null && (router.thread !== null ? (conversation.detail?.messages.some(filed) ?? true) : unsent(router.view) === null);
+const deletable = () => target() || (router.view !== null && router.thread === null && currentTarget() !== null && unsent(router.view) === 'drafts');
 /** What lies in Trash or in Spam can only be deleted for good, which is asked first. */
 const binned = () => {
   const open = router.thread !== null ? conversation.detail : null;
@@ -94,78 +102,94 @@ function escape(): void {
   else if (router.thread !== null) router.openThread(null);
   else if (router.view?.type === 'search') router.openView(INBOX);
   else if (router.route.page === 'settings') backToMail();
+  else if (router.route.page === 'calendar') calendar.handle?.escape();
   else if (router.view === null) history.back();
 }
 
+const inCalendar = () => router.route.page === 'calendar';
+const show = (mode: Mode) => () => calendar.handle?.show(mode);
+
 export const commands: Command[] = [
-  { id: 'compose', label: 'Compose', group: 'Write', icon: 'compose', keys: ['c'], run: () => composeRequests.open({ type: 'blank', account_id: null }) },
-  { id: 'reply', label: 'Reply', group: 'Write', icon: 'reply', keys: ['r'], when: reading, run: () => conversation.ask((c) => c.reply(app.settings.default_reply_all)) },
-  { id: 'reply_all', label: 'Reply to all', group: 'Write', icon: 'replyall', keys: ['a'], when: reading, run: () => conversation.ask((c) => c.reply(true)) },
-  { id: 'forward', label: 'Forward', group: 'Write', icon: 'forward', keys: ['f'], when: reading, run: () => conversation.ask((c) => c.forward()) },
+  // They have their keys while the calendar is open, so they go before those of the mail.
+  { id: 'event_new', get label() { return t('calendar.newEvent'); }, group: 'Calendar', icon: 'plus', keys: ['c'], when: inCalendar, run: () => calendar.handle?.create() },
+  { id: 'calendar_today', get label() { return t('commands.showToday'); }, group: 'Calendar', icon: 'calendar', keys: ['t'], when: inCalendar, run: () => calendar.handle?.today() },
+  { id: 'calendar_next', get label() { return t('commands.nextPageOfTheCalendar'); }, group: 'Calendar', icon: 'right', get keys() { return ['n', 'j', along('ArrowRight')]; }, silent: true, when: inCalendar, run: () => calendar.handle?.turn(1) },
+  { id: 'calendar_previous', get label() { return t('commands.previousPageOfTheCalendar'); }, group: 'Calendar', icon: 'left', get keys() { return ['p', 'k', along('ArrowLeft')]; }, silent: true, when: inCalendar, run: () => calendar.handle?.turn(-1) },
+  { id: 'calendar_day', get label() { return t('commands.showADay'); }, group: 'Calendar', icon: 'calendar', keys: ['d'], when: inCalendar, run: show('day') },
+  { id: 'calendar_week', get label() { return t('commands.showAWeek'); }, group: 'Calendar', icon: 'calendar', keys: ['w'], when: inCalendar, run: show('week') },
+  { id: 'calendar_month', get label() { return t('commands.showAMonth'); }, group: 'Calendar', icon: 'calendar', keys: ['m'], when: inCalendar, run: show('month') },
+  { id: 'calendar_agenda', get label() { return t('commands.showTheAgenda'); }, group: 'Calendar', icon: 'ul', keys: ['a'], when: inCalendar, run: show('agenda') },
+  { id: 'calendar_search', get label() { return t('calendar.searchInTheCalendar'); }, group: 'Calendar', icon: 'search', keys: ['s'], when: inCalendar, run: () => calendar.handle?.search() },
+  { id: 'calendar_refresh', get label() { return t('commands.checkTheCalendarsForChanges'); }, group: 'Calendar', icon: 'refresh', keys: ['Shift+n', 'F5'], when: inCalendar, run: () => attempt(rpc('calendars.sync_now')) },
+  { id: 'compose', get label() { return t('action.compose'); }, group: 'Write', icon: 'compose', keys: ['c'], run: () => composeRequests.open({ type: 'blank', account_id: null }) },
+  { id: 'reply', get label() { return t('action.reply'); }, group: 'Write', icon: 'reply', keys: ['r'], when: reading, run: () => conversation.ask((c) => c.reply(app.settings.default_reply_all)) },
+  { id: 'reply_all', get label() { return t('action.replyToAll'); }, group: 'Write', icon: 'replyall', keys: ['a'], when: reading, run: () => conversation.ask((c) => c.reply(true)) },
+  { id: 'forward', get label() { return t('action.forward'); }, group: 'Write', icon: 'forward', keys: ['f'], when: reading, run: () => conversation.ask((c) => c.forward()) },
 
   ...writing,
 
-  { id: 'archive', label: 'Archive', group: 'Conversations', icon: 'archive', keys: ['e'], when: () => target() && role() !== 'archive', run: doing({ type: 'archive' }) },
-  { id: 'archive_older', label: 'Archive, and go to the next one', group: 'Conversations', icon: 'archive', keys: [']'], silent: true, when: archivable, run: () => void act({ type: 'archive' }, currentTarget(), { go: 1 }) },
-  { id: 'archive_newer', label: 'Archive, and go to the previous one', group: 'Conversations', icon: 'archive', keys: ['['], silent: true, when: archivable, run: () => void act({ type: 'archive' }, currentTarget(), { go: -1 }) },
-  { id: 'remove', label: 'Remove from this view', group: 'Conversations', icon: 'close', keys: ['y'], when: () => target() && removal() !== null, run: () => { const a = removal(); if (a) void act(a); } },
-  { id: 'trash', label: 'Delete', group: 'Conversations', icon: 'trash', keys: ['#', 'Delete'], when: deletable, run: () => void act({ type: binned() ? 'delete_forever' : 'trash' }) },
-  { id: 'delete_forever', label: 'Delete forever', group: 'Conversations', icon: 'trash', keys: [], when: () => target() && binned(), run: doing({ type: 'delete_forever' }) },
-  { id: 'junk', label: 'Report spam', group: 'Conversations', icon: 'junk', keys: ['!'], when: () => target() && role() !== 'junk', run: doing({ type: 'junk' }) },
-  { id: 'not_junk', label: 'Not spam', group: 'Conversations', icon: 'restore', keys: [], when: () => target() && role() === 'junk', run: doing({ type: 'not_junk' }) },
-  { id: 'to_inbox', label: 'Move to Inbox', group: 'Conversations', icon: 'inbox', keys: [], when: () => target() && role() !== 'inbox', run: doing({ type: 'move_to_inbox' }) },
-  { id: 'snooze', label: 'Snooze', group: 'Conversations', icon: 'snooze', keys: ['b'], when: target, run: pick('snooze') },
-  { id: 'move', label: 'Move to…', group: 'Conversations', icon: 'move', keys: ['v'], when: target, run: pick('move') },
-  { id: 'label', label: 'Label…', group: 'Conversations', icon: 'label', keys: ['l'], when: target, run: pick('label') },
-  { id: 'star', label: 'Add or remove star', group: 'Conversations', icon: 'star', keys: ['s'], when: target, run: () => void act({ type: starred() ? 'unstar' : 'star' }, currentTarget(), { quiet: true }) },
-  { id: 'mark_read', label: 'Mark as read', group: 'Conversations', icon: 'read', keys: ['Shift+i'], when: target, run: doing({ type: 'mark_read' }, true) },
-  { id: 'mark_unread', label: 'Mark as unread', group: 'Conversations', icon: 'unread', keys: ['Shift+u'], when: target, run: doing({ type: 'mark_unread' }, true) },
-  { id: 'important', label: 'Mark as important', group: 'Conversations', icon: 'important', keys: ['+', '='], when: target, run: doing({ type: 'important' }, true) },
-  { id: 'not_important', label: 'Mark as not important', group: 'Conversations', icon: 'important', keys: ['-'], when: target, run: doing({ type: 'not_important' }, true) },
-  { id: 'mute', label: 'Mute', group: 'Conversations', icon: 'mute', keys: ['m'], when: target, run: doing({ type: 'mute' }) },
-  { id: 'undo', label: 'Undo the last action', group: 'Conversations', icon: 'undo', keys: ['z', 'Mod+z'], run: undoLast },
+  { id: 'archive', get label() { return t('action.archive'); }, group: 'Conversations', icon: 'archive', keys: ['e'], when: () => target() && role() !== 'archive', run: doing({ type: 'archive' }) },
+  { id: 'archive_older', get label() { return t('commands.archiveAndGoToTheNext'); }, group: 'Conversations', icon: 'archive', keys: [']'], silent: true, when: archivable, run: () => void act({ type: 'archive' }, currentTarget(), { go: 1 }) },
+  { id: 'archive_newer', get label() { return t('commands.archiveAndGoToThePrevious'); }, group: 'Conversations', icon: 'archive', keys: ['['], silent: true, when: archivable, run: () => void act({ type: 'archive' }, currentTarget(), { go: -1 }) },
+  { id: 'remove', get label() { return t('commands.removeFromThisView'); }, group: 'Conversations', icon: 'close', keys: ['y'], when: () => target() && removal() !== null, run: () => { const a = removal(); if (a) void act(a); } },
+  { id: 'trash', get label() { return t('common.delete'); }, group: 'Conversations', icon: 'trash', keys: ['#', 'Delete'], when: deletable, run: () => void act({ type: binned() ? 'delete_forever' : 'trash' }) },
+  { id: 'delete_forever', get label() { return t('action.deleteForever'); }, group: 'Conversations', icon: 'trash', keys: [], when: () => target() && binned(), run: doing({ type: 'delete_forever' }) },
+  { id: 'junk', get label() { return t('action.reportSpam'); }, group: 'Conversations', icon: 'junk', keys: ['!'], when: () => target() && role() !== 'junk', run: doing({ type: 'junk' }) },
+  { id: 'not_junk', get label() { return t('action.notSpam'); }, group: 'Conversations', icon: 'restore', keys: [], when: () => target() && role() === 'junk', run: doing({ type: 'not_junk' }) },
+  { id: 'to_inbox', get label() { return t('action.moveToInbox'); }, group: 'Conversations', icon: 'inbox', keys: [], when: () => target() && role() !== 'inbox', run: doing({ type: 'move_to_inbox' }) },
+  { id: 'snooze', get label() { return t('action.snooze'); }, group: 'Conversations', icon: 'snooze', keys: ['b'], when: target, run: pick('snooze') },
+  { id: 'move', get label() { return t('commands.moveTo'); }, group: 'Conversations', icon: 'move', keys: ['v'], when: target, run: pick('move') },
+  { id: 'label', get label() { return t('commands.label'); }, group: 'Conversations', icon: 'label', keys: ['l'], when: target, run: pick('label') },
+  { id: 'star', get label() { return t('commands.addOrRemoveStar'); }, group: 'Conversations', icon: 'star', keys: ['s'], when: target, run: () => void act({ type: starred() ? 'unstar' : 'star' }, currentTarget(), { quiet: true }) },
+  { id: 'mark_read', get label() { return t('action.markAsRead'); }, group: 'Conversations', icon: 'read', keys: ['Shift+i'], when: target, run: doing({ type: 'mark_read' }, true) },
+  { id: 'mark_unread', get label() { return t('action.markAsUnread'); }, group: 'Conversations', icon: 'unread', keys: ['Shift+u'], when: target, run: doing({ type: 'mark_unread' }, true) },
+  { id: 'important', get label() { return t('action.markAsImportant'); }, group: 'Conversations', icon: 'important', keys: ['+', '='], when: target, run: doing({ type: 'important' }, true) },
+  { id: 'not_important', get label() { return t('action.markAsNotImportant'); }, group: 'Conversations', icon: 'important', keys: ['-'], when: target, run: doing({ type: 'not_important' }, true) },
+  { id: 'mute', get label() { return t('action.mute'); }, group: 'Conversations', icon: 'mute', keys: ['m'], when: target, run: doing({ type: 'mute' }) },
+  { id: 'undo', get label() { return t('commands.undoTheLastAction'); }, group: 'Conversations', icon: 'undo', keys: ['z', 'Mod+z'], run: undoLast },
 
-  { id: 'next', label: 'Next conversation', group: 'Reading', icon: 'down', keys: ['j', 'ArrowDown'], silent: true, always: true, when: () => router.view !== null, run: () => step(1) },
-  { id: 'previous', label: 'Previous conversation', group: 'Reading', icon: 'up', keys: ['k', 'ArrowUp'], silent: true, always: true, when: () => router.view !== null, run: () => step(-1) },
-  { id: 'open', label: 'Open conversation', group: 'Reading', icon: 'read', keys: ['o', 'Enter'], silent: true, always: true, when: () => inList() && cursor.id !== null, run: open },
-  { id: 'back', label: 'Back to the list', group: 'Reading', icon: 'back', keys: ['u'], silent: true, when: () => router.thread !== null, run: () => router.openThread(null) },
-  { id: 'next_message', label: 'Next message', group: 'Reading', icon: 'down', keys: ['n'], silent: true, when: reading, run: () => conversation.handle?.step(1) },
-  { id: 'previous_message', label: 'Previous message', group: 'Reading', icon: 'up', keys: ['p'], silent: true, when: reading, run: () => conversation.handle?.step(-1) },
-  { id: 'expand', label: 'Expand all messages', group: 'Reading', icon: 'down', keys: [';'], when: reading, run: () => conversation.handle?.expand(true) },
-  { id: 'collapse', label: 'Collapse all messages', group: 'Reading', icon: 'up', keys: [':'], when: reading, run: () => conversation.handle?.expand(false) },
+  { id: 'next', get label() { return t('commands.nextConversation'); }, group: 'Reading', icon: 'down', keys: ['j', 'ArrowDown'], silent: true, always: true, when: () => router.view !== null, run: () => step(1) },
+  { id: 'previous', get label() { return t('commands.previousConversation'); }, group: 'Reading', icon: 'up', keys: ['k', 'ArrowUp'], silent: true, always: true, when: () => router.view !== null, run: () => step(-1) },
+  { id: 'open', get label() { return t('commands.openConversation'); }, group: 'Reading', icon: 'read', keys: ['o', 'Enter'], silent: true, always: true, when: () => inList() && cursor.id !== null, run: open },
+  { id: 'back', get label() { return t('commands.backToTheList'); }, group: 'Reading', icon: 'back', keys: ['u'], silent: true, when: () => router.thread !== null, run: () => router.openThread(null) },
+  { id: 'next_message', get label() { return t('commands.nextMessage'); }, group: 'Reading', icon: 'down', keys: ['n'], silent: true, when: reading, run: () => conversation.handle?.step(1) },
+  { id: 'previous_message', get label() { return t('commands.previousMessage'); }, group: 'Reading', icon: 'up', keys: ['p'], silent: true, when: reading, run: () => conversation.handle?.step(-1) },
+  { id: 'expand', get label() { return t('commands.expandAllMessages'); }, group: 'Reading', icon: 'down', keys: [';'], when: reading, run: () => conversation.handle?.expand(true) },
+  { id: 'collapse', get label() { return t('commands.collapseAllMessages'); }, group: 'Reading', icon: 'up', keys: [':'], when: reading, run: () => conversation.handle?.expand(false) },
 
-  { id: 'select', label: 'Select the conversation', group: 'Selecting', icon: 'check', keys: ['x'], silent: true, when: () => inList() && cursor.key !== null, run: () => { selection.anchor = cursor.index; selection.toggle(cursor.key!); } },
-  { id: 'select_all', label: 'Select all', group: 'Selecting', icon: 'check', keys: ['* a', 'Mod+a'], when: inList, run: select(() => true) },
-  { id: 'select_none', label: 'Select none', group: 'Selecting', icon: 'close', keys: ['* n'], when: () => inList() && selection.any, run: () => selection.clear() },
-  { id: 'select_read', label: 'Select read', group: 'Selecting', icon: 'read', keys: ['* r'], when: inList, run: select((r) => r.unread_count === 0) },
-  { id: 'select_unread', label: 'Select unread', group: 'Selecting', icon: 'unread', keys: ['* u'], when: inList, run: select((r) => r.unread_count > 0) },
-  { id: 'select_starred', label: 'Select starred', group: 'Selecting', icon: 'star', keys: ['* s'], when: inList, run: select((r) => r.starred) },
-  { id: 'select_unstarred', label: 'Select not starred', group: 'Selecting', icon: 'star', keys: ['* t'], when: inList, run: select((r) => !r.starred) },
+  { id: 'select', get label() { return t('commands.selectTheConversation'); }, group: 'Selecting', icon: 'check', keys: ['x'], silent: true, when: () => inList() && cursor.key !== null, run: () => { selection.anchor = cursor.index; selection.toggle(cursor.key!); } },
+  { id: 'select_all', get label() { return t('commands.selectAll'); }, group: 'Selecting', icon: 'check', keys: ['* a', 'Mod+a'], when: inList, run: select(() => true) },
+  { id: 'select_none', get label() { return t('commands.selectNone'); }, group: 'Selecting', icon: 'close', keys: ['* n'], when: () => inList() && selection.any, run: () => selection.clear() },
+  { id: 'select_read', get label() { return t('commands.selectRead'); }, group: 'Selecting', icon: 'read', keys: ['* r'], when: inList, run: select((r) => r.unread_count === 0) },
+  { id: 'select_unread', get label() { return t('commands.selectUnread'); }, group: 'Selecting', icon: 'unread', keys: ['* u'], when: inList, run: select((r) => r.unread_count > 0) },
+  { id: 'select_starred', get label() { return t('commands.selectStarred'); }, group: 'Selecting', icon: 'star', keys: ['* s'], when: inList, run: select((r) => r.starred) },
+  { id: 'select_unstarred', get label() { return t('commands.selectNotStarred'); }, group: 'Selecting', icon: 'star', keys: ['* t'], when: inList, run: select((r) => !r.starred) },
 
-  { id: 'go_inbox', label: 'Inbox', group: 'Go to', icon: 'inbox', keys: ['g i'], run: go(INBOX) },
-  { id: 'go_starred', label: 'Starred', group: 'Go to', icon: 'star', keys: ['g s'], run: go(place('starred')) },
-  { id: 'go_snoozed', label: 'Snoozed', group: 'Go to', icon: 'snooze', keys: ['g b'], run: go(place('snoozed')) },
-  { id: 'go_sent', label: 'Sent', group: 'Go to', icon: 'sent', keys: ['g t'], run: go(byRole('sent')) },
-  { id: 'go_drafts', label: 'Drafts', group: 'Go to', icon: 'drafts', keys: ['g d'], run: go(byRole('drafts')) },
-  { id: 'go_all', label: 'All mail', group: 'Go to', icon: 'all', keys: ['g a'], run: go(place('all')) },
-  { id: 'go_label', label: 'A label or folder', group: 'Go to', icon: 'label', keys: ['g l'], run: () => searchField.focus('label:') },
-  { id: 'go_scheduled', label: 'Scheduled', group: 'Go to', icon: 'scheduled', keys: [], run: go(place('scheduled')) },
-  { id: 'go_important', label: 'Important', group: 'Go to', icon: 'important', keys: [], run: go(byRole('important')) },
-  { id: 'go_junk', label: 'Spam', group: 'Go to', icon: 'junk', keys: [], run: go(byRole('junk')) },
-  { id: 'go_trash', label: 'Trash', group: 'Go to', icon: 'trash', keys: [], run: go(byRole('trash')) },
+  { id: 'go_calendar', get label() { return t('calendar.calendar'); }, group: 'Go to', icon: 'calendar', keys: ['g c'], run: () => router.openCalendar() },
+  { id: 'go_inbox', get label() { return t('mailbox.inbox'); }, group: 'Go to', icon: 'inbox', keys: ['g i'], run: go(INBOX) },
+  { id: 'go_starred', get label() { return t('mailbox.starred'); }, group: 'Go to', icon: 'star', keys: ['g s'], run: go(place('starred')) },
+  { id: 'go_snoozed', get label() { return t('mailbox.snoozed'); }, group: 'Go to', icon: 'snooze', keys: ['g b'], run: go(place('snoozed')) },
+  { id: 'go_sent', get label() { return t('mailbox.sent'); }, group: 'Go to', icon: 'sent', keys: ['g t'], run: go(byRole('sent')) },
+  { id: 'go_drafts', get label() { return t('mailbox.drafts'); }, group: 'Go to', icon: 'drafts', keys: ['g d'], run: go(byRole('drafts')) },
+  { id: 'go_all', get label() { return t('mailbox.allMail'); }, group: 'Go to', icon: 'all', keys: ['g a'], run: go(place('all')) },
+  { id: 'go_label', get label() { return t('commands.aLabelOrFolder'); }, group: 'Go to', icon: 'label', keys: ['g l'], run: () => searchField.focus('label:') },
+  { id: 'go_scheduled', get label() { return t('mailbox.scheduled'); }, group: 'Go to', icon: 'scheduled', keys: [], run: go(place('scheduled')) },
+  { id: 'go_important', get label() { return t('mailbox.important'); }, group: 'Go to', icon: 'important', keys: [], run: go(byRole('important')) },
+  { id: 'go_junk', get label() { return t('mailbox.spam'); }, group: 'Go to', icon: 'junk', keys: [], run: go(byRole('junk')) },
+  { id: 'go_trash', get label() { return t('mailbox.trash'); }, group: 'Go to', icon: 'trash', keys: [], run: go(byRole('trash')) },
 
-  { id: 'search', label: 'Search mail', group: 'App', icon: 'search', keys: ['/', 'Mod+f'], silent: true, always: true, run: () => searchField.focus() },
-  { id: 'palette', label: 'Command palette', group: 'App', icon: 'zap', keys: ['Mod+k', 'Mod+Shift+p'], silent: true, always: true, run: () => (floating.overlay = 'palette') },
-  { id: 'settings', label: 'Settings', group: 'App', icon: 'settings', keys: ['Mod+,'], always: true, run: () => router.settings() },
-  { id: 'add_account', label: 'Add an account', group: 'App', icon: 'adduser', keys: [], run: () => router.go({ page: 'add_account' }) },
-  { id: 'refresh', label: 'Check for new mail', group: 'App', icon: 'refresh', keys: ['Shift+n', 'F5'], run: () => attempt(list.sync()) },
-  { id: 'dark', label: 'Switch between light and dark', group: 'App', icon: 'moon', keys: [], run: () => attempt(app.save({ theme: app.dark ? 'light' : 'dark' })) },
-  { id: 'zoom_in', label: 'Show everything larger', group: 'App', icon: 'textsize', keys: ['Mod+Plus'], when: () => zoom.now !== null, run: () => zoom.step(1) },
-  { id: 'zoom_out', label: 'Show everything smaller', group: 'App', icon: 'textsize', keys: ['Mod+Minus'], when: () => zoom.now !== null, run: () => zoom.step(-1) },
-  { id: 'zoom_usual', label: 'Show everything in the usual size', group: 'App', icon: 'textsize', keys: ['Mod+0'], when: () => zoom.now !== null, run: () => zoom.step(0) },
-  { id: 'lock', label: 'Lock now', group: 'App', icon: 'lock', keys: ['Mod+l'], always: true, when: () => app.passphrase, run: () => attempt(app.lock()) },
-  { id: 'shortcuts', label: 'Keyboard shortcuts', group: 'App', icon: 'keyboard', keys: ['?'], always: true, run: () => (floating.overlay = 'shortcuts') },
-  { id: 'escape', label: 'Clear the selection, or go back', group: 'App', icon: 'close', keys: ['Escape'], silent: true, always: true, run: escape },
+  { id: 'search', get label() { return t('commands.searchMail'); }, group: 'App', icon: 'search', keys: ['/', 'Mod+f'], silent: true, always: true, run: () => searchField.focus() },
+  { id: 'palette', get label() { return t('commands.commandPalette'); }, group: 'App', icon: 'zap', keys: ['Mod+k', 'Mod+Shift+p'], silent: true, always: true, run: () => (floating.overlay = 'palette') },
+  { id: 'settings', get label() { return t('common.settings'); }, group: 'App', icon: 'settings', keys: ['Mod+,'], always: true, run: () => router.settings() },
+  { id: 'add_account', get label() { return t('commands.addAnAccount'); }, group: 'App', icon: 'adduser', keys: [], run: () => router.go({ page: 'add_account' }) },
+  { id: 'refresh', get label() { return t('commands.checkForNewMail'); }, group: 'App', icon: 'refresh', keys: ['Shift+n', 'F5'], run: () => attempt(list.sync()) },
+  { id: 'dark', get label() { return t('commands.switchBetweenLightAndDark'); }, group: 'App', icon: 'moon', keys: [], run: () => attempt(app.save({ theme: app.dark ? 'light' : 'dark' })) },
+  { id: 'zoom_in', get label() { return t('commands.showEverythingLarger'); }, group: 'App', icon: 'textsize', keys: ['Mod+Plus'], when: () => zoom.now !== null, run: () => zoom.step(1) },
+  { id: 'zoom_out', get label() { return t('commands.showEverythingSmaller'); }, group: 'App', icon: 'textsize', keys: ['Mod+Minus'], when: () => zoom.now !== null, run: () => zoom.step(-1) },
+  { id: 'zoom_usual', get label() { return t('commands.showEverythingInTheUsualSize'); }, group: 'App', icon: 'textsize', keys: ['Mod+0'], when: () => zoom.now !== null, run: () => zoom.step(0) },
+  { id: 'lock', get label() { return t('action.lockNow'); }, group: 'App', icon: 'lock', keys: ['Mod+l'], always: true, when: () => app.passphrase, run: () => attempt(app.lock()) },
+  { id: 'shortcuts', get label() { return t('action.keyboardShortcuts'); }, group: 'App', icon: 'keyboard', keys: ['?'], always: true, run: () => (floating.overlay = 'shortcuts') },
+  { id: 'escape', get label() { return t('commands.clearTheSelectionOrGoBack'); }, group: 'App', icon: 'close', keys: ['Escape'], silent: true, always: true, run: escape },
 ];
 
 function starred(): boolean {

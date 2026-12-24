@@ -1,9 +1,11 @@
 // What the whole UI shares: accounts, mailboxes, settings, connection state.
+import { engine } from '$lib/i18n/engine';
 import {
   connect, rpc, shell, startAnew, RpcError,
   type Account, type AppEvent, type Bootstrap, type ComposeFrom, type Mailbox, type MailboxRole, type OutboxItem,
   type Platform, type Settings, type StoreState, type SyncStatus, type TabCount, type Template,
 } from '$lib/ipc/client';
+import { language } from '$lib/i18n/i18n.svelte';
 import { isDamage } from '$lib/util/syncline';
 import { prefs } from './prefs.svelte';
 import { zoom } from './zoom.svelte';
@@ -49,7 +51,7 @@ class AppState {
       void zoom.learn();
       await this.reload();
     } catch (e) {
-      this.failure = RpcError.from(e).message;
+      this.failure = engine(RpcError.from(e).message);
       this.phase = 'failed';
     }
   }
@@ -220,6 +222,8 @@ class AppState {
   #applySettings(): void {
     this.settings = Object.assign({}, this.#stored, ...this.#changes);
     this.#applyLook();
+    // While it is locked, nobody can say what was chosen. What it was the last time goes on.
+    if (this.phase === 'open' && this.settings.language !== undefined) void language.use(this.settings.language);
   }
 
   #applyLook(): void {

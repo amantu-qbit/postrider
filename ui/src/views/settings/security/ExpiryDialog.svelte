@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // How long one of the user's own keys is good. It can be extended at any time, also when it is over already.
   import FormDialog from '$lib/components/form/FormDialog.svelte';
   import SelectField from '$lib/components/form/SelectField.svelte';
@@ -13,11 +14,11 @@
   const until = $derived(days ? Math.floor(Date.now() / 1000) + days * 86_400 : null);
 </script>
 
-<FormDialog title="How long is this key good?" confirm="Save" dirty={days !== first} disabled={until === null && k.expires === null} {onclose}
+<FormDialog title={t('security.howLongIsThisKeyGood')} confirm={t('common.save')} dirty={days !== first} disabled={until === null && k.expires === null} {onclose}
   onsubmit={async () => onchange(await rpc('keys.set_expiry', { fingerprint: k.fingerprint, expires: until }))}>
-  <p>{k.expires === null ? 'So far it has no end.' : k.expires * 1000 < Date.now() ? `It was good until ${day(k.expires)}.` : `So far it is good until ${day(k.expires)}.`}</p>
-  <SelectField label="From today on" value={days} options={LASTING} hint={until === null ? null : `Until ${day(until)}. After that nobody can encrypt mail to you with it, but you can extend it again.`} onchange={(v) => (days = v)} />
-  <p>Others learn of it with the next mail that you send them.</p>
+  <p>{k.expires === null ? t('security.soFarItHasNoEnd') : k.expires * 1000 < Date.now() ? t('security.itWasGoodUntilDate', { date: day(k.expires) }) : t('security.soFarItIsGoodUntil', { date: day(k.expires) })}</p>
+  <SelectField label={t('security.fromTodayOn')} value={days} options={LASTING} hint={until === null ? null : t('security.untilDateAfterThatNobodyCan', { date: day(until) })} onchange={(v) => (days = v)} />
+  <p>{t('security.othersLearnOfItWithThe')}</p>
 </FormDialog>
 
 <style>

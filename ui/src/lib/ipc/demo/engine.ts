@@ -1,5 +1,6 @@
 // A small in-memory stand-in for the engine. It follows the same rules as the real one closely
 // enough to develop and test the interface, and to try it without an account.
+import { createCalendar, type DemoCalendar } from './calendar';
 import type {
   Account, AccountConfig, Action, ActionRes, Address, ApiError, AppEvent, Attachment, BodyLink, Bootstrap, Category, CertificateProblem, Contact, ContactKind, Coverage, CryptoScheme, Draft, DraftAttachment, Key, Mailbox,
   MailboxRole, Message, Methods, NotifyKind, OAuthClient, OAuthProviderInfo, OutboxItem, Rule, Security, SenderEntry, ServerConfig, Settings, StoreState, SyncStatus, TabCount, Target, Template, ThreadDetail, ThreadRow, Vacation, View,
@@ -17,6 +18,8 @@ export type Handlers = { [M in keyof Methods]: (req: Methods[M]['req']) => Metho
 type Delivery = 'sent' | 'waiting' | 'failed' | 'uncertain' | 'rejected';
 /** What a server or another device would do. `window.demo` in the demo build, for tests by hand and by script. */
 export interface Puppets {
+  /** An event was changed in two places, a server does not answer, a reminder was clicked. */
+  calendar: Pick<DemoCalendar, 'conflict' | 'trouble' | 'remind'>;
   /** What happens to the next messages when their time comes. */
   delivery(...results: Delivery[]): void;
   /** A draft is edited, or with `null` deleted, on another device. */
@@ -80,7 +83,8 @@ export const defaults: Settings = {
   load_remote_images: 'ask', notifications: 'primary', notification_content: true, notification_sound: false, quiet_from: 0,
   quiet_until: 0, keyboard_shortcuts: true, after_archive: 'list', default_reply_all: false, mark_read_after: 0, offline_days: 90,
   close_to_tray: true, launch_at_login: false, auto_lock_minutes: 0, while_locked: 'keep_working', default_account: null, compose_plain_text: false,
-  send_read_receipts: 'ask', attachment_reminder: true, proxy: null, oauth_clients: [], key_lookup: true, onboarding_done: true, recent_emoji: [],
+  send_read_receipts: 'ask', attachment_reminder: true, proxy: null, oauth_clients: [], key_lookup: true, onboarding_done: true, recent_emoji: [], language: '',
+  week_start: 'system', event_reminders: true, default_reminder: 10,
 };
 /** What a new account gets, unless another one has it already. */
 const COLORS = ['#2f7d5b', '#1f8a8a', '#3a6fb0', '#6a5acd', '#8e4fb0', '#b4507a', '#b8443c', '#a8621b', '#8f7a14', '#5d7d2a', '#5a6b7a', '#7a5c4f'];
@@ -110,7 +114,7 @@ function short(name: string | null, email: string): string {
 const fail = (kind: ApiError['kind'], message: string, more: Partial<ApiError> = {}): never => { throw { kind, message, ...more } satisfies ApiError; };
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function createEngine(emit: (e: AppEvent) => void, options: { empty?: boolean; full?: boolean; odd?: boolean; live?: boolean; store?: StoreState } = {}): { handlers: Handlers; puppets: Puppets } {
+export function createEngine(emit: (e: AppEvent) => void, options: { empty?: boolean; full?: boolean; odd?: boolean; live?: boolean; store?: StoreState; language?: string } = {}): { handlers: Handlers; puppets: Puppets } {
   let seq = 1000;
   const id = () => ++seq;
   let settings: Settings;
@@ -159,7 +163,7 @@ export function createEngine(emit: (e: AppEvent) => void, options: { empty?: boo
   function reset(): void {
     for (const p of outbox.values()) clearTimeout(p.timer);
     for (const m of [threads, messages, drafts, files, outbox, undo, vacation, senders, status]) m.clear();
-    settings = { ...defaults, onboarding_done: false };
+    settings = { ...defaults, onboarding_done: false, language: options.language ?? '' };
     [mailboxes, accounts, recent, templates, rules, contacts, keys] = [[], [], [], [], [], [], []];
   }
 
@@ -698,11 +702,20 @@ export function createEngine(emit: (e: AppEvent) => void, options: { empty?: boo
     if (!i) return null;
     const start = Math.ceil((now() + i.inHours * HOUR) / HOUR) * HOUR;
     const own = answers.get(m.id) ?? null;
-    return { ...i, method: i.method ?? 'REQUEST', uid: i.uid ?? `demo-${m.id}`, part: '9', start, end: start + i.hours * HOUR, my_response: own, attendees: i.attendees.map((a) => (a.address.name === ME.name ? { ...a, response: own } : a)) };
+    const uid = i.uid ?? `demo-${m.id}`;
+    return { ...i, in_calendar: calendar.placeOf(uid), method: i.method ?? 'REQUEST', uid, part: '9', start, end: start + i.hours * HOUR, my_response: own, attendees: i.attendees.map((a) => (a.address.name === ME.name ? { ...a, response: own } : a)) };
   }
 
+  function browse(): { flow: string; auth_url: string } {
+    const flow = `demo-${id()}`;
+    flows.set(flow, setTimeout(() => { flows.delete(flow); emit({ type: 'oauth', flow, error: null }); }, 3000));
+    return { flow, auth_url: 'https://accounts.example/authorize?client_id=demo' };
+  }
+  const calendar = createCalendar({ emit, accounts: () => accounts, fail, browse });
+
   reset();
-  if (!options.empty) { settings = { ...defaults }; seed(null); }
+  if (!options.empty) { settings = { ...defaults, language: options.language ?? '' }; seed(null); }
+  calendar.fill();
   counts();
   if (options.live && !options.empty) {
     setTimeout(() => {
@@ -958,9 +971,7 @@ export function createEngine(emit: (e: AppEvent) => void, options: { empty?: boo
       const provider = config.sign_in.type === 'oauth' ? config.sign_in.provider : fail('invalid', 'This account signs in with a password.');
       const client = provider.type === 'custom' ? settings.oauth_clients.find((c) => c.provider.type === 'custom' && c.provider.issuer === provider.issuer) : oauthProviders(settings.oauth_clients).find((p) => p.provider.type === provider.type)?.available;
       if (!client) fail('invalid', 'This provider wants a client ID, and there is none in the settings');
-      const flow = `demo-${id()}`;
-      flows.set(flow, setTimeout(() => { flows.delete(flow); emit({ type: 'oauth', flow, error: null }); }, 3000));
-      return { flow, auth_url: 'https://accounts.example/authorize?client_id=demo' };
+      return browse();
     },
     'accounts.oauth_cancel': ({ flow }) => { clearTimeout(flows.get(flow)); flows.delete(flow); return {}; },
     'accounts.trust_certificate': ({ host, port, sha256, trusted: yes }) => {
@@ -1115,12 +1126,15 @@ export function createEngine(emit: (e: AppEvent) => void, options: { empty?: boo
     },
     'messages.export': () => ({ paths: ['Downloads/message.eml'] }),
     'messages.unsubscribe': () => ({ done: true, open_url: null }),
-    'messages.respond_invite': ({ message_id, response }) => {
+    ...calendar.handlers,
+    'messages.respond_invite': ({ message_id, response, calendar_id }) => {
       const m = message(message_id);
       if (secret(m)) fail('unsupported', 'This invitation is encrypted, and Postrider cannot encrypt the answer yet. Please write to the organizer yourself.');
       answers.set(message_id, response);
+      const i = invite(m);
+      if (i?.uid) calendar.answered({ ...i, uid: i.uid, end: i.end ?? i.start }, response, calendar_id);
       changed([m.thread]);
-      return {};
+      return { in_calendar: i ? calendar.placeOf(i.uid) : null };
     },
     'messages.send_receipt': ({ message_id }) => { told.add(message_id); changed([message(message_id).thread]); return {}; },
     'attachments.open': ({ message_id, part, confirmed }) => {
@@ -1414,6 +1428,7 @@ export function createEngine(emit: (e: AppEvent) => void, options: { empty?: boo
 
   const named = (subject: string) => [...threads.values()].find((t) => t.subject === subject);
   const puppets: Puppets = {
+    calendar,
     delivery: (...results) => void deliveries.push(...results),
     draftElsewhere(draft_id, change) {
       const d = drafts.get(draft_id);

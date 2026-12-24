@@ -1,7 +1,9 @@
 // From "Send" to "Sent": what is checked before, how long it can be taken back, and what is said about
 // it later.
+import { engine } from '$lib/i18n/engine';
+import { t } from '$lib/i18n/i18n.svelte';
 import { rpc, RpcError, type OutboxItem, type SendReq, type SendRes } from '$lib/ipc/client';
-import { fullDate } from '$lib/util/format';
+import { fullDate, sentences } from '$lib/util/format';
 import { mentionsAttachment, ownWords } from '$lib/util/mentions';
 import { usedPictures } from '$lib/util/pictures';
 import { objection } from '$lib/util/recipients';
@@ -38,14 +40,14 @@ function complain(entry: OpenDraft, complaint: Complaint): false {
 function addressed(entry: OpenDraft): boolean {
   const { to, cc, bcc } = entry.draft;
   const everyone = [...to, ...cc, ...bcc];
-  if (everyone.length === 0) return complain(entry, { at: 'recipients', text: 'Add at least one recipient.' });
+  if (everyone.length === 0) return complain(entry, { at: 'recipients', text: t('compose.addAtLeastOneRecipient') });
   const wrong = everyone.map((a) => objection(a.email)).find((o) => o !== null);
   if (wrong) return complain(entry, { at: 'recipients', text: wrong });
-  return entry.identity !== undefined || complain(entry, { at: 'send', text: 'The account of this message is not here any more. Choose another sender.' });
+  return entry.identity !== undefined || complain(entry, { at: 'send', text: t('compose.theAccountOfThisMessageIs') });
 }
 /** What the user may have forgotten. */
 async function complete(entry: OpenDraft): Promise<boolean> {
-  if (entry.draft.subject.trim() === '' && !(await dialogs.confirm({ title: 'Send without a subject?', text: 'Messages without a subject are easily overlooked, or taken for spam.', confirm: 'Send without subject', cancel: 'Back' }))) {
+  if (entry.draft.subject.trim() === '' && !(await dialogs.confirm({ title: t('compose.sendWithoutASubject'), text: t('compose.messagesWithoutASubjectAreEasily'), confirm: t('compose.sendWithoutSubject'), cancel: t('common.back') }))) {
     entry.shown.subject = true;
     entry.focusOn = 'subject';
     composers.bring(entry);
@@ -53,7 +55,7 @@ async function complete(entry: OpenDraft): Promise<boolean> {
   }
   const { html } = entry.read();
   if (app.settings.attachment_reminder && entry.files.listed.length === 0 && entry.files.uploads.length === 0 && mentionsAttachment(ownWords(html)) && usedPictures(ownText(html)).size === 0) {
-    if (!(await dialogs.confirm({ title: 'Did you forget the file?', text: 'Your message speaks of an attachment, but nothing is attached.', confirm: 'Send without file', cancel: 'Back' }))) { composers.bring(entry); return false; }
+    if (!(await dialogs.confirm({ title: t('compose.didYouForgetTheFile'), text: t('compose.yourMessageSpeaksOfAnAttachment'), confirm: t('compose.sendWithoutFile'), cancel: t('common.back') }))) { composers.bring(entry); return false; }
   }
   return true;
 }
@@ -66,7 +68,7 @@ async function protectedAsPromised(entry: OpenDraft): Promise<boolean> {
 }
 /** Files that came encrypted do not go out readable by oversight. */
 async function readable(entry: OpenDraft): Promise<boolean> {
-  if (entry.protection.revealing === null || (await entry.protection.reveal({ confirm: 'Send unencrypted', cancel: 'Back' }))) return true;
+  if (entry.protection.revealing === null || (await entry.protection.reveal({ confirm: t('compose.sendUnencrypted'), cancel: t('common.back') }))) return true;
   composers.bring(entry);
   return false;
 }
@@ -112,9 +114,9 @@ async function handOver(entry: OpenDraft, departure: Undoable, { at = null, arch
       if (!addressed(entry) || !(await protectedAsPromised(entry)) || !(await readable(entry))) return;
     }
     // The engine sends what it has, whether it can be seen here or not.
-    if (!out || !(await entry.files.tidy())) return void complain(entry, { at: 'files', text: 'Not sent. A file you removed could not be taken out of the message.' });
+    if (!out || !(await entry.files.tidy())) return void complain(entry, { at: 'files', text: t('compose.notSentAFileYouRemoved') });
     const draft = await entry.finish();
-    if (!draft && entry.failure) return void complain(entry, { at: 'send', text: 'Not sent. A message has to be saved before it goes out.' });
+    if (!draft && entry.failure) return void complain(entry, { at: 'send', text: t('compose.notSentAMessageHasTo') });
     if (!draft) return composers.bring(entry);
     if (departure.calledOff) {
       entry.resume();
@@ -139,12 +141,12 @@ async function handOver(entry: OpenDraft, departure: Undoable, { at = null, arch
     if (error.kind === 'conflict') return composers.bring(entry);
     if (error.kind === 'crypto') {
       // The engine may know something about the keys that was not known here, and then there is a way out of it.
-      entry.protection.refuse(error.message);
+      entry.protection.refuse(engine(error.message));
       entry.protection.refresh('keys');
       await entry.protection.look();
       if (entry.protection.objection) return void complain(entry, { at: 'keys' });
     }
-    complain(entry, { at: 'send', text: `Not sent. ${sentence(error.message)}`, detail: error.detail, kind: error.kind });
+    complain(entry, { at: 'send', text: t('compose.notSentWhy', { why: sentence(error.message) }), detail: error.detail, kind: error.kind });
   } finally {
     if (entry.departure === departure) entry.sending = false;
     if (handing === 0) catchUp();
@@ -162,13 +164,13 @@ function catchUp(): void {
 }
 
 function announce(outbox_id: number, until: number, at: number | null, undoable: boolean): number {
-  if (!undoable) return toasts.show('Sending', { seconds: 30 });
-  const action = { label: 'Undo', run: () => void takeBack(outbox_id) };
-  if (at !== null) return toasts.show(`Will be sent on ${fullDate(at)}`, { action, seconds: 10 });
+  if (!undoable) return toasts.show(t('compose.sending2'), { seconds: 30 });
+  const action = { label: t('common.undo'), run: () => void takeBack(outbox_id) };
+  if (at !== null) return toasts.show(t('compose.willBeSentOnDate', { date: fullDate(at) }), { action, seconds: 10 });
   // The engine counts in whole seconds and gives away the first one. Nobody has asked for eleven.
   const promised = Date.now() + app.settings.undo_send_secs * 1000;
   // The engine says when it is on its way. The toast waits a little longer than that.
-  return toasts.show('Sending', { action, until: Math.min(until, promised), seconds: (until - Date.now()) / 1000 + 5 });
+  return toasts.show(t('compose.sending2'), { action, until: Math.min(until, promised), seconds: (until - Date.now()) / 1000 + 5 });
 }
 
 /** Messages on their way back. Whoever clicks and presses the key means the same one. */
@@ -206,14 +208,14 @@ export async function takeBack(outbox_id: number): Promise<void> {
 
 /** The problem in one line. The conversation says the rest, so here it matters which message it is. */
 function headline(o: OutboxItem): string {
-  const it = o.subject.trim() ? `“${o.subject.trim()}”` : 'A message';
-  const why = o.error ? ` ${sentence(o.error.message)}` : '';
+  const it = o.subject.trim() ? t('compose.subject', { subject: o.subject.trim() }) : t('compose.aMessage');
+  const why = o.error && sentence(o.error.message);
   switch (o.state) {
-    case 'waiting': return offline(o) ? `${it} goes out as soon as there is a connection.` : `${it} is not sent yet.${why}`;
+    case 'waiting': return offline(o) ? t('compose.messageGoesOutAsSoonAs', { message: it }) : sentences(t('compose.messageIsNotSentYet', { message: it }), why);
     // The engine says in its message what stands here already.
-    case 'uncertain': return `${it} may not have been sent. The connection broke before the server confirmed it.`;
-    case 'sent': return `${it} was not delivered to ${o.rejected.map((r) => r.email).join(', ')}.`;
-    default: return `${it} was not sent.${why}`;
+    case 'uncertain': return t('compose.messageMayNotHaveBeenSent', { message: it });
+    case 'sent': return t('compose.messageWasNotDeliveredToNames', { message: it, names: o.rejected.map((r) => r.email).join(', ') });
+    default: return sentences(t('compose.messageWasNotSent', { message: it }), why);
   }
 }
 /**
@@ -239,7 +241,7 @@ function follow(item: OutboxItem): void {
       if (item.error === null) before.asked = true;
       if (item.error === null || !before.asked) return;
     }
-    const options = { error: wrong.tone === 'danger', seconds: item.state === 'waiting' ? 8 : 0, action: { label: 'Open', run: () => router.openThread(item.thread_id) } };
+    const options = { error: wrong.tone === 'danger', seconds: item.state === 'waiting' ? 8 : 0, action: { label: t('common.open'), run: () => router.openThread(item.thread_id) } };
     const old = was ?? before;
     const toast = old ? toasts.replace(old.toast, headline(item), options) : toasts.show(headline(item), options);
     told.set(item.id, { state: item.state, toast });

@@ -1,6 +1,6 @@
 // Signing in through the browser: the engine opens the page of the provider, and an event says when the
 // user is done there. Used when an account is added, and when one changes or has to sign in again.
-import { rpc, RpcError, type AccountConfig, type ApiError, type AppEvent, type OAuthClient, type OAuthProvider } from '$lib/ipc/client';
+import { rpc, RpcError, type AccountConfig, type ApiError, type AppEvent, type OAuthClient, type OAuthProvider, type OAuthStartRes } from '$lib/ipc/client';
 import { put } from '$lib/util/clients';
 import { sameProvider } from '$lib/util/provider';
 import { app } from './app.svelte';
@@ -42,7 +42,14 @@ export class BrowserSignIn {
   }
 
   /** Resolves with the flow for `accounts.add` or `accounts.update`. Rejects as `cancelled` after `cancel()`. */
-  async start(email: string, config: AccountConfig): Promise<string> {
+  start(email: string, config: AccountConfig): Promise<string> {
+    return this.#open(() => this.#engine.call('accounts.oauth_start', { email, config }));
+  }
+  /** The same for the calendars of an account, which have a sign-in of their own. */
+  startCalendars(account_id: number): Promise<string> {
+    return this.#open(() => this.#engine.call('calendars.oauth_start', { account_id }));
+  }
+  async #open(ask: () => Promise<OAuthStartRes>): Promise<string> {
     this.cancel();
     this.opened = false;
     const run = ++this.#run;
@@ -54,7 +61,7 @@ export class BrowserSignIn {
       else answers.set(e.flow, e.error);
     });
     try {
-      const { flow, auth_url } = await this.#engine.call('accounts.oauth_start', { email, config });
+      const { flow, auth_url } = await ask();
       if (run !== this.#run) {
         this.#drop(flow);
         throw cancelled();

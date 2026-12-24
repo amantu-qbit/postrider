@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
   // Fields that are saved together. What went wrong and the buttons are below them.
   import { RpcError } from '$lib/ipc/client';
   import { toasts } from '$lib/state/ui.svelte';
@@ -46,7 +48,7 @@
       done = (await onsubmit()) !== false;
     } catch (x) {
       error = RpcError.from(x);
-      if (gone) toasts.error({ ...error, message: `“${name}” did not work. ${error.message}` });
+      if (gone) toasts.error({ ...error, message: t('app.nameDidNotWorkMessage', { name, message: engine(error.message) }) });
     }
     if (gone) return;
     busy = false;
@@ -67,9 +69,9 @@
   <Failure {error} />
   <div class="buttons">
     {#if extra}<span class="extra">{@render extra()}</span>{/if}
-    <button type="button" class="btn quiet" onclick={oncancel}>Cancel</button>
+    <button type="button" class="btn quiet" onclick={oncancel}>{t('common.cancel')}</button>
     <!-- Not with the second half of a double click: by then the button may mean something else. -->
-    <button type="submit" class={['btn primary', { danger }]} {disabled} aria-busy={busy} onclick={(e) => { if (e.detail > 1) e.preventDefault(); }}>{busy ? 'One moment…' : confirm}</button>
+    <button type="submit" class={['btn primary', { danger }]} {disabled} aria-busy={busy} onclick={(e) => { if (e.detail > 1) e.preventDefault(); }}>{busy ? t('common.oneMoment') : confirm}</button>
   </div>
 </form>
 
@@ -78,5 +80,5 @@
   fieldset { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
   form > :global(.notice) { margin: 0; }
   .buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-  .extra { margin-right: auto; }
+  .extra { margin-inline-end: auto; }
 </style>

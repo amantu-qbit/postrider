@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Moving to a folder or a tab of the inbox, and putting labels on. The two differ in what a click does.
   import type { Category, Mailbox, Target } from '$lib/ipc/client';
   import { act, labelsOf, placesOf, threadsOf } from '$lib/state/actions.svelte';
@@ -69,7 +70,7 @@
   const other = $derived(typed === '' ? undefined : app.mailboxes.find((m) => m.account_id === account && nameOf(m).toLowerCase() === typed
     && (m.parent_id === null || app.mailboxById.get(m.parent_id)?.role === 'inbox') && !options.includes(m)));
   const canCreate = $derived(account !== null && typed !== '' && !other && !options.some((o) => nameOf(o).toLowerCase() === typed));
-  const why = (m: Mailbox): string => kind === 'move' && placesOf(m.account_id, true).includes(m) ? `Already in “${nameOf(m)}”.` : `“${nameOf(m)}” cannot be chosen here.`;
+  const why = (m: Mailbox): string => kind === 'move' && placesOf(m.account_id, true).includes(m) ? t('labels.alreadyInName', { name: nameOf(m) }) : t('labels.nameCannotBeChosenHere', { name: nameOf(m) });
 
   function choose(id: number): void {
     if (kind === 'move') {
@@ -113,20 +114,22 @@
 </script>
 
 {#if account === null}
-  <p>{affected.length === 0 ? 'These conversations are not loaded yet.' : `The selection is from ${accounts.length} accounts. ${kind === 'move' ? 'Folders' : 'Labels'} belong to one account, so select conversations from a single one.`}</p>
+  <p>{affected.length === 0 ? t('labels.theseConversationsAreNotLoadedYet') : kind === 'move'
+    ? t('labels.theSelectionIsFromCountAccounts', { count: accounts.length })
+    : t('labels.theSelectionIsFromCountAccounts2', { count: accounts.length })}</p>
 {/if}
 {#if account !== null || sortable}
   <div class="find">
     <Icon name="search" size={16} />
-    <input bind:value={filter} data-autofocus placeholder={kind === 'move' ? 'Move to' : 'Label as'} aria-label={kind === 'move' ? 'Find a folder' : 'Find a label'} autocomplete="off" spellcheck="false" oninput={() => (at = 0)} {onkeydown} />
+    <input bind:value={filter} data-autofocus placeholder={kind === 'move' ? t('action.moveTo') : t('labels.labelAs')} aria-label={kind === 'move' ? t('labels.findAFolder') : t('labels.findALabel')} autocomplete="off" spellcheck="false" oninput={() => (at = 0)} {onkeydown} />
   </div>
-  <div class="options scroll" role="listbox" aria-label={kind === 'move' ? 'Folders' : 'Labels'} aria-multiselectable={kind === 'label'}>
+  <div class="options scroll" role="listbox" aria-label={kind === 'move' ? t('labels.folders') : t('action.labels')} aria-multiselectable={kind === 'label'}>
     {#each options as o, i (o.id)}
       {const s = $derived(ticked(o.id))}
       <button type="button" role="option" aria-selected={kind === 'label' ? s === 'all' : i === at} aria-checked={kind === 'move' ? undefined : s === 'some' ? 'mixed' : s === 'all'} class={{ at: i === at }} tabindex="-1" onpointermove={() => (at = i)} onclick={() => choose(o.id)}>
         {#if kind === 'label'}<span class={['tick', s]}>{#if s === 'all'}<Icon name="check" size={13} />{:else if s === 'some'}<Icon name="minus" size={13} />{/if}</span>
         {:else}<span style="color:{o.color ?? 'var(--text-3)'}"><Icon name={o.role ? roleIcons[o.role] : o.kind} size={17} /></span>{/if}
-        <span class="name ellipsis">{nameOf(o)}{#if !o.role && o.parent_id !== null}{' '}<small>in {pathOf(o).split(' / ').slice(0, -1).join(' / ')}</small>{/if}{#if o.hidden}{' '}<small>not in the sidebar</small>{/if}</span>
+        <span class="name ellipsis">{nameOf(o)}{#if !o.role && o.parent_id !== null}{' '}<small>{t('labels.inName', { name: pathOf(o).split(' / ').slice(0, -1).join(' / ') })}</small>{/if}{#if o.hidden}{' '}<small>{t('labels.notInTheSidebar')}</small>{/if}</span>
         {#if kind === 'label'}<span class="dot" style="background:{o.color ?? 'var(--text-3)'}"></span>{/if}
       </button>
     {/each}
@@ -134,15 +137,15 @@
       {const n = $derived(options.length + i)}
       <button type="button" role="option" aria-selected={n === at} class={{ at: n === at }} tabindex="-1" onpointermove={() => (at = n)} onclick={() => sort(c.id)}>
         <span style="color:var(--text-3)"><Icon name={c.icon} size={17} /></span>
-        <span class="name ellipsis">{c.label} <small>tab of the inbox</small></span>
+        <span class="name ellipsis">{c.label} <small>{t('labels.tabOfTheInbox')}</small></span>
       </button>
     {/each}
     {#if account !== null && options.length + tabs.length === 0 && !canCreate}
-      <p>{other ? why(other) : kind === 'label' ? 'No labels yet. Type a name to create one.' : 'No folders yet. Type a name to create one.'}</p>
+      <p>{other ? why(other) : kind === 'label' ? t('labels.noLabelsYetTypeAName') : t('labels.noFoldersYetTypeAName')}</p>
     {/if}
     {#if canCreate}
       {const n = $derived(options.length + tabs.length)}
-      <button type="button" class={['new', { at: at === n }]} tabindex="-1" onpointermove={() => (at = n)} onclick={create}><Icon name="plus" size={17} /><span class="name ellipsis">Create “{filter.trim()}”</span></button>
+      <button type="button" class={['new', { at: at === n }]} tabindex="-1" onpointermove={() => (at = n)} onclick={create}><Icon name="plus" size={17} /><span class="name ellipsis">{t('labels.createFilter', { filter: filter.trim() })}</span></button>
     {/if}
   </div>
 {/if}
@@ -153,7 +156,7 @@
   input { flex: 1; min-width: 0; height: 38px; border: 0; background: none; color: var(--text); }
   input:focus-visible { outline: none; }
   .options { width: 280px; max-height: 320px; }
-  button { display: flex; align-items: center; gap: 12px; width: 100%; height: 34px; padding: 0 12px; border-radius: 7px; text-align: left; }
+  button { display: flex; align-items: center; gap: 12px; width: 100%; height: 34px; padding: 0 12px; border-radius: 7px; text-align: start; }
   .at { background: var(--hover); }
   .name { flex: 1; }
   small { font-size: 12px; color: var(--text-3); }

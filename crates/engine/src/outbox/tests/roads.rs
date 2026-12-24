@@ -252,9 +252,16 @@ fn a_server_that_names_a_time_is_not_disturbed_before() {
         let mut d = Day::begin().await;
         let mut e = Error::new(ErrorKind::RateLimited, "Too much today");
         e.retry_after = Some(20 * MINUTE);
-        let now = d.now();
-        assert_eq!(d.roads.failed(&d.one, M1, &e, now), Next::WhenOpen);
-        d.roads.rests(d.one.id, M1, e.kind);
+        for n in 1..=3 {
+            // It may mean the recipient, so others may try, but not all of them.
+            assert!(d.roads.closed(d.one.id).is_none());
+            let next = d.roads.failed(&d.one, OutboxId(n), &e, d.now());
+            let Next::After(wait) = next else {
+                panic!("{next:?}")
+            };
+            assert!(wait >= 20 * MINUTE);
+        }
+        d.roads.rests(d.one.id, OutboxId(4), e.kind);
         assert!(d.next_question() >= 20.0);
         // Nor does one keep us silent for as long as it likes.
         e.retry_after = Some(Duration::from_secs(u64::MAX));

@@ -35,6 +35,6 @@ test('no command appears twice', () => {
 });
 test('by the name of a key', () => {
   expect(search('ctrl').others).toEqual(expect.arrayContaining(['undo', 'select_all', 'search', 'palette', 'settings']));
-  expect(search('arrow').others).toEqual(['next', 'previous']);
+  expect(search('arrow').others).toEqual(['calendar_next', 'calendar_previous', 'next', 'previous']);
   expect(search('shift').others).toEqual(expect.arrayContaining(['mark_read', 'mark_unread', 'refresh']));
 });

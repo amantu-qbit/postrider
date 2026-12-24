@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
   // The private part of a key in a file, protected by a passphrase of its own.
   import Failure from '$lib/components/form/Failure.svelte';
   import Modal from '$lib/components/form/Modal.svelte';
@@ -22,26 +24,26 @@
   async function save(password: string): Promise<void> {
     [busy, error] = [true, null];
     try {
-      const path = await shell().pickSave({ title: 'Save a backup of your key', name: fileName(k, true) });
+      const path = await shell().pickSave({ title: t('security.saveABackupOfYourKey'), name: fileName(k, true) });
       if (path === null) return;
       await rpc('keys.export', { fingerprint: k.fingerprint, private: true, password, path });
       onsaved(k);
-      toasts.show(`Backup saved as ${path.split(/[\\/]/).at(-1)}`);
+      toasts.show(t('security.backupSavedAsAt', { at: path.split(/[\\/]/).at(-1) }));
       if (!gone) onclose();
     } catch (e) {
       error = RpcError.from(e);
-      if (gone) toasts.error({ ...error, message: `The backup of your key was not saved. ${error.message}` });
+      if (gone) toasts.error({ ...error, message: t('security.theBackupOfYourKeyWas', { message: engine(error.message) }) });
     } finally {
       busy = false;
     }
   }
 </script>
 
-<Modal bind:this={window} title="Save a backup of your key" dirty={dirty && !busy} {onclose}>
+<Modal bind:this={window} title={t('security.saveABackupOfYourKey')} dirty={dirty && !busy} {onclose}>
   <div oninput={look}>
-    <p>If this device is lost, mail that was encrypted to {k.emails[0] ?? ownerOf(k)} can only be read with a backup of the key. You can also import the file on another computer.</p>
-    <p>Choose a passphrase that protects the file. Whoever has both can read your encrypted mail and sign as you, so keep them apart.</p>
-    <NewPassphrase confirm={busy ? 'One moment…' : 'Choose where to save'} {busy} onchoose={save} oncancel={() => window.close()} />
+    <p>{t('security.ifThisDeviceIsLostMail', { email: k.emails[0] ?? ownerOf(k) })}</p>
+    <p>{t('security.chooseAPassphraseThatProtectsThe')}</p>
+    <NewPassphrase confirm={busy ? t('common.oneMoment') : t('security.chooseWhereToSave')} {busy} onchoose={save} oncancel={() => window.close()} />
     <Failure {error} />
   </div>
 </Modal>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Choosing a passphrase: twice, because nobody can recover one that was mistyped.
   import { objection } from '$lib/util/passphrase';
   import SecretField from './SecretField.svelte';
@@ -25,10 +26,10 @@
 </script>
 
 <form onsubmit={submit}>
-  <SecretField label="New passphrase" autocomplete="new-password" bind:value={first} autofocus error={tried ? problem : null} hint="Four random words are easy to remember and hard to guess." />
-  <SecretField label="The same again" autocomplete="new-password" bind:value={second} error={differs || (tried && problem === null && first !== second) ? 'The two are not the same.' : null} />
+  <SecretField label={t('security.newPassphrase')} autocomplete="new-password" bind:value={first} autofocus error={tried ? problem : null} hint={t('security.fourRandomWordsAreEasyTo')} />
+  <SecretField label={t('security.theSameAgain')} autocomplete="new-password" bind:value={second} error={differs || (tried && problem === null && first !== second) ? t('security.theTwoAreNotTheSame') : null} />
   <div class={{ buttons: oncancel }}>
-    {#if oncancel}<button type="button" class="btn quiet" onclick={oncancel}>Cancel</button>{/if}
+    {#if oncancel}<button type="button" class="btn quiet" onclick={oncancel}>{t('common.cancel')}</button>{/if}
     <button class="btn primary" disabled={busy || first === ''}>{confirm}</button>
   </div>
 </form>

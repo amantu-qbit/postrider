@@ -2,7 +2,9 @@
 import { rpc, RpcError, type Address, type Message, type MessageBody } from '$lib/ipc/client';
 import { app } from '$lib/state/app.svelte';
 import { toasts } from '$lib/state/ui.svelte';
-import { fullDate, plural } from './format';
+import { engine } from '$lib/i18n/engine';
+import { t } from '$lib/i18n/i18n.svelte';
+import { fullDate, sentences } from './format';
 import { keepShapes } from './shape';
 import { titled } from './subject';
 import { called, visible } from './visible';
@@ -12,14 +14,14 @@ const person = (a: Address) => `<bdi>${esc(called(a))}</bdi>${called(a) === visi
 const people = (list: Address[]) => list.map(person).join(', ');
 
 /** Everything on paper has class names of its own, so that it gives no other look to what stands in a message. */
-const STYLE = `body{margin:0;font:12px/1.5 system-ui,sans-serif;color:#000}
+const style = (): string => `body{margin:0;font:12px/1.5 system-ui,sans-serif;color:#000}
   .pr-title{margin:0 0 12px;font-size:18px;font-weight:600;overflow-wrap:anywhere}
   .pr-message{padding:12px 0;border-top:1px solid #999}
   .pr-from{display:flex;gap:16px;break-after:avoid}.pr-from>:first-child{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}
   .pr-small{color:#444;overflow-wrap:anywhere;break-after:avoid}
   .pr-body{display:flow-root;margin:12px 0;overflow-y:clip}
   .pr-body img{max-width:100%}.pr-body pre{white-space:pre-wrap}
-  details.pr-quote>*{display:none}details.pr-quote::before{content:'Quoted text is not printed.';color:#444}`;
+  details.pr-quote>*{display:none}details.pr-quote::before{content:${JSON.stringify(t('message.quotedTextIsNotPrinted')).replaceAll('<', '')};color:#444}`;
 
 /** How long pictures may take, in milliseconds. */
 const PATIENCE = 15_000;
@@ -38,11 +40,11 @@ export function paper(subject: string, messages: readonly Sheet[], bodies: reado
   const parts = messages.map((m, i) => {
     const files = m.attachments.filter((a) => !a.inline).map((a) => a.name);
     return `<section class="pr-message"><div class="pr-from"><div>${people([m.from, ...m.also_from])}</div><div>${m.date === null ? '' : esc(fullDate(m.date))}</div></div>
-      <div class="pr-small">To: ${people(m.to) || 'undisclosed recipients'}${m.cc.length ? `<br>Cc: ${people(m.cc)}` : ''}</div><div class="pr-body">${bodies[i]?.html ?? '<div class="pr-small">The text of this message could not be loaded, so it is missing here.</div>'}</div>
-      ${files.length ? `<div class="pr-small">Attached: ${esc(files.join(', '))}</div>` : ''}</section>`;
+      <div class="pr-small">${esc(t('message.printedTo'))} ${people(m.to) || esc(t('message.undisclosedRecipients'))}${m.cc.length ? `<br>${esc(t('message.printedCc'))} ${people(m.cc)}` : ''}</div><div class="pr-body">${bodies[i]?.html ?? `<div class="pr-small">${esc(t('message.theTextIsMissingOnPaper'))}</div>`}</div>
+      ${files.length ? `<div class="pr-small">${esc(t('message.printedFiles', { names: files.join(', ') }))}</div>` : ''}</section>`;
   });
   return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp.replaceAll('"', '')}"><title>${esc(subject)}</title>
-    <style>${STYLE}</style><h1 class="pr-title">${esc(titled(subject))}</h1>${parts.join('')}`;
+    <style>${style()}</style><h1 class="pr-title">${esc(titled(subject))}</h1>${parts.join('')}`;
 }
 
 /** `pictured`: messages whose pictures from the web are on the screen. On paper nobody should have to do without them. */
@@ -53,7 +55,7 @@ export async function printMessages(subject: string, messages: readonly Sheet[],
     const why = RpcError.from(failed[0].reason);
     if (failed.length === answers.length) throw why;
     // The others are no less worth printing. Whoever sees this before the paper can still call it off.
-    toasts.error(new RpcError({ ...why, message: `The text of ${plural(failed.length, 'message')} will be missing on paper. ${why.message}` }));
+    toasts.error(new RpcError({ ...why, message: sentences(t('message.theTextOfMessagesWillBeMissing', { count: failed.length }), engine(why.message)) }));
   }
   const bodies = answers.map((a) => (a.status === 'fulfilled' ? a.value : null));
   const frame = document.createElement('iframe');

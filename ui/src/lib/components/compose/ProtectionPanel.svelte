@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { sentences } from '$lib/util/format';
+  import { t } from '$lib/i18n/i18n.svelte';
   import { rpc, RpcError, shell, type CryptoScheme, type Key } from '$lib/ipc/client';
   import type { OpenDraft } from '$lib/state/draft.svelte';
-  import { ownName, schemeName } from '$lib/state/protection.svelte';
+  import { schemeName } from '$lib/state/protection.svelte';
   import { router } from '$lib/state/router.svelte';
   import { toasts } from '$lib/state/ui.svelte';
   import { sentence } from '$lib/util/signin';
@@ -27,12 +30,21 @@
   let panel: HTMLElement | undefined;
 
   const words = $derived(
-    p.blocked ? { title: `Cannot be ${d.encrypt ? 'encrypted' : 'signed'} yet`, text: `The message is not sent until this is solved${d.encrypt && p.secret ? '' : ', or until you switch it off'}.` }
+    p.blocked ? { title: d.encrypt ? t('compose.cannotBeEncryptedYet') : t('compose.cannotBeSignedYet'), text: d.encrypt && p.secret ? t('compose.theMessageIsNotSentUntil') : t('compose.theMessageIsNotSentUntil2') }
       // S/MIME has no place for the subject that other programs understand, so it stays outside.
-      : d.encrypt ? { title: d.sign ? 'Encrypted and signed' : 'Encrypted, not signed', text: `Only you and the recipients can read the ${d.scheme === 'smime' ? 'text' : 'subject, the text'} and the files. ${d.sign ? 'They can check that it comes from you.' : 'They cannot check who wrote it.'}${d.scheme === 'smime' ? ' The subject stays readable for everybody on the way.' : ''}` }
-      : d.sign ? { title: 'Signed, not encrypted', text: 'The recipients can check that it comes from you and that nobody changed it. The mail providers on the way can read it.' }
-        : { title: 'Not encrypted', text: 'The mail providers of everybody involved can read it.' },
+      : d.encrypt ? { title: d.sign ? t('compose.encryptedAndSigned') : t('compose.encryptedNotSigned'), text: sentences(
+        d.scheme === 'smime' ? t('compose.onlyYouAndTheRecipientsCan') : t('compose.onlyYouAndTheRecipientsCan2'),
+        d.sign ? t('compose.theyCanCheckThatItComes') : t('compose.theyCannotCheckWhoWroteIt'),
+        d.scheme === 'smime' && t('compose.theSubjectStaysReadableForEverybody')) }
+      : d.sign ? { title: t('compose.signedNotEncrypted'), text: t('compose.theRecipientsCanCheckThatIt') }
+        : { title: t('compose.notEncrypted'), text: t('compose.theMailProvidersOfEverybodyInvolved') },
   );
+
+  const noKeyYet = $derived.by(() => {
+    const email = entry.identity?.email;
+    if (entry.draft.scheme === 'smime') return email ? t('compose.emailHasNoCertificateYet', { email }) : t('compose.thisSenderHasNoCertificateYet');
+    return email ? t('compose.emailHasNoKeyYet', { email }) : t('compose.thisSenderHasNoKeyYet');
+  });
 
   function toSettings(): void {
     onclose();
@@ -84,11 +96,11 @@
     busy = true;
     failure = null;
     try {
-      const path = await shell().pickSave({ title: 'Save a backup of your key', name: `${fresh.emails[0] ?? 'key'}.asc` });
+      const path = await shell().pickSave({ title: t('compose.saveABackupOfYourKey'), name: `${fresh.emails[0] ?? 'key'}.asc` });
       if (path === null) return;
       await rpc('keys.export', { fingerprint: fresh.fingerprint, private: true, password, path });
       saved = true;
-      toasts.show('Backup of your key saved');
+      toasts.show(t('compose.backupOfYourKeySaved'));
     } catch (e) {
       failure = RpcError.from(e);
     } finally {
@@ -103,50 +115,50 @@
 
   {#if fresh && !saved}
     <section>
-      <b>Your key is ready. Save a backup.</b>
-      <p>Without this key nobody can read your encrypted mail, not even you. Keep a copy outside of this computer, protected by a passphrase. You can also do this later in the settings.</p>
-      <NewPassphrase confirm="Save backup" {busy} onchoose={(password) => void stay(backUp(password))} />
+      <b>{t('compose.yourKeyIsReadySaveA')}</b>
+      <p>{t('compose.withoutThisKeyNobodyCanRead')}</p>
+      <NewPassphrase confirm={t('compose.saveBackup')} {busy} onchoose={(password) => void stay(backUp(password))} />
     </section>
   {:else}
-    <Toggle label="Encrypt" checked={wanted.encrypt ?? d.encrypt} disabled={busy || (d.encrypt && p.secret)}
-      hint={d.encrypt && p.secret ? 'The original message was encrypted, so a message that contains it has to be as well.' : !ready ? `Creates a key for ${entry.identity?.email ?? 'you'} first.` : undefined} onchange={(encrypt) => void stay(decide({ encrypt }))} />
-    <Toggle label="Sign" checked={wanted.sign ?? d.sign} disabled={busy} onchange={(sign) => void stay(decide({ sign }))} />
+    <Toggle label={t('compose.encrypt')} checked={wanted.encrypt ?? d.encrypt} disabled={busy || (d.encrypt && p.secret)}
+      hint={d.encrypt && p.secret ? t('compose.theOriginalMessageWasEncryptedSo') : !ready ? entry.identity ? t('compose.createsAKeyForEmailFirst', { email: entry.identity.email }) : t('compose.createsAKeyForYouFirst') : undefined} onchange={(encrypt) => void stay(decide({ encrypt }))} />
+    <Toggle label={t('compose.sign')} checked={wanted.sign ?? d.sign} disabled={busy} onchange={(sign) => void stay(decide({ sign }))} />
     {#if ready && entry.identity && (d.encrypt || entry.identity.encrypt_when_possible)}
-      <Toggle label="Always, if possible" checked={always ?? entry.identity.encrypt_when_possible} disabled={busy}
-        hint="Whatever you write as {entry.identity.email} is encrypted by itself if everybody it goes to has a key." onchange={(on) => void stay(settle(on))} />
+      <Toggle label={t('compose.alwaysIfPossible')} checked={always ?? entry.identity.encrypt_when_possible} disabled={busy}
+        hint={t('compose.whateverYouWriteAsEmailIs', { email: entry.identity.email })} onchange={(on) => void stay(settle(on))} />
     {/if}
     {#if (d.encrypt || d.sign) && !p.own(d.scheme)}
       <section>
-        <p>{entry.identity?.email ?? 'This sender'} has no {ownName(d.scheme)} yet. {d.encrypt ? 'Without one you could not read your own copy of this message.' : 'Signing takes one.'}</p>
-        {#if d.scheme === 'smime'}<button type="button" class="btn" onclick={toSettings}>Import a certificate</button>
-        {:else}<button type="button" class="btn" disabled={busy} onclick={() => void stay(create())}>Create a key</button>{/if}
+        <p>{sentences(noKeyYet, d.encrypt ? t('compose.withoutOneYouCouldNotRead') : t('compose.signingTakesOne'))}</p>
+        {#if d.scheme === 'smime'}<button type="button" class="btn" onclick={toSettings}>{t('compose.importACertificate')}</button>
+        {:else}<button type="button" class="btn" disabled={busy} onclick={() => void stay(create())}>{t('compose.createAKey2')}</button>{/if}
       </section>
     {/if}
     {#if choice}
-      <div class="scheme"><span id="{entry.key}-scheme">Standard</span><Choices labelledby="{entry.key}-scheme" value={d.scheme} options={schemes.map((value) => ({ value, label: schemeName(value) }))} onchange={(scheme) => p.decide({ scheme })} /></div>
+      <div class="scheme"><span id="{entry.key}-scheme">{t('compose.standard')}</span><Choices labelledby="{entry.key}-scheme" value={d.scheme} options={schemes.map((value) => ({ value, label: schemeName(value) }))} onchange={(scheme) => p.decide({ scheme })} /></div>
     {/if}
   {/if}
 
   {#if failure}
-    <p class="wrong" role="alert">{sentence(failure.message)} {#if !ready}<button type="button" onclick={toSettings}>Import a key</button>{/if}</p>
+    <p class="wrong" role="alert">{sentence(failure.message)} {#if !ready}<button type="button" onclick={toSettings}>{t('compose.importAKey')}</button>{/if}</p>
   {/if}
 
   {#if d.encrypt && p.missing.length > 0}
     <section>
-      <b>No key for encryption</b>
+      <b>{t('compose.noKeyForEncryption')}</b>
       <ul>
         {#each p.missing as a (a.email)}
           {const s = $derived(p.search.get(a.email))}
           <li>
             <span class="who"><span class="ellipsis" title={a.email}>{a.email}</span>{#if typeof s === 'object'}<small role="status">{s.problem}</small>{/if}</span>
-            <button type="button" aria-disabled={s === 'looking'} onclick={() => { if (s !== 'looking') void p.find([a.email]); }}>{s === 'looking' ? 'Looking…' : 'Look up'}</button>
-            <button type="button" onclick={() => p.dropMissing([a.email])}>Remove</button>
+            <button type="button" aria-disabled={s === 'looking'} onclick={() => { if (s !== 'looking') void p.find([a.email]); }}>{s === 'looking' ? t('compose.looking') : t('compose.lookUp')}</button>
+            <button type="button" onclick={() => p.dropMissing([a.email])}>{t('common.remove')}</button>
           </li>
         {/each}
       </ul>
     </section>
   {/if}
-  {#each p.notes as n (n.email)}<p class="note"><b>{n.email}</b>: {n.note}</p>{/each}
+  {#each p.notes as n (n.email)}<p class="note"><b>{n.email}</b>: {engine(n.note)}</p>{/each}
 </div>
 
 <style>

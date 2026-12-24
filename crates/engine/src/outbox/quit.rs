@@ -38,7 +38,7 @@ impl Rest {
 }
 
 /// Before the program ends: end undo periods, send what is due for at most `wait`, and return what is
-/// still unsent. What is scheduled for later is not part of it.
+/// still unsent. What is planned for later is part of it: nobody sends it while the program does not run.
 pub(crate) async fn finish(s: &Arc<Session>, wait: Duration) -> Result<Vec<OutboxItem>> {
     let end = Instant::now() + wait;
     loop {
@@ -51,12 +51,7 @@ pub(crate) async fn finish(s: &Arc<Session>, wait: Duration) -> Result<Vec<Outbo
             break;
         }
     }
-    let now = s.now();
     let mut left = list(s).await?;
-    left.retain(|i| match i.state {
-        OutboxState::Scheduled => i.send_at <= now,
-        OutboxState::Sent | OutboxState::Cancelled => false,
-        _ => true,
-    });
+    left.retain(|i| !matches!(i.state, OutboxState::Sent | OutboxState::Cancelled));
     Ok(left)
 }

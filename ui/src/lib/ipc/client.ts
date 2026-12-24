@@ -80,7 +80,7 @@ export function untilShown(handler: (event: AppEvent) => void): { pass(event: Ap
   return {
     pass(event) {
       if (event.type === 'locked') waiting ??= [];
-      if (waiting && (event.type === 'open_thread' || event.type === 'open_composer' || event.type === 'follow_link')) waiting.push(event);
+      if (waiting && (event.type === 'open_thread' || event.type === 'open_event' || event.type === 'open_composer' || event.type === 'follow_link')) waiting.push(event);
       else handler(event);
     },
     /** The view listens as soon as it is mounted, which is right after this. */

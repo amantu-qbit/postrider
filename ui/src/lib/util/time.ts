@@ -1,4 +1,5 @@
 // Reading times of day the way people type them, and laying out a month.
+import { language } from '$lib/i18n/i18n.svelte';
 import { fmt } from './format';
 
 /** Many scripts have figures of their own. Unicode has them in tens, from 0 to 9. */
@@ -29,7 +30,7 @@ export const fieldTime = (minutes: number, twelve = fmt({ hour: 'numeric' }).res
   new Intl.DateTimeFormat(twelve ? 'en-US' : 'en-GB', { hour: 'numeric', minute: '2-digit' }).format(clock(minutes));
 
 /** 0 for Sunday, 1 for Monday, as is usual where the user lives. */
-export function firstWeekday(locale: string = typeof navigator === 'undefined' ? 'en' : navigator.language): number {
+export function firstWeekday(locale: string = language.locale): number {
   try {
     const l = new Intl.Locale(locale) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
     return (l.getWeekInfo?.() ?? l.weekInfo)?.firstDay! % 7 || (l.getWeekInfo || l.weekInfo ? 0 : 1);

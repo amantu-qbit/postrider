@@ -15,6 +15,7 @@ pub(crate) const SUBMISSION: &str = "urn:ietf:params:jmap:submission";
 pub(crate) const VACATION: &str = "urn:ietf:params:jmap:vacationresponse";
 pub(crate) const QUOTA: &str = "urn:ietf:params:jmap:quota";
 pub(crate) const BLOB: &str = "urn:ietf:params:jmap:blob";
+pub(crate) const CALENDARS: &str = "urn:ietf:params:jmap:calendars";
 /// Cyrus, and with it Fastmail, stores a colour with each mailbox.
 pub(crate) const CYRUS_MAIL: &str = "https://cyrusimap.org/ns/jmap/mail";
 
@@ -48,6 +49,8 @@ pub(crate) struct Session {
     /// Small blobs can be read and looked up with API requests (RFC 9404).
     pub blob: bool,
     pub colors: bool,
+    /// The account with the user's calendars, if there are any.
+    pub calendars: Option<String>,
     pub api: Url,
     upload: Option<String>,
     download: Option<String>,
@@ -151,6 +154,8 @@ struct AccountCapabilities {
     quota: Option<IgnoredAny>,
     #[serde(rename = "urn:ietf:params:jmap:blob")]
     blob: Option<IgnoredAny>,
+    #[serde(rename = "urn:ietf:params:jmap:calendars")]
+    calendars: Option<IgnoredAny>,
 }
 
 #[derive(Default, Deserialize)]
@@ -274,7 +279,13 @@ impl Session {
             own.unwrap_or(false) || server && primary(name)
         };
 
+        let calendars = wire.primary_accounts.get(CALENDARS).cloned().or_else(|| {
+            let is_here = caps.is_some_and(|c| c.calendars.is_some());
+            is_here.then(|| account.clone())
+        });
+
         let mut session = Self {
+            calendars,
             username: wire.username,
             state: wire.state,
             limits: Limits::new(&wire.capabilities.core.unwrap_or_default()),

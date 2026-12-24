@@ -220,9 +220,11 @@ pub(super) async fn make(
         };
         let (file, head) = copies::write(&*message, file).await?;
         copies::check(&head, built.headers.message_id.as_deref(), draft.encrypt)?;
-        limits::check(s, draft.account_id, file.len()).await?;
         copies.push(OutgoingCopy { envelope, file });
     }
+    // Once for all of them, because a server that does not answer keeps the user waiting.
+    let largest = copies.iter().map(|c| c.file.len()).max();
+    limits::check(s, draft.account_id, largest.unwrap_or(0)).await?;
     let sent_copy = match built.sent_copy.take() {
         Some(message) => Some(copies::write(&*message, s.store.create_file()?).await?.0),
         None => None,

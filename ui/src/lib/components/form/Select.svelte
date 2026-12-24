@@ -37,11 +37,11 @@
 
 <style>
   .select { position: relative; display: inline-flex; align-items: center; max-width: 100%; }
-  select { appearance: none; min-height: 34px; max-width: 320px; padding: 0 34px 0 12px; border: 1px solid var(--line-3); border-radius: var(--r-2); background: var(--surface); text-overflow: ellipsis; }
+  select { appearance: none; min-height: 34px; max-width: 320px; padding-block: 0; padding-inline: 12px 34px; border: 1px solid var(--line-3); border-radius: var(--r-2); background: var(--surface); text-overflow: ellipsis; }
   .wide select { width: 100%; max-width: none; min-height: 36px; }
   select:hover:not(:disabled) { background: var(--hover); }
   select:disabled { opacity: 0.5; }
   select[aria-invalid='true'] { border-color: var(--danger); }
   option { background: var(--raised); color: var(--text); }
-  .select > :global(svg) { position: absolute; right: 11px; color: var(--text-3); pointer-events: none; }
+  .select > :global(svg) { position: absolute; inset-inline-end: 11px; color: var(--text-3); pointer-events: none; }
 </style>

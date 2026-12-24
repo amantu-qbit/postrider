@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // Everything about one key, and what can be done with it.
   import Failure from '$lib/components/form/Failure.svelte';
   import Field from '$lib/components/form/Field.svelte';
@@ -7,7 +9,7 @@
   import Notice from '$lib/components/Notice.svelte';
   import { rpc, RpcError, shell, type Identity, type Key, type KeyTrust } from '$lib/ipc/client';
   import { app } from '$lib/state/app.svelte';
-  import { day } from '$lib/util/format';
+  import { day, sentences } from '$lib/util/format';
   import { commonName, compare, fileName, health, origin, ownerOf, rivals, same, schemeName, usable, vouched } from '$lib/util/keys';
   import { visible } from '$lib/util/visible';
   import Fingerprint from './Fingerprint.svelte';
@@ -59,23 +61,23 @@
     }
     busy = false;
   }
-  const trust = (t: KeyTrust, words: string) => run(async () => { await rpc('keys.set_trust', { fingerprint: k.fingerprint, trust: t }); given = ''; return words; });
+  const trust = (as: KeyTrust, words: string) => run(async () => { await rpc('keys.set_trust', { fingerprint: k.fingerprint, trust: as }); given = ''; return words; });
   const useFor = (i: Identity) => run(async () => {
     await rpc('identities.save', { ...i, ...(k.scheme === 'smime' ? { smime_cert: k.fingerprint } : { pgp_key: k.fingerprint }) });
-    return `This key now belongs to ${i.email}.`;
+    return t('security.thisKeyNowBelongsToEmail', { email: i.email });
   });
   const copy = (text: string, words: string) => run(async () => { await navigator.clipboard.writeText(text); return words; });
   const copyKey = () => run(async () => {
     const { data } = await rpc('keys.export', { fingerprint: k.fingerprint, private: false, password: null, path: null });
     await navigator.clipboard.writeText(data ?? '');
-    return 'The public key is copied. You can give it to anyone.';
+    return t('security.thePublicKeyIsCopiedYou');
   });
   const saveKey = () => run(async () => {
     const { fingerprint } = k;
-    const path = await shell().pickSave({ title: 'Save the public key', name: fileName(k, false) });
+    const path = await shell().pickSave({ title: t('security.saveThePublicKey'), name: fileName(k, false) });
     if (path === null) return null;
     await rpc('keys.export', { fingerprint, private: false, password: null, path });
-    return 'The public key is saved. You can give it to anyone.';
+    return t('security.thePublicKeyIsSavedYou');
   });
 
   // ── Comparing ──
@@ -83,77 +85,81 @@
   const result = $derived(given.trim() ? compare(k.fingerprint, given) : null);
 </script>
 
+{#snippet b(text: string)}<b>{text}</b>{/snippet}
+
 <Modal title={who} {onclose} wide>
   <div class="all">
     {#if note}<Notice icon="info">{note}</Notice>{/if}
     {#if state_ === 'revoked' && mayChange}
-      <Notice icon="block" tone="danger">You have revoked this key. It still opens older mail. Those who have it go on using it until they hear of that, so send them the public key once more.</Notice>
+      <Notice icon="block" tone="danger">{t('security.youHaveRevokedThisKeyIt')}</Notice>
     {:else if state_ === 'revoked'}
-      <Notice icon="block" tone="danger">{k.private ? 'This certificate has been revoked' : 'The owner has revoked this key'}, for example because it was lost or stolen. It is only used to read and check older mail.</Notice>
+      <Notice icon="block" tone="danger">{k.private ? t('security.thisCertificateHasBeenRevokedFor') : t('security.theOwnerHasRevokedThisKey')}</Notice>
     {:else if state_ === 'expired'}
-      <Notice icon="block" tone="danger">This key has expired. It is only used to read and check older mail.{#if !k.private}{' '}Ask {who} for a new one.{/if}
-        {#snippet actions()}{#if mayChange}<button type="button" onclick={onexpiry}>Extend</button>{/if}{/snippet}
+      <Notice icon="block" tone="danger">{sentences(t('security.thisKeyHasExpiredItIs'), !k.private && t('security.askWhoForANewOne', { who }))}
+        {#snippet actions()}{#if mayChange}<button type="button" onclick={onexpiry}>{t('security.extend')}</button>{/if}{/snippet}
       </Notice>
     {:else if state_ === 'ending' && k.private}
-      <Notice icon="warning" tone="warn">This key is valid until {day(k.expires!)}. {k.scheme === 'smime' ? `Ask ${issuer ?? 'whoever issued it'} for a new certificate in time and import it. Keep this one, or you cannot read older mail any more.` : 'After that, mail can no longer be encrypted to it.'}
-        {#snippet actions()}{#if mayChange}<button type="button" onclick={onexpiry}>Extend</button>{/if}{/snippet}
+      <Notice icon="warning" tone="warn">{sentences(t('security.thisKeyIsValidUntilDate', { date: day(k.expires!) }), k.scheme !== 'smime' ? t('security.afterThatMailCanNoLonger')
+          : issuer === null ? t('security.askWhoeverIssuedItForA')
+          : t('security.askNameForANewCertificate', { name: issuer }))}
+        {#snippet actions()}{#if mayChange}<button type="button" onclick={onexpiry}>{t('security.extend')}</button>{/if}{/snippet}
       </Notice>
     {/if}
     {#if others.length && !k.private}
       <Notice icon={settled ? 'info' : 'warning'} tone={settled ? 'info' : 'warn'}>
-        {others.length === 1 ? 'There is another key' : `There are ${others.length} other keys`} for this address{settled ? (others.length === 1 ? ', which is not used' : ', which are not used') : ''}.
-        {#if !settled}People get a new key with a new computer, but it can also mean that somebody wants to read along.{/if}
-        {k.in_use ? 'Mail is encrypted with this one.' : better.length ? `Mail is encrypted with ${others.length === 1 ? 'the other one' : 'another one'}, not with this one.` : 'Mail is encrypted with none of them.'}
-        {#if !settled}Compare the fingerprints to find out which is right.{/if}
-        {#snippet actions()}{#each others.slice(0, 3) as o (o.fingerprint)}<button type="button" onclick={() => onshow(o)}>Show {others.length === 1 ? 'the other one' : `the one from ${day(o.created)}`}</button>{/each}{/snippet}
+        {settled ? t('security.thereAreCountOtherKeysFor', { count: others.length }) : t('security.thereAreCountOtherKeysFor2', { count: others.length })}
+        {#if !settled}{t('security.peopleGetANewKeyWith')}{/if}
+        {k.in_use ? t('security.mailIsEncryptedWithThisOne') : better.length ? others.length === 1 ? t('security.mailIsEncryptedWithTheOther') : t('security.mailIsEncryptedWithAnotherOne') : t('security.mailIsEncryptedWithNoneOf')}
+        {#if !settled}{t('security.compareTheFingerprintsToFindOut')}{/if}
+        {#snippet actions()}{#each others.slice(0, 3) as o (o.fingerprint)}<button type="button" onclick={() => onshow(o)}>{others.length === 1 ? t('security.showTheOtherOne') : t('security.showTheOneFromDate', { date: day(o.created) })}</button>{/each}{/snippet}
       </Notice>
     {:else if !k.private && usable(k) && !k.in_use}
-      <Notice icon="info">Nothing is encrypted with this key. It is only made for signing, or nobody but the key itself says that it belongs to {k.emails.length > 1 ? 'these addresses' : 'this address'}. If you make sure that it is the right one, it is used as soon as it can be.</Notice>
+      <Notice icon="info">{t('security.nothingIsEncryptedWithThisKey', { count: k.emails.length })}</Notice>
     {/if}
 
     <dl>
-      <dt>{k.emails.length > 1 ? 'Addresses' : 'Address'}</dt><dd>{visible(k.emails.join(', ')) || 'None'}</dd>
-      <dt>Kind</dt><dd>{schemeName(k)}, {k.algorithm}{#if k.private}, with the private part{/if}</dd>
-      <dt>Created</dt><dd>{day(k.created)}</dd>
-      <dt>Valid until</dt><dd>{k.expires === null ? 'No end' : day(k.expires)}{#if mayChange && !k.revoked}{' '}<button type="button" class="inline-link" onclick={onexpiry}>Change</button>{/if}</dd>
-      {#if k.issuer}<dt>Issued by</dt><dd title={k.issuer}>{issuer}</dd>{/if}
-      {#if k.source !== 'own'}<dt>Origin</dt><dd>{origin(k)}</dd>{/if}
-      {#if k.private}<dt>Belongs to</dt><dd>{signs.length ? signs.map((i) => i.email).join(', ') : 'No address. It is only used to read older mail.'}</dd>{/if}
+      <dt>{t('security.addresses', { count: k.emails.length })}</dt><dd>{visible(k.emails.join(', ')) || t('common.none')}</dd>
+      <dt>{t('security.kind')}</dt><dd>{k.private ? t('security.kindAlgorithmWithThePrivatePart', { kind: schemeName(k), algorithm: k.algorithm }) : `${schemeName(k)}, ${k.algorithm}`}</dd>
+      <dt>{t('security.created')}</dt><dd>{day(k.created)}</dd>
+      <dt>{t('security.validUntil')}</dt><dd>{k.expires === null ? t('security.noEnd') : day(k.expires)}{#if mayChange && !k.revoked}{' '}<button type="button" class="inline-link" onclick={onexpiry}>{t('common.change')}</button>{/if}</dd>
+      {#if k.issuer}<dt>{t('security.issuedBy')}</dt><dd title={k.issuer}>{issuer}</dd>{/if}
+      {#if k.source !== 'own'}<dt>{t('security.origin')}</dt><dd>{origin(k)}</dd>{/if}
+      {#if k.private}<dt>{t('security.belongsTo')}</dt><dd>{signs.length ? signs.map((i) => i.email).join(', ') : t('security.noAddressItIsOnlyUsed')}</dd>{/if}
     </dl>
     {#each could as i (i.id)}
-      <p class="offer"><span>Sign and encrypt mail from <b>{i.email}</b> with this key?</span><button type="button" class="btn" disabled={busy} onclick={() => useFor(i)}>Use this key</button></p>
+      <p class="offer"><span><T k="security.signAndEncryptMailFromWith" values={{ email: i.email }} {b} /></span><button type="button" class="btn" disabled={busy} onclick={() => useFor(i)}>{t('security.useThisKey')}</button></p>
     {/each}
 
     <div>
-      <h3>Fingerprint</h3>
-      <div class="print"><Fingerprint value={k.fingerprint} /><button type="button" class="btn quiet" onclick={() => copy(k.fingerprint, 'The fingerprint is copied.')}>Copy</button></div>
-      {#if k.private}<p class="small">Read it to people who want to make sure that your key is really yours.</p>{/if}
+      <h3>{t('security.fingerprint')}</h3>
+      <div class="print"><Fingerprint value={k.fingerprint} /><button type="button" class="btn quiet" onclick={() => copy(k.fingerprint, t('security.theFingerprintIsCopied'))}>{t('common.copy')}</button></div>
+      {#if k.private}<p class="small">{t('security.readItToPeopleWhoWant')}</p>{/if}
     </div>
 
     {#if !k.private && (state_ === 'good' || state_ === 'ending')}
       <div class="verify">
         {#if k.trust === 'verified' && vouched(k)}
-          <p class="good"><Icon name="shield" size={18} />“{issuer}” has checked whose certificate this is. It is one of the authorities that mail programs trust.</p>
+          <p class="good"><Icon name="shield" size={18} />{t('security.issuerHasCheckedWhoseCertificate', { issuer })}</p>
           <div class="buttons">
-            <button type="button" class="btn quiet danger" disabled={busy} onclick={() => trust('rejected', 'The key is rejected.')}>Do not use it</button>
+            <button type="button" class="btn quiet danger" disabled={busy} onclick={() => trust('rejected', t('security.theKeyIsRejected'))}>{t('security.doNotUseIt')}</button>
             <!-- Another key was there before it, and nobody but the user changes that. -->
-            {#if !k.in_use}<button type="button" class="btn" disabled={busy} onclick={() => trust('verified', 'This one is used from now on, if it can encrypt.')}>Use this one</button>{/if}
+            {#if !k.in_use}<button type="button" class="btn" disabled={busy} onclick={() => trust('verified', t('security.thisOneIsUsedFromNow'))}>{t('security.useThisOne')}</button>{/if}
           </div>
         {:else if k.trust === 'verified'}
-          <p class="good"><Icon name="shield" size={18} />You have compared the fingerprint. This key is really the one of {who}.</p>
-          <button type="button" class="btn quiet" disabled={busy} onclick={() => trust('unverified', 'The key counts as not verified again.')}>Take back</button>
+          <p class="good"><Icon name="shield" size={18} />{t('security.youHaveComparedTheFingerprintThis', { who })}</p>
+          <button type="button" class="btn quiet" disabled={busy} onclick={() => trust('unverified', t('security.theKeyCountsAsNotVerified'))}>{t('security.takeBack')}</button>
         {:else if k.trust === 'rejected'}
-          <p class="bad"><Icon name="block" size={18} />You have rejected this key. Nothing is encrypted with it.</p>
-          <button type="button" class="btn quiet" disabled={busy} onclick={() => trust('unverified', vouched(k) ? 'The key can be used again.' : 'The key can be used again, but it is not verified.')}>Allow it again</button>
+          <p class="bad"><Icon name="block" size={18} />{t('security.youHaveRejectedThisKeyNothing')}</p>
+          <button type="button" class="btn quiet" disabled={busy} onclick={() => trust('unverified', vouched(k) ? t('security.theKeyCanBeUsedAgain') : t('security.theKeyCanBeUsedAgain2'))}>{t('security.allowItAgain')}</button>
         {:else}
-          <h3>Is this really the key of {who}?</h3>
-          <p>{#if k.issuer}“{issuer}” says so, but that is not one of the authorities that mail programs trust. Let{:else}Nobody has checked yet. Let{/if} them read the fingerprint of their key to you, in person or on the phone. Not by mail: whoever can exchange a key can also change a message.</p>
-          <Field mono label="Or paste a fingerprint that you got in a safe way" bind:value={given}
-            error={result === 'different' ? 'This is a different fingerprint. The key belongs to somebody else.' : null}
-            hint={result === 'same' ? 'It is the same.' : result === 'incomplete' ? 'This is only a part. Only the whole fingerprint proves anything.' : null} />
+          <h3>{t('security.isThisReallyTheKeyOf', { who })}</h3>
+          <p>{k.issuer ? t('security.issuerSaysSoButThatIs', { issuer }) : t('security.nobodyHasCheckedYet')} {t('security.letThemReadTheFingerprintOf')}</p>
+          <Field mono label={t('security.orPasteAFingerprintThatYou')} bind:value={given}
+            error={result === 'different' ? t('security.thisIsADifferentFingerprintThe') : null}
+            hint={result === 'same' ? t('security.itIsTheSame') : result === 'incomplete' ? t('security.thisIsOnlyAPartOnly') : null} />
           <div class="buttons">
-            <button type="button" class="btn quiet danger" disabled={busy} onclick={() => trust('rejected', 'The key is rejected.')}>It is different</button>
-            <button type="button" class="btn primary" disabled={busy || result === 'different' || result === 'incomplete'} onclick={() => trust('verified', 'The key is verified.')}>It is the same</button>
+            <button type="button" class="btn quiet danger" disabled={busy} onclick={() => trust('rejected', t('security.theKeyIsRejected'))}>{t('security.itIsDifferent')}</button>
+            <button type="button" class="btn primary" disabled={busy || result === 'different' || result === 'incomplete'} onclick={() => trust('verified', t('security.theKeyIsVerified'))}>{t('security.itIsTheSame2')}</button>
           </div>
         {/if}
       </div>
@@ -162,12 +168,12 @@
     <Failure {error} />
     <p class="small" role="status">{said}</p>
     <div class="bottom">
-      <button type="button" class="btn quiet danger" onclick={ondelete}>Delete</button>
-      {#if mayChange && !k.revoked}<button type="button" class="btn quiet danger" onclick={onrevoke}>Revoke</button>{/if}
+      <button type="button" class="btn quiet danger" onclick={ondelete}>{t('common.delete')}</button>
+      {#if mayChange && !k.revoked}<button type="button" class="btn quiet danger" onclick={onrevoke}>{t('security.revoke')}</button>{/if}
       <span></span>
-      <button type="button" class="btn" disabled={busy} onclick={copyKey}>Copy public key</button>
-      <button type="button" class="btn" disabled={busy} onclick={saveKey}>Save public key</button>
-      {#if k.private}<button type="button" class="btn" onclick={onbackup}>Save a backup</button>{/if}
+      <button type="button" class="btn" disabled={busy} onclick={copyKey}>{t('security.copyPublicKey')}</button>
+      <button type="button" class="btn" disabled={busy} onclick={saveKey}>{t('security.savePublicKey')}</button>
+      {#if k.private}<button type="button" class="btn" onclick={onbackup}>{t('security.saveABackup')}</button>{/if}
     </div>
   </div>
 </Modal>

@@ -41,6 +41,16 @@ until you change them. Your provider lists the settings, usually under "IMAP" or
 
 A password is sent without encryption only to a program on this computer.
 
+## Calendars
+
+Calendars have a permission of their own, which Postrider asks for only when you want to see them.
+
+* **Google**: switch on the *CalDAV API* in the same project, and add the scope
+  `https://www.googleapis.com/auth/calendar`. With an app password Google does not give out calendars.
+* **Microsoft**: add the permission `Calendars.ReadWrite` to the same registration.
+* **Other providers** need no preparation. If the calendars are at another server than the mail, Postrider shows its name and
+  asks before it signs in there.
+
 ## Why your own client id?
 
 Both companies register programs by their publisher. A program that comes as source code has nobody to do that for

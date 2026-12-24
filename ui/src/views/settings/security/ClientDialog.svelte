@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // A registration of one's own with a provider. The setup asks for the same when it turns out to be missing.
   import ClientFields from '$lib/components/account/ClientFields.svelte';
   import FormDialog from '$lib/components/form/FormDialog.svelte';
@@ -33,7 +34,7 @@
   }
 </script>
 
-<FormDialog title="Client ID for {any && !old ? 'another provider' : providerName(provider)}" confirm="Save" {dirty} disabled={old !== null && !dirty} onsubmit={save} {onclose}>
+<FormDialog title={any && !old ? t('security.clientIdForAnotherProvider') : t('security.clientIdForName', { name: providerName(provider) })} confirm={t('common.save')} {dirty} disabled={old !== null && !dirty} onsubmit={save} {onclose}>
   <ClientFields {provider} {any} value={now} errors={tried ? wrong : {}} autofocus onchange={(e) => (now = e)} />
-  {#snippet extra()}{#if old}<button type="button" class="btn quiet danger" onclick={() => { onclose(); onremove(old); }}>Remove</button>{/if}{/snippet}
+  {#snippet extra()}{#if old}<button type="button" class="btn quiet danger" onclick={() => { onclose(); onremove(old); }}>{t('common.remove')}</button>{/if}{/snippet}
 </FormDialog>

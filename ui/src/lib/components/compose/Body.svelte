@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // The text of a message, with formatting or without, and the pictures in it.
   import type { DraftAttachment } from '$lib/ipc/client';
   import { app } from '$lib/state/app.svelte';
@@ -155,7 +156,7 @@
       else { lost += images.length; for (const img of images) img.remove(); continue; }
       for (const img of images) img.dataset.pending = '1';
     }
-    if (lost > 0) toasts.show(lost === 1 ? 'A picture could not be copied along. Save it first, then add it as a file.' : `${lost} pictures could not be copied along. Save them first, then add them as files.`);
+    if (lost > 0) toasts.show(lost === 1 ? t('compose.aPictureCouldNotBeCopied') : t('compose.lostPicturesCouldNotBeCopied', { lost }));
   }
 
   /**
@@ -187,7 +188,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 <div bind:this={box} class="body" {@attach toasts.keepOff(1)} {onclick} onpastecapture={onpaste} oncopycapture={remember} oncutcapture={remember} onmousedown={(e) => { if (e.target === box) { e.preventDefault(); entry.focusText(); } }}>
   {#if entry.draft.plain_text}
-    <PlainText html={entry.draft.html} label="Message" onchange={() => entry.touch()} onready={(view) => {
+    <PlainText html={entry.draft.html} label={t('compose.message')} onchange={() => entry.touch()} onready={(view) => {
       plain = view;
       const off = entry.mount(view);
       if (entry.caret) view.place(entry.caret);
@@ -195,7 +196,7 @@
       return () => { off(); plain = null; };
     }} />
   {:else}
-    <RichText html={forEditor(entry.draft.html, entry.draft.attachments)} label="Message" onchange={() => entry.touch()} oncursor={follow} onleave={leave} />
+    <RichText html={forEditor(entry.draft.html, entry.draft.attachments)} label={t('compose.message')} onchange={() => entry.touch()} oncursor={follow} onleave={leave} />
     {#if formats.link && editor && box}<LinkBubble {editor} {formats} {box} onedit={onlink} />{/if}
   {/if}
 </div>

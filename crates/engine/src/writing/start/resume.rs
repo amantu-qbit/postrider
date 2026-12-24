@@ -6,6 +6,7 @@ use super::taken::{Taken, or_forget, take};
 use super::{EMPTY_LINE, Writer, empty, has_key};
 use crate::compute::compute;
 use crate::session::Session;
+use crate::writing::continued::Continued;
 use crate::writing::length::is_too_long;
 use crate::writing::original::Original;
 use crate::writing::{Beginning, drafts};
@@ -37,8 +38,8 @@ pub(super) async fn go_on(s: &Arc<Session>, id: MessageId) -> Result<Draft> {
         // It is one of ours.
         return drafts::get(s, draft).await;
     }
-    let (o, writer, m) =
-        tokio::try_join!(Original::load(s, id), Writer::load(s), s.store.message(id))?;
+    let ((o, continued), writer, m) =
+        tokio::try_join!(Continued::load(s, id), Writer::load(s), s.store.message(id))?;
     let h = o.headers();
     let answered = h.in_reply_to.first().or(h.references.last());
     let related = match answered {
@@ -59,7 +60,7 @@ pub(super) async fn go_on(s: &Arc<Session>, id: MessageId) -> Result<Draft> {
     let begun = Beginning {
         related: related.as_ref().map(|r| r.id),
         secret,
-        continues: Some(id),
+        continues: Some(continued),
         ..Beginning::default()
     };
     let mut draft = written_before(s, &o, &writer, begun).await?;

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
   // A key from somewhere else, as text or as a file. The password is only asked for when it is needed.
   import Field from '$lib/components/form/Field.svelte';
   import FormDialog from '$lib/components/form/FormDialog.svelte';
@@ -22,23 +24,23 @@
   /** Another key, another password. */
   function changed(): void { [locked, password, error] = [false, '', null]; }
   async function pick(): Promise<void> {
-    const [file] = await shell().pickFiles({ title: 'Import a key', multiple: false, extensions: ['asc', 'gpg', 'pgp', 'key', 'pub', 'txt', 'pem', 'crt', 'cer', 'der', 'p12', 'pfx'] })
-      .catch((e): string[] => { error = RpcError.from(e).message; return []; });
+    const [file] = await shell().pickFiles({ title: t('security.importAKey'), multiple: false, extensions: ['asc', 'gpg', 'pgp', 'key', 'pub', 'txt', 'pem', 'crt', 'cer', 'der', 'p12', 'pfx'] })
+      .catch((e): string[] => { error = engine(RpcError.from(e).message); return []; });
     if (file === undefined) return;
     [path, text] = [file, ''];
     changed();
   }
   async function submit(): Promise<boolean | void> {
-    if (path === null && text.trim() === '') { error = 'Paste a key, or choose a file.'; return false; }
-    if (locked && password === '') { error = 'Enter the password.'; return false; }
+    if (path === null && text.trim() === '') { error = t('security.pasteAKeyOrChooseA'); return false; }
+    if (locked && password === '') { error = t('security.enterThePassword'); return false; }
     error = null;
     try {
       const found = await rpc('keys.import', { text: path === null ? text : null, path, password: password || null });
-      if (!found.keys.length) { error = 'There is a key in it, but it is damaged, or of a kind that Postrider cannot use.'; return false; }
+      if (!found.keys.length) { error = t('security.thereIsAKeyInIt'); return false; }
       onimport(found);
     } catch (e) {
       if (RpcError.from(e).kind !== 'auth') throw e;
-      error = locked ? 'That is not the password. Try again.' : null;
+      error = locked ? t('security.thatIsNotThePasswordTry') : null;
       locked = true;
       // The form gives the focus back to the button first.
       setTimeout(() => secret?.focus());
@@ -47,23 +49,23 @@
   }
 </script>
 
-<FormDialog title="Import a key" confirm="Import" dirty={text.trim() !== '' || path !== null} onsubmit={submit} {onclose}>
-  <p>Your own, for example from the program you used before, or the one of somebody else. OpenPGP keys and S/MIME certificates both work.</p>
+<FormDialog title={t('security.importAKey')} confirm={t('common.import')} dirty={text.trim() !== '' || path !== null} onsubmit={submit} {onclose}>
+  <p>{t('security.yourOwnForExampleFromThe')}</p>
   {#if path === null}
-    <Field mono rows={7} label="Key as text" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----" bind:value={text} error={locked ? null : error} onchange={changed} autofocus />
-    <p class="or">or <button bind:this={choose} type="button" class="btn" onclick={pick}><Icon name="file" size={16} />Choose a file</button></p>
+    <Field mono rows={7} label={t('security.keyAsText')} placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----" bind:value={text} error={locked ? null : error} onchange={changed} autofocus />
+    <p class="or">{t('security.orChoose')} <button bind:this={choose} type="button" class="btn" onclick={pick}><Icon name="file" size={16} />{t('security.chooseAFile')}</button></p>
   {:else}
     <div class="file"><Icon name="file" size={18} /><span class="ellipsis" title={path}>{path.split(/[\\/]/).at(-1)}</span>
-      <IconButton small icon="close" label="Do not use this file" onclick={async () => { path = null; changed(); await tick(); choose?.focus(); }} /></div>
+      <IconButton small icon="close" label={t('security.doNotUseThisFile')} onclick={async () => { path = null; changed(); await tick(); choose?.focus(); }} /></div>
   {/if}
   {#if locked}
-    <SecretField bind:this={secret} label="Password of the key" autocomplete="off" bind:value={password} {error} hint="It is protected by a password, which was chosen when it was saved. Postrider does not keep it." />
+    <SecretField bind:this={secret} label={t('security.passwordOfTheKey')} autocomplete="off" bind:value={password} {error} hint={t('security.itIsProtectedByAPassword')} />
   {/if}
 </FormDialog>
 
 <style>
   p { color: var(--text-2); }
   .or { display: flex; align-items: center; gap: 10px; }
-  .file { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border: 1px solid var(--line-2); border-radius: 9px; }
+  .file { display: flex; align-items: center; gap: 10px; padding-block: 8px; padding-inline: 14px 8px; border: 1px solid var(--line-2); border-radius: 9px; }
   .file span { flex: 1; min-width: 0; }
 </style>

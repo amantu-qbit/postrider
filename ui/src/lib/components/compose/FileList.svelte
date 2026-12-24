@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // What is attached, and what is on its way.
   import type { OpenDraft } from '$lib/state/draft.svelte';
   import { attempt, toasts } from '$lib/state/ui.svelte';
@@ -24,13 +25,13 @@
 </script>
 
 {#if files.listed.length + files.uploads.length > 0}
-  <section aria-label="Attached files" {@attach toasts.keepOff(2)}>
+  <section aria-label={t('compose.attachedFiles')} {@attach toasts.keepOff(2)}>
     <ul>
       {#each files.listed as a (a.id)}
         <li>
           <span class="thumb">{#if a.preview_url && !blank.has(a.id)}<img src={a.preview_url} alt="" decoding="async" onerror={() => blank.add(a.id)} />{:else}<Icon name={fileIcon(a.mime, a.name)} size={18} />{/if}</span>
           <span class="name ellipsis" title={a.name}>{a.name}</span><small class="num">{fileSize(a.size)}</small>
-          <button type="button" class="x" aria-label="Remove {a.name}" title="Remove" onclick={(e) => { step(e.currentTarget); attempt(files.remove(a)); }}><Icon name="close" size={15} /></button>
+          <button type="button" class="x" aria-label={t('compose.removeName', { name: a.name })} title={t('common.remove')} onclick={(e) => { step(e.currentTarget); attempt(files.remove(a)); }}><Icon name="close" size={15} /></button>
         </li>
       {/each}
       {#each files.uploads as u (u.key)}
@@ -38,21 +39,21 @@
           <span class="thumb"><Icon name={u.error ? 'warning' : u.inline ? 'image' : fileIcon('', u.name)} size={18} /></span>
           <span class="about">
             <span class="top"><span class="name ellipsis" title={u.name}>{u.name}</span>{#if u.size !== null && !u.error}<small class="num">{fileSize(u.size)}</small>{/if}</span>
-            {#if u.error}<small role="alert">{u.error}</small>{:else}<progress max="1" value={u.progress ?? undefined} aria-label="Attaching {u.name}"></progress>{/if}
+            {#if u.error}<small role="alert">{u.error}</small>{:else}<progress max="1" value={u.progress ?? undefined} aria-label={t('compose.attachingName', { name: u.name })}></progress>{/if}
           </span>
-          {#if u.error}<button type="button" class="again" onclick={() => files.retry(u.key)}>Try again</button>{/if}
-          <button type="button" class="x" aria-label={u.error ? `Remove ${u.name}` : `Stop attaching ${u.name}`} title={u.error ? 'Remove' : 'Stop'} onclick={(e) => { step(e.currentTarget); files.dismiss(u.key); }}><Icon name="close" size={15} /></button>
+          {#if u.error}<button type="button" class="again" onclick={() => files.retry(u.key)}>{t('common.tryAgain')}</button>{/if}
+          <button type="button" class="x" aria-label={u.error ? t('compose.removeName', { name: u.name }) : t('compose.stopAttachingName', { name: u.name })} title={u.error ? t('common.remove') : t('common.stop')} onclick={(e) => { step(e.currentTarget); files.dismiss(u.key); }}><Icon name="close" size={15} /></button>
         </li>
       {/each}
     </ul>
-    {#if files.total >= NOTED}<p class={{ risky: files.total >= RISKY }}>{fileSize(files.total)} in all.{files.total >= RISKY ? ' Many mail servers do not accept messages this large.' : ''}</p>{/if}
+    {#if files.total >= NOTED}<p class={{ risky: files.total >= RISKY }}>{files.total >= RISKY ? t('compose.sizeInAllManyMailServers', { size: fileSize(files.total) }) : t('compose.sizeInAll', { size: fileSize(files.total) })}</p>{/if}
   </section>
 {/if}
 
 <style>
   section { flex: none; padding: 4px 0 12px; }
   ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  li { display: flex; align-items: center; gap: 8px; max-width: min(100%, 320px); height: 38px; padding-right: 5px; border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--surface); overflow: hidden; }
+  li { display: flex; align-items: center; gap: 8px; max-width: min(100%, 320px); height: 38px; padding-inline-end: 5px; border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--surface); overflow: hidden; }
   .thumb { display: grid; place-items: center; flex: none; width: 36px; height: 100%; background: var(--sunken); color: var(--text-3); }
   img { width: 36px; height: 36px; object-fit: cover; }
   .name { min-width: 0; flex: 0 1 auto; font-weight: 550; }

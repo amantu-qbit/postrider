@@ -16,7 +16,7 @@ use crate::events::Events;
 use crate::session::Session;
 use crate::writing::{drafts, lock, nudge};
 use pr_types::api::{AppEvent, Draft};
-use pr_types::{AccountId, DraftId, ErrorKind, Result};
+use pr_types::{AccountId, DraftId, ErrorKind, Result, Timestamp};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -33,10 +33,19 @@ const ASK: Duration = Duration::from_secs(10);
 /// The name of the note.
 const NOTE: &str = "drafts_lost";
 
+/// The number of a version, and when it was stored or its files were changed.
+pub(super) type Version = (u32, Timestamp);
+
+pub(super) fn version(d: &Draft) -> Version {
+    (d.rev, d.updated_at)
+}
+
 /// The copy of a draft is gone, or it is a different one.
 #[derive(Debug, Clone, Copy)]
-struct Heard {
+pub(super) struct Heard {
     at: Instant,
+    /// The one that was here then. A later one is nothing that somebody else knew of, also if it cannot be uploaded.
+    version: Version,
     /// Few others have disappeared at the same time.
     by_hand: bool,
     /// When the server was asked last for what has become of it.
@@ -44,16 +53,17 @@ struct Heard {
 }
 
 impl Heard {
-    fn now(by_hand: bool) -> Self {
+    pub fn now(version: Version, by_hand: bool) -> Self {
         Self {
             at: Instant::now(),
+            version,
             by_hand,
             asked: None,
         }
     }
 }
 
-type News = HashMap<DraftId, Heard>;
+pub(super) type News = HashMap<DraftId, Heard>;
 
 /// What others do to drafts, and what brings one back.
 pub(super) async fn listen(s: &Arc<Session>, mut events: Events) {
@@ -89,8 +99,8 @@ pub(super) async fn listen(s: &Arc<Session>, mut events: Events) {
             None => return,
             Some(AppEvent::DraftChanged { draft_id, .. }) => {
                 // Not everything that is said about drafts is bad news.
-                if is_lost(s, draft_id).await.unwrap_or(false) {
-                    news.insert(draft_id, Heard::now(false));
+                for draft in only_here(s, [draft_id]).await.unwrap_or_default() {
+                    news.insert(draft_id, Heard::now(version(&draft), false));
                     remember(s, &news).await;
                 }
             }
@@ -106,16 +116,20 @@ pub(super) async fn listen(s: &Arc<Session>, mut events: Events) {
     }
 }
 
-async fn is_lost(s: &Session, id: DraftId) -> Result<bool> {
-    Ok(only_here(s, id).await?.is_some())
-}
-
-/// The draft, if it is in Drafts here, and not on the server.
-async fn only_here(s: &Session, id: DraftId) -> Result<Option<Draft>> {
-    match drafts::stored(s, id).await?.filter(|d| !d.on_server) {
-        Some(draft) if is_being_written(s, &draft).await? => Ok(Some(draft)),
-        _ => Ok(None),
+/// Those of these drafts that are in Drafts here, and neither on the server nor about to be uploaded.
+async fn only_here(s: &Session, ids: impl IntoIterator<Item = DraftId>) -> Result<Vec<Draft>> {
+    let mut all = Vec::new();
+    for id in ids {
+        if let Some(draft) = drafts::stored(s, id).await?.filter(|d| !d.on_server)
+            && is_being_written(s, &draft).await?
+        {
+            all.push(draft);
+        }
     }
+    // Only now: one that was saved in between would look like one that has been lost.
+    let waiting = s.store.draft_uploads().await?;
+    all.retain(|d| !waiting.iter().any(|w| w.id == d.id));
+    Ok(all)
 }
 
 /// One that was thrown away is not. It is a message like others.
@@ -132,20 +146,17 @@ pub(super) async fn is_being_written(s: &Session, draft: &Draft) -> Result<bool>
 
 /// Somebody else has deleted the copies of these drafts, or changed them. What cannot be decided yet remains in
 /// `news`.
-async fn decide(s: &Arc<Session>, news: &mut News) -> Result<()> {
-    let waiting = s.store.draft_uploads().await?;
+pub(super) async fn decide(s: &Arc<Session>, news: &mut News) -> Result<()> {
     let mut lost: BTreeMap<AccountId, Vec<(Draft, Heard)>> = BTreeMap::new();
-    for (id, heard) in news.iter() {
-        let queued = s.writing.uploads.progress(*id).queued;
-        let is_newer =
-            waiting.iter().any(|w| w.id == *id) || queued.is_some_and(|(at, _)| at > heard.at);
-        // It can still be there: next to the version of somebody else, in another folder, or in the trash, from
-        // where it can be taken back.
-        if let Some(draft) = only_here(s, *id).await?.filter(|_| !is_newer) {
+    for draft in only_here(s, news.keys().copied().collect::<Vec<_>>()).await? {
+        let heard = news.get(&draft.id).copied();
+        if let Some(heard) = heard.filter(|h| h.version == version(&draft)) {
             let of_account = lost.entry(draft.account_id).or_default();
-            of_account.push((draft, *heard));
+            of_account.push((draft, heard));
         }
     }
+    // The others can still be there: next to the version of somebody else, in another folder, or in the trash, from
+    // where they can be taken back.
     news.retain(|id, _| lost.values().flatten().any(|(d, _)| d.id == *id));
     for (account, mut all) in lost {
         if s.store.queued_operations(Some(account)).await? > 0 {
@@ -181,8 +192,8 @@ async fn decide(s: &Arc<Session>, news: &mut News) -> Result<()> {
             }
             // From here on nobody may save it.
             let _order = s.writing.order.lock().await;
-            let now = only_here(s, draft.id).await?;
-            if now.is_none_or(|d| d.rev != draft.rev)
+            let now = only_here(s, [draft.id]).await?;
+            if now.first().map(version) != Some(heard.version)
                 || s.store.queued_operations(Some(account)).await? > 0
             {
                 // The user is at it at this moment. The next look will show what has become of it.
@@ -216,7 +227,10 @@ async fn tidy(s: &Arc<Session>) {
 }
 
 async fn remember(s: &Session, news: &News) {
-    let all: Vec<(&DraftId, bool)> = news.iter().map(|(id, h)| (id, h.by_hand)).collect();
+    let all: Vec<_> = news
+        .iter()
+        .map(|(id, h)| (id, h.version, h.by_hand))
+        .collect();
     let note = serde_json::to_string(&all).ok().filter(|_| !all.is_empty());
     if let Err(error) = s.store.set_note(None, NOTE, note.as_deref()).await {
         tracing::debug!(%error, "it could not be noted which drafts were changed elsewhere");
@@ -225,8 +239,8 @@ async fn remember(s: &Session, news: &News) {
 
 async fn remembered(s: &Session) -> News {
     let note = s.store.note(None, NOTE).await.ok().flatten();
-    let all = note.and_then(|n| serde_json::from_str::<Vec<(DraftId, bool)>>(&n).ok());
-    let heard = |(id, by_hand)| (id, Heard::now(by_hand));
+    let all = note.and_then(|n| serde_json::from_str::<Vec<(DraftId, Version, bool)>>(&n).ok());
+    let heard = |(id, version, by_hand)| (id, Heard::now(version, by_hand));
     all.unwrap_or_default().into_iter().map(heard).collect()
 }
 

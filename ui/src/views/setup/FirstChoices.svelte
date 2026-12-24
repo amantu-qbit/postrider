@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // The end of the first start: a few choices that matter, all with an answer already.
   import Choices from '$lib/components/form/Choices.svelte';
   import Icon from '$lib/components/Icon.svelte';
@@ -58,40 +59,40 @@
   }
 </script>
 
-<Step title="A few choices" lead="They are good as they are, and you can change them in the settings at any time.">
+<Step title={t('setup.aFewChoices')} lead={t('setup.theyAreGoodAsTheyAre')}>
   <form id={form} onsubmit={open}>
     <div class="choice">
-      <span class="label" id="{form}-images">Pictures from the web</span>
-      <small>Loading them tells the sender that you read the message, when, and roughly where.</small>
-      <Choices labelledby="{form}-images" value={s.load_remote_images} options={[{ value: 'ask', label: 'When I ask' }, { value: 'contacts', label: 'From people I know' }, { value: 'always', label: 'Always' }]} onchange={(load_remote_images) => set({ load_remote_images })} />
+      <span class="label" id="{form}-images">{t('setup.picturesFromTheWeb')}</span>
+      <small>{t('setup.loadingThemTellsTheSenderThat')}</small>
+      <Choices labelledby="{form}-images" value={s.load_remote_images} options={[{ value: 'ask', label: t('setup.whenIAsk') }, { value: 'contacts', label: t('setup.fromPeopleIKnow') }, { value: 'always', label: t('setup.always') }]} onchange={(load_remote_images) => set({ load_remote_images })} />
     </div>
     <div class="choice">
-      <span class="label" id="{form}-notifications">Notifications</span>
-      <small>Primary is mail from people, without newsletters and automatic messages.</small>
-      <Choices labelledby="{form}-notifications" value={s.notifications} options={[{ value: 'all', label: 'All new mail' }, { value: 'primary', label: 'New mail in Primary' }, { value: 'off', label: 'Nothing' }]} onchange={(notifications) => set({ notifications })} />
+      <span class="label" id="{form}-notifications">{t('setup.notifications')}</span>
+      <small>{t('setup.primaryIsMailFromPeopleWithout')}</small>
+      <Choices labelledby="{form}-notifications" value={s.notifications} options={[{ value: 'all', label: t('setup.allNewMail') }, { value: 'primary', label: t('setup.newMailInPrimary') }, { value: 'off', label: t('setup.nothing') }]} onchange={(notifications) => set({ notifications })} />
     </div>
     <div class="choice">
-      <span class="label" id="{form}-theme">Theme</span>
-      <Choices labelledby="{form}-theme" value={s.theme} options={[{ value: 'system', label: 'System', icon: 'monitor' }, { value: 'light', label: 'Light', icon: 'sun' }, { value: 'dark', label: 'Dark', icon: 'moon' }]} onchange={(theme) => set({ theme })} />
+      <span class="label" id="{form}-theme">{t('setup.theme')}</span>
+      <Choices labelledby="{form}-theme" value={s.theme} options={[{ value: 'system', label: t('setup.system'), icon: 'monitor' }, { value: 'light', label: t('setup.light'), icon: 'sun' }, { value: 'dark', label: t('setup.dark'), icon: 'moon' }]} onchange={(theme) => set({ theme })} />
     </div>
   </form>
 
   <div class="choice" bind:this={line}>
-    <span class="label">Passphrase</span>
+    <span class="label">{t('setup.passphrase')}</span>
     {#if app.passphrase}
-      <p class="set" tabindex="-1"><Icon name="check" size={16} />A passphrase protects your mail. Postrider asks for it when it starts.</p>
+      <p class="set" tabindex="-1"><Icon name="check" size={16} />{t('setup.aPassphraseProtectsYourMailPostrider')}</p>
     {:else}
-      <small>Your mail is encrypted on this computer, and the system keeps the key. Whoever can use your account on this computer can read the mail. With a passphrase they cannot, but you enter it at every start, and nobody can recover it if you forget it.</small>
+      <small>{t('setup.yourMailIsEncryptedOnThis')}</small>
       {#if choosing}
         <div class="passphrase" {@attach enter}>
-          <NewPassphrase confirm={busy ? 'One moment…' : 'Set the passphrase'} {busy} onchoose={protect} />
-          <button type="button" class="btn quiet" disabled={busy} onclick={close}>Cancel</button>
+          <NewPassphrase confirm={busy ? t('common.oneMoment') : t('setup.setThePassphrase')} {busy} onchoose={protect} />
+          <button type="button" class="btn quiet" disabled={busy} onclick={close}>{t('common.cancel')}</button>
         </div>
-      {:else}<div><button type="button" class="btn" onclick={() => (choosing = true)}>Set a passphrase</button></div>{/if}
+      {:else}<div><button type="button" class="btn" onclick={() => (choosing = true)}>{t('action.setAPassphrase')}</button></div>{/if}
     {/if}
   </div>
 
-  <div><button class="btn primary" {form} disabled={busy}>Open the inbox</button></div>
+  <div><button class="btn primary" {form} disabled={busy}>{t('setup.openTheInbox')}</button></div>
 </Step>
 
 <style>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // Where a message is on its way out, above that message in its conversation.
   import { onMount } from 'svelte';
   import type { OutboxItem } from '$lib/ipc/client';
@@ -34,18 +36,18 @@
 {#if wrong}
   <Notice icon="warning" tone={wrong.tone}><b>{wrong.title}.</b> {wrong.text}
     {#snippet actions()}
-      {#if refused(item)}<button type="button" onclick={() => router.putRight(item.account_id)}>Fix</button>{/if}
-      {#if item.state === 'sent'}<button type="button" onclick={() => run(() => composers.readdress(message, item.rejected.map((r) => r.email)).catch((e) => toasts.error(e)))}>Correct the address{item.rejected.length > 1 ? 'es' : ''}</button>{/if}
-      {@render ways('Edit')}
-      {#if item.error?.detail}<button type="button" onclick={() => dialogs.details(item.error!)}>Details</button>{/if}
+      {#if refused(item)}<button type="button" onclick={() => router.putRight(item.account_id)}>{t('outbox.fix')}</button>{/if}
+      {#if item.state === 'sent'}<button type="button" onclick={() => run(() => composers.readdress(message, item.rejected.map((r) => r.email)).catch((e) => toasts.error(e)))}>{t('outbox.correctTheAddresses', { count: item.rejected.length })}</button>{/if}
+      {@render ways(t('common.edit'))}
+      {#if item.error?.detail}<button type="button" onclick={() => dialogs.details(item.error!)}>{t('common.details')}</button>{/if}
     {/snippet}
   </Notice>
 {:else if planned(item)}
-  <Notice icon="scheduled">Will be sent on <b>{fullDate(item.send_at)}</b>.
-    {#snippet actions()}{@render ways('Cancel and edit')}{/snippet}
+  <Notice icon="scheduled"><T k="outbox.willBeSentOn" values={{ date: fullDate(item.send_at) }} />
+    {#snippet actions()}{@render ways(t('outbox.cancelAndEdit'))}{/snippet}
   </Notice>
 {:else}
-  <Notice icon="sent">Sending…
-    {#snippet actions()}{#if can.includes(stop)}<button type="button" onclick={() => run(() => takeBack(item.id))}>Undo</button>{/if}{/snippet}
+  <Notice icon="sent">{t('outbox.sending')}
+    {#snippet actions()}{#if can.includes(stop)}<button type="button" onclick={() => run(() => takeBack(item.id))}>{t('common.undo')}</button>{/if}{/snippet}
   </Notice>
 {/if}

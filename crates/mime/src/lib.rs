@@ -14,6 +14,7 @@ mod build;
 #[cfg(test)]
 #[path = "../tests/common/busy.rs"]
 mod busy;
+pub mod calendar;
 mod category;
 mod charset;
 mod compose;

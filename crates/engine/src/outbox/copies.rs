@@ -5,8 +5,9 @@ use pr_store::{FileWriter, NewFile};
 use pr_types::{Error, MessageHeaders, MessageSource, Result};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-/// What is longer than this without an empty line is no header.
-const LONGEST_HEADER: usize = 256 << 10;
+/// What is longer than this without an empty line is no header. It has room for tens of thousands of recipients,
+/// and the Message-ID comes after them.
+const LONGEST_HEADER: usize = 2 << 20;
 const END_OF_HEADER: &[u8] = b"\r\n\r\n";
 
 fn not_written(error: std::io::Error) -> Error {

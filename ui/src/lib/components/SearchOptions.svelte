@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   import { searchBoxes, searchPlaces } from '$lib/state/nav';
   import { build, parse, type Fields } from '$lib/util/query';
   import { anyTime, describeWhen, same, spans } from '$lib/util/when';
@@ -24,40 +25,40 @@
 </script>
 
 <form onsubmit={(e) => { e.preventDefault(); onsearch(result); }}>
-  <label for="so-from">From</label><input id="so-from" class="field" bind:value={f.from} data-autofocus autocomplete="off" />
-  <label for="so-to">To</label><input id="so-to" class="field" bind:value={f.to} autocomplete="off" />
-  <label for="so-subject">Subject</label><input id="so-subject" class="field" bind:value={f.subject} autocomplete="off" />
-  <label for="so-words">Has the words</label><input id="so-words" class="field" bind:value={f.words} autocomplete="off" />
-  <label for="so-without">Without</label><input id="so-without" class="field" bind:value={f.without} autocomplete="off" />
-  <label for="so-size">Size</label>
+  <label for="so-from">{t('search.from')}</label><input id="so-from" class="field" bind:value={f.from} data-autofocus autocomplete="off" />
+  <label for="so-to">{t('search.to')}</label><input id="so-to" class="field" bind:value={f.to} autocomplete="off" />
+  <label for="so-subject">{t('common.subject')}</label><input id="so-subject" class="field" bind:value={f.subject} autocomplete="off" />
+  <label for="so-words">{t('search.hasTheWords')}</label><input id="so-words" class="field" bind:value={f.words} autocomplete="off" />
+  <label for="so-without">{t('search.without')}</label><input id="so-without" class="field" bind:value={f.without} autocomplete="off" />
+  <label for="so-size">{t('search.size')}</label>
   <div class="pair">
-    <select class="field" bind:value={f.sizeOp} aria-label="Compare size"><option value="larger">larger than</option><option value="smaller">smaller than</option></select>
+    <select class="field" bind:value={f.sizeOp} aria-label={t('search.compareSize')}><option value="larger">{t('search.largerThan')}</option><option value="smaller">{t('search.smallerThan')}</option></select>
     <input id="so-size" class="field" type="number" min="0" step="any" bind:value={() => f.size, (v) => (f.size = v === null || v === undefined ? '' : String(v))} /><span>MB</span>
   </div>
-  <label for="so-within">Date</label>
+  <label for="so-within">{t('search.date')}</label>
   <div class="pair">
     <select id="so-within" class="field when" value={between ? 'between' : describeWhen(f)} onchange={(e) => choose(e.currentTarget.value)}>
       {#each spans as s (s.label)}<option value={s.label}>{s.label}</option>{/each}
-      <option value="between">Between two days</option>
+      <option value="between">{t('search.betweenTwoDays')}</option>
       {#if !listed && !between}<option value={describeWhen(f)}>{describeWhen(f)}</option>{/if}
     </select>
-    {#if between}<span class="days"><input class="field" type="date" aria-label="First day" bind:value={f.after} /> – <input class="field" type="date" aria-label="Last day" aria-invalid={wrong} bind:value={f.before} /></span>{/if}
+    {#if between}<span class="days"><input class="field" type="date" aria-label={t('search.firstDay')} bind:value={f.after} /> – <input class="field" type="date" aria-label={t('search.lastDay')} aria-invalid={wrong} bind:value={f.before} /></span>{/if}
   </div>
-  <label for="so-where">Search in</label>
+  <label for="so-where">{t('search.searchIn')}</label>
   <select id="so-where" class="field" bind:value={f.where}>
     {#each searchPlaces as { value, label } (value)}<option {value}>{label}</option>{/each}
-    {#if labels.length}<optgroup label="Labels and folders">{#each labels as { value, label } (value)}<option {value}>{label}</option>{/each}</optgroup>{/if}
+    {#if labels.length}<optgroup label={t('search.labelsAndFolders')}>{#each labels as { value, label } (value)}<option {value}>{label}</option>{/each}</optgroup>{/if}
     {#if other}<option value={other}>{other.replaceAll('"', '')}</option>{/if}
   </select>
   <span></span>
   <div class="checks">
-    <label><input type="checkbox" bind:checked={f.attachment} /> Has attachment</label>
-    <label><input type="checkbox" bind:checked={f.unread} /> Unread</label>
-    <label><input type="checkbox" bind:checked={f.starred} /> Starred</label>
+    <label><input type="checkbox" bind:checked={f.attachment} /> {t('search.hasAttachment')}</label>
+    <label><input type="checkbox" bind:checked={f.unread} /> {t('search.unread')}</label>
+    <label><input type="checkbox" bind:checked={f.starred} /> {t('mailbox.starred')}</label>
   </div>
   <div class="buttons">
-    <button type="button" class="btn quiet" disabled={!result || wrong} onclick={() => onfilter(result)}>Create filter</button>
-    <button type="submit" class="btn primary" disabled={!result || wrong}>Search</button>
+    <button type="button" class="btn quiet" disabled={!result || wrong} onclick={() => onfilter(result)}>{t('search.createFilter')}</button>
+    <button type="submit" class="btn primary" disabled={!result || wrong}>{t('common.search')}</button>
   </div>
 </form>
 

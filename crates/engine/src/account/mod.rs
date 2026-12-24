@@ -23,7 +23,10 @@ mod worker;
 
 pub(crate) use answer::Arriving;
 pub(crate) use intake::take_in;
-pub(crate) use link::{Connect, Entered, GRANT, Keys, Link, PASSWORD, Register, Servers, Tokens};
+pub(crate) use link::{
+    CALENDAR_GRANT, Connect, Entered, GRANT, Keys, Link, PASSWORD, Register, Servers, Tokens,
+    for_calendars,
+};
 
 use crate::session::Session;
 use crate::setup::servers;

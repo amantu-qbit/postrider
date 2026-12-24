@@ -273,7 +273,7 @@ fn a_forward_that_comes_from_a_server_is_shown_but_never_carried_out_here() {
             let rules = mine.rules().await;
             assert_eq!(rules[1].name, "copy", "{rules:?}");
             let note = rules[1].server_note.clone().unwrap();
-            assert!(note.contains("Save it here"), "{note}");
+            assert!(note.contains("another device"), "{note}");
             deliver(&tb, &me, "one");
             deliver_report(&tb, &me, "two");
             arrived(&tb, &me, &["one", "two"]);
@@ -387,6 +387,57 @@ fn made_up() -> Vec<Vec<Rule>> {
             }))
             .collect(),
     ]
+}
+
+/// It names all the scripts before it, so that computers that were away for long find their way.
+#[test]
+fn a_script_with_a_long_history_is_a_script_like_any_other() {
+    let Some(tb) = testbed() else { return };
+    run(async {
+        for server in SERVERS {
+            let me = tb.user_on(server, "filters-history");
+            let mut first = Real::new(&tb, &me).await;
+            first.save("star", "from:bob", &[RuleAction::Star]).await;
+            first.agreed().await;
+            let there = client(&tb, &me);
+            let found = there.filters().await.unwrap();
+            let mut rules = found.rules;
+            let place = rules.iter().position(|r| r.id == MARKER).unwrap();
+            let old = Marker::read(&rules[place]).unwrap();
+            let before = (0..300).map(|n| format!("{n:032x}"));
+            let before = std::iter::once(old.stamp).chain(before);
+            rules[place] = Marker::new(before, old.at, old.ledger).rule();
+            let version = found.version.as_deref();
+            there.set_rules(&rules, version).await.unwrap();
+
+            let mut second = Real::new(&tb, &me).await;
+            second.look().await;
+            second
+                .save("read", "from:bob", &[RuleAction::MarkRead])
+                .await;
+            second.agreed().await;
+            first.look().await;
+            for computer in [&first, &second] {
+                let list = computer.rules().await;
+                assert!(
+                    list.len() == 2 && list.iter().all(|r| r.on_server),
+                    "{list:?}"
+                );
+            }
+            let rules = there.filters().await.unwrap().rules;
+            let marker = rules.iter().find_map(Marker::read).unwrap();
+            assert_eq!(marker.after.len(), 200);
+            first.stop().await;
+            second.stop().await;
+            deliver(&tb, &me, "one");
+            let flags = &arrived(&tb, &me, &["one"])["one"][0].1;
+            assert!(
+                flags.contains("\\Flagged") && flags.contains("\\Seen"),
+                "{flags:?}"
+            );
+            tb.remove(&me);
+        }
+    });
 }
 
 /// The marker alone says who has written a script.

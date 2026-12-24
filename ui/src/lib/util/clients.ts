@@ -1,5 +1,6 @@
 // Registering Postrider with a provider that lets only programs it knows use its sign-in page: what to choose
 // there, and what can be right as an answer. The address of the provider's own guide comes from the engine.
+import { t } from '$lib/i18n/i18n.svelte';
 import type { OAuthClient, OAuthProvider } from '$lib/ipc/client';
 import { providerName, sameProvider } from './provider';
 import { checkIssuer } from './servers';
@@ -18,28 +19,30 @@ export function guideTo(provider: OAuthProvider, returnsTo: string | null): Guid
   switch (provider.type) {
     case 'google': return {
       steps: [
-        'Sign in to the Google Cloud console with the account whose mail you want here, and create a project. Any name will do. Switch on the Gmail API for it.',
-        'Choose “Personal” when you are asked who will use it. It then works for this one account, without a check by Google.',
-        'Under “Clients”, create one of the type “Desktop app”.',
-        'Copy its client ID and client secret into the fields below. Google shows the secret only once.',
+        t('connection.signInToTheGoogleCloud'),
+        t('connection.choosePersonalWhenYouAreAsked'),
+        t('connection.underClientsCreateOneOfThe'),
+        t('connection.copyItsClientIdAndClient'),
       ],
-      note: 'For several Google accounts choose “External” instead, and publish the project: as long as it is in testing, Google asks you to sign in again every seven days. When you sign in, Google warns about a program that it has not verified. That is your own.',
-      idName: 'Client ID', secret: 'needed',
+      note: t('connection.forSeveralGoogleAccountsChooseExternal'),
+      idName: t('connection.clientId'), secret: 'needed',
     };
     case 'microsoft': return {
       steps: [
-        'Open “App registrations” in the Microsoft Entra admin center, and choose “New registration”. Any name will do.',
-        'Allow accounts in any organizational directory and personal Microsoft accounts.',
-        `As redirect URI choose “Public client/native (mobile & desktop)”${returnsTo ? ` and enter ${returnsTo}` : ''}`,
-        'Copy the application (client) ID into the field below.',
+        t('connection.openAppRegistrationsInTheMicrosoft'),
+        t('connection.allowAccountsInAnyOrganizational'),
+        returnsTo ? t('connection.asRedirectUriChoosePublicClient', { address: returnsTo }) : t('connection.asRedirectUriChoosePublicClient2'),
+        t('connection.copyTheApplicationClientIdInto'),
       ],
-      note: 'Microsoft registers programs only in a directory. One from work or school exists already, but its administrator may have to allow this. For a personal account you have to sign up for Azure first, which may ask for a payment card.',
-      idName: 'Application (client) ID', secret: 'none',
+      note: t('connection.microsoftRegistersProgramsOnlyIn'),
+      idName: t('connection.applicationClientId'), secret: 'none',
     };
     default: return {
       // As the engine does it: a port of this computer, a new one each time (RFC 8252).
-      steps: [`Ask whoever runs ${provider.type === 'custom' && !provider.issuer ? 'the sign-in service' : providerName(provider)} for a client ID for a desktop program that uses PKCE. It returns to ${returnsTo ?? 'http://127.0.0.1/'}, each time with another port.`],
-      note: null, idName: 'Client ID', secret: 'optional',
+      steps: [provider.type === 'custom' && !provider.issuer
+        ? t('connection.askWhoeverRunsTheSignIn', { address: returnsTo ?? 'http://127.0.0.1/' })
+        : t('connection.askWhoeverRunsNameForA', { name: providerName(provider), address: returnsTo ?? 'http://127.0.0.1/' })],
+      note: null, idName: t('connection.clientId'), secret: 'optional',
     };
   }
 }
@@ -47,8 +50,8 @@ export function guideTo(provider: OAuthProvider, returnsTo: string | null): Guid
 /** Why the page about it comes up. `has`: there is a registration already. */
 export function introduce(provider: OAuthProvider, has: boolean): { title: string; lead: string } {
   const name = providerName(provider);
-  return has ? { title: `Your registration with ${name}`, lead: `If ${name} shows an error that speaks of the client, one of these is wrong or was deleted.` }
-    : { title: `${name} does not know this build of Postrider`, lead: `${name} offers its sign-in page only to programs that are registered there, and this build of Postrider is not.` };
+  return has ? { title: t('connection.yourRegistrationWithName', { name }), lead: t('connection.ifNameShowsAnErrorThat', { name }) }
+    : { title: t('connection.nameDoesNotKnowThisBuild', { name }), lead: t('connection.nameOffersItsSignInPage', { name }) };
 }
 
 /** What is typed. The address counts only where the service itself is a part of it. */
@@ -59,19 +62,19 @@ export const entryOf = (c: OAuthClient | null): ClientEntry => ({ issuer: c?.pro
 
 /** Why something cannot be an id from there. */
 function objection(provider: OAuthProvider, id: string): string | null {
-  if (/\s/.test(id)) return 'There cannot be a space in it.';
-  if (provider.type === 'google' && !id.endsWith('.apps.googleusercontent.com')) return 'An ID from Google ends with .apps.googleusercontent.com';
-  if (provider.type === 'microsoft' && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return 'An ID from Microsoft looks like 1a2b3c4d-0000-0000-0000-1a2b3c4d5e6f';
+  if (/\s/.test(id)) return t('connection.thereCannotBeASpaceIn');
+  if (provider.type === 'google' && !id.endsWith('.apps.googleusercontent.com')) return t('connection.anIdFromGoogleEndsWith');
+  if (provider.type === 'microsoft' && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return t('connection.anIdFromMicrosoftLooksLike');
   return null;
 }
 /** `any`: which service it is, is entered as well. */
 export function checkClient(provider: OAuthProvider, e: ClientEntry, any = false): ClientErrors {
-  const { idName, secret } = guideTo(provider, null);
+  const { secret } = guideTo(provider, null);
   const id = e.id.trim();
   const wrong: Record<keyof ClientEntry, string | null> = {
     issuer: any ? checkIssuer(e.issuer) : null,
-    id: id === '' ? `Enter the ${idName.charAt(0).toLowerCase()}${idName.slice(1)}.` : objection(provider, id),
-    secret: secret === 'needed' && e.secret.trim() === '' ? 'Enter the client secret.' : null,
+    id: id === '' ? (provider.type === 'microsoft' ? t('connection.enterTheApplicationClientId') : t('connection.enterTheClientId')) : objection(provider, id),
+    secret: secret === 'needed' && e.secret.trim() === '' ? t('connection.enterTheClientSecret') : null,
   };
   return Object.fromEntries(Object.entries(wrong).filter(([, text]) => text !== null));
 }

@@ -48,6 +48,7 @@ stopped with it. Nothing keeps a `Store` or a key alive after that.
 | `outbox/` | `compose.send`, `outbox.*`: `sender` hands out what is due, `road` knows which servers can be reached, `filing` sees to the copy in Sent; `post` for letters of the program, `finish` for its end |
 | `people/` | `contacts.*`, and reading and writing address books: vCard, and `table` for CSV |
 | `keys/` | `keys.*`, `compose.check_recipients`, looking keys up, opening and protecting messages |
+| `calendar/` | `calendars.*`, `events.*`: `find` (where the calendars of an account are, and who may get its password), `sources` (connecting and removing), `sync` (one task per source, both ways, and what happens when two have changed the same event), `events` (showing, changing, undoing), `invites`, `remind` |
 | `notify.rs` | whether the user is told something, and how much of it |
 | `timers/` | everything that happens because time passes: snoozed mail, and what the store does when nobody waits |
 | `testing/` | a mail server in memory, and a session around it |
@@ -289,8 +290,13 @@ forward, go through `outbox::post(Letter)`: the same path without undo period.
 While a server cannot be reached or does not let us in, no message is tried. The server is asked at growing
 distances instead (`MailSubmitter::verify`), and what waits goes out as soon as it answers, one message at a time
 for each account. A message that fails although the server is there has waiting times of its own, each longer
-than the last, and is given up after two days. The user is told once per message and reason, and only if there
-is something for them to do.
+than the last, and is given up after two days. That is so as well if the server names a time, because it can mean
+one recipient: many servers turn away for five minutes whom they have not seen before. The user is told once per
+message and reason, and only if there is something for them to do.
+
+If the account gets another server, `outbox::forget_server` drops what was learned about the old one. When the
+program ends, `app.prepare_quit` also names what is planned for later: nobody sends it while the program does not
+run.
 
 After sending, the related message gets `ANSWERED` or `FORWARDED`, the recipients rise in the contacts, and
 the copy for Sent is settled. If the server saves it, the scope of Sent is synced after 2, 10 and 60 s, and only
@@ -335,7 +341,8 @@ keeps them equal. How it does so is explained there, in the comments of its file
   A filter that a server cannot decide exactly, and an action it does not have, stay here without any further ado.
 * **Forwarding happens once.** Whoever is about to forward something for a filter asks `filters::is_ours` first. In
   accounts with such a server the flag `FORWARDED` on a message belongs to the script, so for them no filter
-  sets it here (`filters::leaves_receipts`).
+  sets it here (`filters::leaves_receipts`). If no script that is known here explains it, the server is asked. If
+  that cannot be reached, the message counts as forwarded.
 * **Changes.** Whoever changes filters holds `filters::Memory::books` for as long as the change takes, calls
   `filters::watch` before letting go of them, or the first filter would miss mail that arrives right then, and
   `filters::changed` afterwards. `rules::{save, delete, reorder}` do so. After something a script depends on has
@@ -348,12 +355,16 @@ keeps them equal. How it does so is explained there, in the comments of its file
   answer is no trouble of the account, so nobody calls `Account::heard`. The list of filters says what the matter
   is (`Rule::server_note`), and `SettingsChanged` that it says something else now.
 * **The script** has every filter as the user wrote it (`shared.rs`), and one entry that is no filter (`note::Marker`)
-  with a version and with what earlier scripts have forwarded. All rules of the script are made from that again,
+  with a version, with the names of the last 200 scripts, so that a computer that was away for long does not bring
+  back what was deleted, and with what earlier scripts have forwarded. All rules of the script are made from that again,
   here and on every other computer. If the format changes in a way that older programs would misunderstand, raise
   `note::VERSION`: they leave such a script alone.
 * **Trust.** A filter from a server is checked like one from the interface (`rules::examine`) and applies to this
-  account only. Nothing is ever forwarded from here because a server said so.
-* **Automatic replies** are up to the provider, and to the script if that has none. One in the script is for all
+  account only. Nothing is ever forwarded from here because a server said so. The server itself does it, though, so
+  the list of filters points out every forward to an address that nobody has entered on this computer.
+* **Automatic replies** are up to the provider, and to the script if that has none. A computer that uses the account
+  in another way may have set one in the script even if the provider has its own, so `accounts.vacation` shows that
+  one, too, and `accounts.set_vacation` ends it. One in the script is for all
   addresses of the account, so whoever changes those calls `filters::addresses_changed`. Stalwart makes a script of
   its own out of a reply that is set over JMAP, and uses it in place of ours. So `accounts.set_vacation` ends only
   when ours is in use again (`filters::reply_was_set`).

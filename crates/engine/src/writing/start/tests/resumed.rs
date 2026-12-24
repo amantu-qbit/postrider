@@ -11,12 +11,12 @@ fn edit_as_new(message_id: MessageId) -> ComposeFrom {
     ComposeFrom::EditAsNew { message_id }
 }
 
-fn go_on(message_id: MessageId) -> ComposeFrom {
+pub(super) fn go_on(message_id: MessageId) -> ComposeFrom {
     ComposeFrom::Continue { message_id }
 }
 
 /// As another program would have written it.
-fn written(subject: &str, id: &str, more: &str) -> String {
+pub(super) fn written(subject: &str, id: &str, more: &str) -> String {
     let picture = raw_part(
         "image/png",
         "Content-ID: <cat@phone>\nContent-Disposition: inline; filename=cat.png",
@@ -42,7 +42,11 @@ fn written(subject: &str, id: &str, more: &str) -> String {
     )
 }
 
-async fn left_in_drafts(b: &mut Bench, raw: String, subject: &str) -> (MessageId, ThreadId) {
+pub(super) async fn left_in_drafts(
+    b: &mut Bench,
+    raw: String,
+    subject: &str,
+) -> (MessageId, ThreadId) {
     let n = b.server.deliver("Drafts", raw);
     b.server.flag(n, Flags::DRAFT | Flags::SEEN, Flags::empty());
     b.settled().await;
@@ -177,27 +181,6 @@ async fn our_own_copy_is_our_draft() {
         (same.id, same.rev, same.html, same.attachments),
         (d.id, d.rev, d.html, vec![a])
     );
-}
-
-#[tokio::test]
-async fn a_draft_that_goes_away_while_it_is_open() {
-    for style in [Style::Folders, Style::Labels] {
-        let mut b = Bench::new(FakeServer::new(style)).await;
-        let (id, _) = left_in_drafts(&mut b, written("Offer", "1@phone", ""), "Offer").await;
-        let d = start(&b, go_on(id)).await.unwrap();
-        b.server.delete(b.server.messages("Drafts")[0].id);
-        b.settled().await;
-        let req = |force| SaveDraftReq {
-            draft: d.clone(),
-            force,
-        };
-        let e = draft_save(&b.session, req(false)).await.unwrap_err();
-        assert_eq!(e.kind, ErrorKind::Conflict, "{style:?} {e:?}");
-        // The user wants it all the same.
-        draft_save(&b.session, req(true)).await.unwrap();
-        uploaded(&mut b, d.id).await;
-        assert_eq!(b.server.subjects("Drafts"), ["Offer"]);
-    }
 }
 
 #[tokio::test]

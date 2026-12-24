@@ -5,7 +5,7 @@ use pr_types::api::AccountRef;
 use tokio::sync::Notify;
 
 /// `accounts.update` with `enabled`.
-async fn switch(b: &Bench, on: bool) {
+pub(super) async fn switch(b: &Bench, on: bool) {
     let new = pr_store::AccountSettings {
         enabled: Some(on),
         ..Default::default()

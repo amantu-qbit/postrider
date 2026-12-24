@@ -1,6 +1,6 @@
 //! Automatic replies that arrive, next to filters that go on working.
 
-use super::{LIMIT, Real, SERVERS, arrived, client, config, jmap, send, testbed};
+use super::{LIMIT, Real, SERVERS, arrived, client, config, jmap, send, send_with, testbed};
 use crate::accounts::{save_identity, set_vacation, vacation};
 use crate::rules::tests::run;
 use pr_testbed::{Server, Testbed, User, wait_until};
@@ -190,6 +190,83 @@ fn a_reply_of_another_program_is_shown() {
             assert!(account.status().error.is_none());
             computer.stop().await;
             tb.remove(&me);
+        }
+    });
+}
+
+/// The computer at work reads mail over IMAP and has the reply in our script. The one at home speaks JMAP, for
+/// which this server has a reply of another kind.
+#[test]
+fn a_reply_that_was_set_over_another_protocol_is_seen_and_ends_when_it_is_switched_off() {
+    let Some(tb) = testbed() else { return };
+    run(async {
+        let [me, friend] = ["reply-me", "reply-friend"].map(|t| tb.user_on(Server::Stalwart, t));
+        let mut work = Real::new(&tb, &me).await;
+        work.look().await;
+        let reply = away("I am in the mountains.");
+        set(&work, reply.clone()).await.unwrap();
+        work.stop().await;
+
+        let mut home = Real::with(&tb, &me, jmap(&tb, &me)).await;
+        home.look().await;
+        assert_eq!(get(&home).await, reply);
+        let off = Vacation {
+            enabled: false,
+            ..reply.clone()
+        };
+        set(&home, off).await.unwrap();
+        assert!(!get(&home).await.enabled);
+        send(&tb, &friend, &me, "one");
+        arrived(&tb, &me, &["one"]);
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(replies(&tb, &friend), 0);
+
+        // Another one is the only one.
+        set(&home, away("Back on Monday.")).await.unwrap();
+        assert_eq!(get(&home).await.message, "Back on Monday.");
+        send(&tb, &friend, &me, "two");
+        arrived(&tb, &me, &["two"]);
+        wait_until(LIMIT, "a reply", || {
+            (replies(&tb, &friend) == 1).then_some(())
+        });
+        home.stop().await;
+        [&me, &friend].iter().for_each(|user| tb.remove(user));
+    });
+}
+
+/// Or two programs answer each other, or everybody on a list hears that somebody is away.
+#[test]
+fn neither_lists_nor_programs_nor_the_user_get_replies() {
+    let Some(tb) = testbed() else { return };
+    run(async {
+        for way in 0..3 {
+            let server = SERVERS[way.min(1)];
+            let [me, list, person] =
+                ["reply-me", "reply-list", "reply-person"].map(|t| tb.user_on(server, t));
+            let config = if way == 2 {
+                jmap(&tb, &me)
+            } else {
+                config(&tb, &me)
+            };
+            let mut computer = Real::with(&tb, &me, config).await;
+            computer.look().await;
+            set(&computer, away("Back on Monday.")).await.unwrap();
+            computer.look().await;
+            computer.stop().await;
+            send_with(&tb, &list, &me, "one", "List-Id: <all.example.net>\r\n");
+            send_with(&tb, &list, &me, "two", "Auto-Submitted: auto-replied\r\n");
+            send(&tb, &me, &me, "three");
+            arrived(&tb, &me, &["one", "two", "three"]);
+            // Whoever comes last has got a reply, so the others would have one as well.
+            send(&tb, &person, &me, "four");
+            wait_until(LIMIT, &format!("a reply, {server:?} {way}"), || {
+                (replies(&tb, &person) == 1).then_some(())
+            });
+            assert_eq!(replies(&tb, &list), 0, "{server:?} {way}");
+            assert_eq!(replies(&tb, &me), 0, "{server:?} {way}");
+            [&me, &list, &person]
+                .iter()
+                .for_each(|user| tb.remove(user));
         }
     });
 }

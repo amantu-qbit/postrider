@@ -1,11 +1,11 @@
 <script lang="ts">
+  import { along, language, t } from '$lib/i18n/i18n.svelte';
   // One line of recipients: those that are there, a field for the next one, and suggestions for it.
   // The field stands where the next one goes, which is between the others while one is being edited.
   import { rpc, type Address, type Contact } from '$lib/ipc/client';
   import type { Field, OpenDraft } from '$lib/state/draft.svelte';
   import { attempt, floating, toasts } from '$lib/state/ui.svelte';
   import { composing } from '$lib/util/events';
-  import { plural } from '$lib/util/format';
   import { addRecipients, formatRecipient, formatRecipients, isAddress, looksLikeList, objection, parseRecipients, sameAddress } from '$lib/util/recipients';
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import Avatar from '../Avatar.svelte';
@@ -200,8 +200,8 @@
       else return;
       e.stopPropagation();
     }
-    else if ((e.key === 'Backspace' || e.key === 'ArrowLeft') && start && place > 0 && !e.altKey && !mod) pick(place - 1);
-    else if ((e.key === 'Delete' || e.key === 'ArrowRight') && last && place < list.length && !e.altKey && !mod) pick(place);
+    else if ((e.key === 'Backspace' || along(e.key) === 'ArrowLeft') && start && place > 0 && !e.altKey && !mod) pick(place - 1);
+    else if ((e.key === 'Delete' || along(e.key) === 'ArrowRight') && last && place < list.length && !e.altKey && !mod) pick(place);
     else if (e.key.toLowerCase() === 'a' && mod && !e.shiftKey && text === '' && list.length > 0) pick(list.length - 1, 0);
     else return;
     e.preventDefault();
@@ -259,7 +259,7 @@
     picked = null;
     hand(() => { focus(); input.select(); });
   }
-  const copy = (list: readonly Address[]) => attempt(navigator.clipboard.writeText(formatRecipients(list)).then(() => { if (list.length > 1) toasts.show(`${plural(list.length, 'address', 'addresses')} copied`, { seconds: 3 }); }));
+  const copy = (list: readonly Address[]) => attempt(navigator.clipboard.writeText(formatRecipients(list)).then(() => { if (list.length > 1) toasts.show(t('compose.countAddressesCopied', { count: list.length }), { seconds: 3 }); }));
   function moveTo(target: Field): void {
     const items = chosen();
     if (items.length === 0) return;
@@ -273,13 +273,13 @@
     const items = chosen();
     const one = items.length === 1 ? items[0]! : null;
     const actions: MenuItem[] = [
-      ...(one ? [{ heading: one.email || 'No address' }, { label: 'Edit', icon: 'edit' as const, keys: 'F2', run: () => edit(i) }] : [{ heading: `${items.length} recipients` }]),
-      { label: one ? 'Copy address' : 'Copy addresses', icon: 'copy', run: () => copy(items) },
+      ...(one ? [{ heading: one.email || t('compose.noAddress') }, { label: t('common.edit'), icon: 'edit' as const, keys: 'F2', run: () => edit(i) }] : [{ heading: t('compose.countRecipients', { count: items.length }) }]),
+      { label: t('compose.copyAddresses', { count: items.length }), icon: 'copy', run: () => copy(items) },
       'separator',
-      ...FIELDS.filter((f) => f !== field).map((f): MenuItem => ({ label: `Move to ${fieldName[f]}`, icon: 'right', run: () => moveTo(f) })),
-      { label: 'Remove', icon: 'close', run: remove },
+      ...FIELDS.filter((f) => f !== field).map((f): MenuItem => ({ label: t('compose.moveToName', { name: fieldName[f] }), icon: 'right', run: () => moveTo(f) })),
+      { label: t('common.remove'), icon: 'close', run: remove },
     ];
-    floating.openMenu(chip(i)!, 'Recipient', actions, 'start');
+    floating.openMenu(chip(i)!, t('compose.recipient'), actions, 'start');
   }
 
   const index = (e: Event) => { const c = (e.target as Element).closest<HTMLElement>('[data-chip]'); return c ? Number(c.dataset.chip) : -1; };
@@ -287,7 +287,7 @@
     const i = index(e);
     if (i < 0 || !picked) return;
     const mod = e.ctrlKey || e.metaKey;
-    const by = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+    const by = along(e.key) === 'ArrowLeft' ? -1 : along(e.key) === 'ArrowRight' ? 1 : 0;
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       const next = FIELDS[FIELDS.indexOf(field) + (e.key === 'ArrowUp' ? -1 : 1)];
       if (next) moveTo(next);
@@ -367,8 +367,8 @@
     let n = chips.findIndex((c) => c.top > first.top + first.height * 1.8);
     if (n < 0) return;
     // Room for the number behind them.
-    const room = box.getBoundingClientRect().right - 110;
-    while (n > 1 && chips[n - 1]!.right > room) n--;
+    const edge = box.getBoundingClientRect(), outside = (c: DOMRect) => (language.rtl ? c.left < edge.left + 110 : c.right > edge.right - 110);
+    while (n > 1 && outside(chips[n - 1]!)) n--;
     cut = n;
   }
   $effect(() => {
@@ -396,18 +396,18 @@
       {#if i === place}{@render entryField()}{/if}
       <span class={['chip', { wrong, keyless: keyless.has(a.email.toLowerCase()), on: i >= from && i <= to, before: over === i, after: over === list.length && i === list.length - 1 }]}>
         <button type="button" data-chip={i} tabindex="-1" aria-haspopup="menu" title={wrong ?? (a.name ? a.email : undefined)}
-          aria-label="{a.name ? `${a.name}, ${a.email}` : a.email}{wrong ? `. ${wrong}` : keyless.has(a.email.toLowerCase()) ? '. No key' : ''}" onclick={(e) => { if (e.detail === 0) menu(e, i); }}>
+          aria-label={[a.name ? `${a.name}, ${a.email}` : a.email, wrong || (keyless.has(a.email.toLowerCase()) && t('compose.noKey'))].filter(Boolean).join('. ')} onclick={(e) => { if (e.detail === 0) menu(e, i); }}>
           {#if wrong}<Icon name="warning" size={13} />{:else if keyless.has(a.email.toLowerCase())}<Icon name="unlock" size={13} />{/if}<span class="ellipsis">{a.name ?? a.email}</span>
         </button>
-        <button type="button" class="x" tabindex="-1" aria-label="Remove {a.name ?? a.email}" onclick={() => { picked = { anchor: i, head: i }; remove(); }}><Icon name="close" size={13} /></button>
+        <button type="button" class="x" tabindex="-1" aria-label={t('compose.removeName', { name: a.name ?? a.email })} onclick={() => { picked = { anchor: i, head: i }; remove(); }}><Icon name="close" size={13} /></button>
       </span>
     {/each}
-    {#if shown.length < list.length}<button type="button" class="rest" tabindex="-1" onclick={focus}>and {list.length - shown.length} more</button>{/if}
+    {#if shown.length < list.length}<button type="button" class="rest" tabindex="-1" onclick={focus}>{t('message.andMore', { count: list.length - shown.length })}</button>{/if}
     {#if place >= shown.length}{@render entryField()}{/if}
   </div>
 
   {#if found.length > 0 && focused}
-    <ul id="{id}-list" class="scroll" role="listbox" aria-label="Suggestions">
+    <ul id="{id}-list" class="scroll" role="listbox" aria-label={t('common.suggestions')}>
       {#each found as c, i (c.id)}
         <!-- The field keeps the focus and handles the keys. -->
         <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -429,8 +429,8 @@
   input.inside { flex: 0 1 auto; }
   /* Until something is typed, it does not take a line of its own: nothing moves when Tab passes through.
      Behind the longest recipient there is room for the cursor. */
-  input.idle { flex: 1 1 0; min-width: 0; margin-left: -4px; padding: 0; }
-  input.idle:focus { min-width: 8px; margin-left: 0; }
+  input.idle { flex: 1 1 0; min-width: 0; margin-inline-start: -4px; padding: 0; }
+  input.idle:focus { min-width: 8px; margin-inline-start: 0; }
   input:focus-visible { outline: none; }
   .chip { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: min(100% - 12px, 280px); height: 26px; border: 1px solid var(--line-2); border-radius: 13px; background: var(--surface); touch-action: none; }
   .chip:hover { background: var(--hover); }
@@ -440,14 +440,14 @@
   .chip.before::before, .chip.after::after { content: ''; position: absolute; inset: -1px auto -1px -4px; width: 2px; border-radius: 1px; background: var(--accent); }
   .chip.after::after { inset: -1px -4px -1px auto; }
   .chip button { height: 100%; outline: none; }
-  .chip [data-chip] { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 0 2px 0 11px; }
+  .chip [data-chip] { display: flex; align-items: center; gap: 5px; min-width: 0; padding-block: 0; padding-inline: 11px 2px; }
   .chip:has([data-chip]:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
   .x { flex: none; display: grid; place-items: center; width: 22px; border-radius: 11px; opacity: 0.7; }
   .x:hover { opacity: 1; background: var(--press); }
   .rest { height: 26px; padding: 0 10px; border-radius: 13px; color: var(--accent); font-weight: 600; }
   .rest:hover { background: var(--hover); }
   .end { order: 1; flex: none; display: flex; padding: 4px 0; }
-  ul { position: absolute; z-index: 5; top: calc(100% + 2px); left: 28px; width: min(400px, calc(100% - 28px)); max-height: 336px; margin: 0; padding: 6px; list-style: none; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-2); }
+  ul { position: absolute; z-index: 5; top: calc(100% + 2px); inset-inline-start: 28px; width: min(400px, calc(100% - 28px)); max-height: 336px; margin: 0; padding: 6px; list-style: none; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-2); }
   li { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 3px 10px; border-radius: 8px; }
   .at { background: var(--hover); }
   .who { min-width: 0; display: grid; line-height: 1.3; }

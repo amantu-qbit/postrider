@@ -1,4 +1,5 @@
 // Turns key presses into commands, including sequences such as "g i".
+import { t } from '$lib/i18n/i18n.svelte';
 import { composing } from '$lib/util/events';
 import { app } from './app.svelte';
 import { floating } from './ui.svelte';
@@ -36,7 +37,7 @@ export function showKeys(keys: string, isMac = mac()): string {
   const names: Record<string, string> = isMac
     ? { Mod: '⌘', Shift: '⇧', Enter: '↩', Escape: 'Esc', ArrowDown: '↓', ArrowUp: '↑', Delete: '⌦', Plus: '+', Minus: '−' }
     : { Mod: 'Ctrl', Escape: 'Esc', ArrowDown: '↓', ArrowUp: '↑', Plus: '+', Minus: '−' };
-  return keys.split(' ').map((k) => k.split(/(?<=.)\+/).map((p) => names[p] ?? (p.length === 1 ? p.toUpperCase() : p)).join(isMac ? '' : '+')).join(' then ');
+  return keys.split(' ').map((k) => k.split(/(?<=.)\+/).map((p) => names[p] ?? (p.length === 1 ? p.toUpperCase() : p)).join(isMac ? '' : '+')).reduce((first, second) => t('commands.keyThenKey', { first, second }));
 }
 
 export const typing = (t: EventTarget | null): boolean =>

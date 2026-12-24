@@ -328,7 +328,7 @@ impl World {
     }
 
     async fn step(&mut self, step: usize) {
-        match self.dice.below(26) {
+        match self.dice.below(28) {
             0..=8 => self.write(step).await,
             9..=11 => self.take_back().await,
             12 | 13 => self.insist().await,
@@ -357,6 +357,16 @@ impl World {
                 .await;
             }
             24 => {
+                let on = self.dice.one_in(2);
+                self.log.push(format!("   switched on: {on}"));
+                accounts::switch(self.b(), on).await;
+            }
+            25 => {
+                let wait = Duration::from_secs(300);
+                self.log.push("   Bob is put off".into());
+                self.server.put_off(BOB, wait);
+            }
+            26 => {
                 self.log.push("   restart".into());
                 self.restart().await;
             }
@@ -385,7 +395,7 @@ impl World {
         self.server.heal();
         // Accept certificates, sign in again.
         let b = self.b();
-        b.session.send(AppEvent::AccountsChanged);
+        accounts::switch(b, true).await;
         let quiet = Cell::new(0);
         b.until("everything has been tried", || async {
             // Everything is due now: what is planned, and what waits for a moment of its own or for the server.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // An answer that was begun and not sent, at the end of its conversation.
   import { rpc, type Draft } from '$lib/ipc/client';
   import { toasts } from '$lib/state/ui.svelte';
@@ -18,7 +19,7 @@
   async function discard(): Promise<void> {
     const doing = begin();
     try {
-      doing.report('Draft discarded', [(await rpc('drafts.discard', { draft_id: draft.id })).undo]);
+      doing.report(t('compose.draftDiscarded'), [(await rpc('drafts.discard', { draft_id: draft.id })).undo]);
     } catch (e) {
       toasts.error(e);
     }
@@ -27,19 +28,19 @@
 </script>
 
 <div class="draft">
-  <button type="button" class="open" title="Continue writing" onclick={onopen}>
+  <button type="button" class="open" title={t('compose.continueWriting')} onclick={onopen}>
     <span class="pen"><Icon name="edit" size={17} /></span>
-    <b>Draft</b>
-    <span class="ellipsis">{text || '(empty)'}</span>
+    <b>{t('compose.draft')}</b>
+    <span class="ellipsis">{text || t('message.emptyDraft')}</span>
     <time class="num" title={fullDate(draft.updated_at)}>{rowDate(draft.updated_at)}</time>
   </button>
-  <IconButton small icon="trash" label="Discard draft" onclick={discard} />
+  <IconButton small icon="trash" label={t('action.discardDraft')} onclick={discard} />
 </div>
 
 <style>
   .draft { display: flex; align-items: center; height: 54px; border-bottom: 1px solid var(--line); }
   .draft:hover { background: var(--hover); }
-  .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: 100%; padding: 0 8px 0 3px; text-align: left; }
+  .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; height: 100%; padding-block: 0; padding-inline: 3px 8px; text-align: start; }
   .open:focus-visible { outline-offset: -2px; }
   .open > span:not(.pen) { flex: 1; color: var(--text-3); }
   .pen { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--sunken); color: var(--text-2); }

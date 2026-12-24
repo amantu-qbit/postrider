@@ -75,6 +75,7 @@ impl Write {
             ledger: self.marker.ledger,
             composed: script(&self.plan.rules),
             missing: std::mem::take(&mut note.seen.missing),
+            lacks: None,
         };
         for entry in self.entries {
             if let Some(known) = note.known.iter_mut().find(|k| k.key == entry.key) {

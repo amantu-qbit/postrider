@@ -107,6 +107,16 @@ smtp_password: Secret | null,
  */
 oauth_flow: string | null, };
 
+export type AddCalendarServerReq = { 
+/**
+ * What the user calls it. Empty: the name of the server.
+ */
+name: string, 
+/**
+ * `https://…`, or only the name of a server.
+ */
+url: string, username: string, password: Secret, };
+
 export type Address = { name: string | null, 
 /**
  * Domain part lower-cased, local part as written. Unicode, not punycode.
@@ -137,7 +147,7 @@ certificate?: CertificateProblem, server?: ServerPart, };
 /**
  * Pushed to the UI. Events say what became stale; the UI fetches what it currently shows.
  */
-export type AppEvent = { "type": "threads_changed", account_id: AccountId, mailbox_ids: Array<MailboxId>, thread_ids: Array<ThreadId> | null, } | { "type": "counts", counts: Array<MailboxCount>, tabs: Array<TabCount>, } | { "type": "coverage_changed", account_id: AccountId, error: ApiError | null, } | { "type": "mailboxes_changed" } | { "type": "accounts_changed" } | { "type": "settings_changed" } | { "type": "contacts_changed" } | { "type": "sync", status: SyncStatus, } | { "type": "notify", kind: NotifyKind, account_id: AccountId, thread_id: ThreadId, title: string, body: string, more: number, sound: boolean, } | { "type": "outbox", item: OutboxItem, } | { "type": "draft_changed", draft_id: DraftId, gone: boolean, } | { "type": "keys_changed" } | { "type": "body_ready", message_id: MessageId, } | { "type": "oauth", flow: string, error: ApiError | null, } | { "type": "export_progress", done: number, total: number, waits: Waits | null, } | { "type": "import_progress", done: number, total: number, waits: Waits | null, } | { "type": "action_failed", account_id: AccountId, action: Action, thread_ids: Array<ThreadId>, error: ApiError, } | { "type": "locked" } | { "type": "unlocked" } | { "type": "open_thread", thread_id: ThreadId, } | { "type": "open_composer", from: ComposeFrom, } | { "type": "follow_link", href: string, } | { "type": "focus" };
+export type AppEvent = { "type": "threads_changed", account_id: AccountId, mailbox_ids: Array<MailboxId>, thread_ids: Array<ThreadId> | null, } | { "type": "counts", counts: Array<MailboxCount>, tabs: Array<TabCount>, } | { "type": "coverage_changed", account_id: AccountId, error: ApiError | null, } | { "type": "mailboxes_changed" } | { "type": "accounts_changed" } | { "type": "settings_changed" } | { "type": "contacts_changed" } | { "type": "calendars_changed" } | { "type": "events_changed" } | { "type": "event_failed", title: string, error: ApiError, } | { "type": "event_conflict", event_id: EventId, title: string, } | { "type": "sync", status: SyncStatus, } | { "type": "notify", kind: NotifyKind, account_id: AccountId, thread_id: ThreadId, title: string, body: string, more: number, sound: boolean, } | { "type": "remind", event: EventRef, title: string, body: string, sound: boolean, } | { "type": "outbox", item: OutboxItem, } | { "type": "draft_changed", draft_id: DraftId, gone: boolean, } | { "type": "keys_changed" } | { "type": "body_ready", message_id: MessageId, } | { "type": "oauth", flow: string, error: ApiError | null, } | { "type": "export_progress", done: number, total: number, waits: Waits | null, } | { "type": "import_progress", done: number, total: number, waits: Waits | null, } | { "type": "action_failed", account_id: AccountId, action: Action, thread_ids: Array<ThreadId>, error: ApiError, } | { "type": "locked" } | { "type": "unlocked" } | { "type": "open_thread", thread_id: ThreadId, } | { "type": "open_event", event: EventRef, } | { "type": "open_composer", from: ComposeFrom, } | { "type": "follow_link", href: string, } | { "type": "focus" };
 
 export type AttachReq = { draft_id: DraftId, source: AttachSource, 
 /**
@@ -262,6 +272,94 @@ certificate: CertificateProblem | null,
  */
 other: LocalProgram | null, };
 
+export type Calendar = { id: CalendarId, source_id: CalendarSourceId, name: string, 
+/**
+ * Hex colour, from the server unless the user has chosen another one.
+ */
+color: string, 
+/**
+ * Its events are shown and announced.
+ */
+visible: boolean, 
+/**
+ * If not, its events can only be looked at.
+ */
+writable: boolean, 
+/**
+ * New events go here. There is exactly one, if there is any that can be written to.
+ */
+is_default: boolean, 
+/**
+ * The server tells guests about changes by itself.
+ */
+schedules: boolean, };
+
+/**
+ * How the calendars of a mail account can be reached.
+ */
+export type CalendarAccess = { "type": "ready" } | { "type": "elsewhere", host: string, } | { "type": "browser", provider: OAuthProvider, 
+/**
+ * If not, a client id has to be entered in the settings first.
+ */
+available: boolean, } | { "type": "unknown" } | { "type": "none", reason: string, };
+
+export type CalendarId = number;
+
+/**
+ * The calendars of a mail account that could be shown.
+ */
+export type CalendarOffer = { account_id: AccountId, 
+/**
+ * The address of the account.
+ */
+name: string, access: CalendarAccess, };
+
+/**
+ * A mail account whose calendars are shown, or a server that was added for its calendars alone.
+ */
+export type CalendarSource = { id: CalendarSourceId, 
+/**
+ * `None` for a server that was added by itself.
+ */
+account_id: AccountId | null, 
+/**
+ * The address of the account, or what the user calls the server.
+ */
+name: string, 
+/**
+ * Where the calendars are, e.g. `caldav.example.com`.
+ */
+host: string, syncing: boolean, 
+/**
+ * Why nothing new comes from there at the moment. It is tried again without being asked, but
+ * for `Auth` the user has to do something.
+ */
+error: ApiError | null, last_sync: number | null, };
+
+/**
+ * Where calendars come from: a mail account, or a server that has only those.
+ */
+export type CalendarSourceId = number;
+
+export type CalendarSourceRef = { source_id: CalendarSourceId, };
+
+/**
+ * Everything the side of the calendar shows.
+ */
+export type Calendars = { 
+/**
+ * In the order in which they were added.
+ */
+sources: Array<CalendarSource>, 
+/**
+ * By source, and there in the order of the server.
+ */
+calendars: Array<Calendar>, 
+/**
+ * Mail accounts whose calendars are not shown.
+ */
+offers: Array<CalendarOffer>, };
+
 export type Candidate = { config: AccountConfig, 
 /**
  * e.g. "IMAP · imap.example.com"
@@ -317,6 +415,17 @@ export type ComposeFrom = { "type": "blank", account_id: AccountId | null, } | {
 
 export type ComposeReq = { from: ComposeFrom, };
 
+export type ConnectCalendarsReq = { account_id: AccountId, 
+/**
+ * The user has seen that the password of the account goes to this server as well. Without it, a
+ * server that is not the one of the mail is not signed in to.
+ */
+confirmed_host: string | null, 
+/**
+ * From a finished `calendars.oauth_start`, where `access` is `Browser`.
+ */
+oauth_flow: string | null, };
+
 export type Contact = { 
 /**
  * 0 when creating.
@@ -362,6 +471,8 @@ export type Coverage = "complete" | "loading" | "partial";
 export type CreateMailboxReq = { account_id: AccountId, name: string, parent_id: MailboxId | null, kind: MailboxKind, color: string | null, };
 
 export type CryptoScheme = "open_pgp" | "smime";
+
+export type DeleteEventReq = { event: EventRef, scope: EventScope, };
 
 export type Density = "comfortable" | "default" | "compact";
 
@@ -480,6 +591,96 @@ export type Empty = Record<symbol, never>;
  * protocol crates must map server responses precisely. When unsure, prefer `Protocol`.
  */
 export type ErrorKind = "auth" | "network" | "timeout" | "certificate" | "tls_required" | "rate_limited" | "quota" | "not_found" | "permission" | "unsupported" | "state_expired" | "uncertain" | "protocol" | "invalid" | "conflict" | "locked" | "crypto" | "storage" | "cancelled" | "internal";
+
+/**
+ * Everything about one time at which an event takes place.
+ */
+export type EventDetail = { event_id: EventId, instance: number | null, calendar_id: CalendarId, fields: EventFields, status: EventStatus, organizer: Address | null, attendees: Array<InviteAttendee>, my_response: InviteResponse | null, 
+/**
+ * The calendar can be written to, and nobody else has invited the user.
+ */
+can_edit: boolean, 
+/**
+ * The calendar can be written to.
+ */
+can_delete: boolean, state: EventState, 
+/**
+ * With `state: Conflict`: what the event is like on the server. `None`: it was deleted there.
+ */
+theirs: EventFields | null, 
+/**
+ * Why the change has not arrived at the server.
+ */
+error: ApiError | null, };
+
+/**
+ * What the user can fill in.
+ */
+export type EventFields = { title: string, location: string, 
+/**
+ * Plain text.
+ */
+description: string, 
+/**
+ * A web page, or empty.
+ */
+url: string, start: number, 
+/**
+ * For whole days as in [`Invite`]: midnight UTC of the last day.
+ */
+end: number, all_day: boolean, 
+/**
+ * The time zone it was planned in, such as `Europe/Berlin`. The same event keeps its time there when
+ * clocks are changed. `None`: wherever the user is.
+ */
+zone: string | null, repeat: Repeat, 
+/**
+ * Minutes before it begins, at most ten. Negative: after that.
+ */
+reminders: Array<number>, busy: boolean, private: boolean, };
+
+/**
+ * An event with all its repetitions.
+ */
+export type EventId = number;
+
+export type EventListReq = { 
+/**
+ * Everything that takes place between these two, or in part. At most 400 days.
+ */
+from: number, until: number, 
+/**
+ * Only events with all of these words. Empty: all.
+ */
+search: string, };
+
+export type EventPage = { 
+/**
+ * By beginning; whole days first.
+ */
+events: Array<Occurrence>, 
+/**
+ * There are more than can be shown.
+ */
+truncated: boolean, };
+
+export type EventRef = { event_id: EventId, 
+/**
+ * See [`Occurrence::instance`].
+ */
+instance: number | null, };
+
+export type EventSaved = { event: EventRef, 
+/**
+ * For `events.undo`, for some minutes.
+ */
+undo: number | null, };
+
+export type EventScope = "this" | "all";
+
+export type EventState = "synced" | "waiting" | "conflict";
+
+export type EventStatus = "confirmed" | "tentative" | "cancelled";
 
 /**
  * File chosen by the user.
@@ -626,7 +827,11 @@ recurrence: string | null,
 /**
  * The user's own answer so far.
  */
-my_response: InviteResponse | null, };
+my_response: InviteResponse | null, 
+/**
+ * The event is in one of the user's calendars.
+ */
+in_calendar: EventRef | null, };
 
 export type InviteAttendee = { address: Address, response: InviteResponse | null, };
 
@@ -772,6 +977,11 @@ export type MessageId = number;
 
 export type MessageRef = { message_id: MessageId, };
 
+/**
+ * Only the time, as when it is dragged. All other fields stay.
+ */
+export type MoveEventReq = { event: EventRef, start: number, end: number, all_day: boolean, scope: EventScope, };
+
 export type NotificationMode = "all" | "primary" | "off";
 
 export type NotifyKind = "new_mail" | "snooze_ended" | "send_failed";
@@ -820,6 +1030,28 @@ export type OAuthStartRes = { flow: string,
  * Already opened in the browser; shown so the user can copy it.
  */
 auth_url: string, };
+
+/**
+ * One time at which an event takes place.
+ */
+export type Occurrence = { event_id: EventId, 
+/**
+ * Which one of a series: when it would begin if it had never been moved. `None` if it does not
+ * repeat.
+ */
+instance: number | null, calendar_id: CalendarId, title: string, location: string, start: number, 
+/**
+ * For whole days as in [`Invite`]: midnight UTC of the last day.
+ */
+end: number, all_day: boolean, status: EventStatus, busy: boolean, 
+/**
+ * The user has been invited and has not said yes.
+ */
+my_response: InviteResponse | null, 
+/**
+ * Somebody else has invited the user, so the time is not theirs to change.
+ */
+invited: boolean, state: EventState, };
 
 export type OpenAttachmentReq = { message_id: MessageId, part: string, 
 /**
@@ -977,7 +1209,51 @@ export type ReorderAccountsReq = { account_ids: Array<AccountId>, };
 
 export type ReorderRulesReq = { rule_ids: Array<RuleId>, };
 
-export type RespondInviteReq = { message_id: MessageId, response: InviteResponse, comment: string | null, };
+/**
+ * Whether and how an event repeats.
+ */
+export type Repeat = { "type": "never" } | { "type": "rule" } & RepeatRule | { "type": "other", text: string, };
+
+/**
+ * The usual ways to repeat something.
+ */
+export type RepeatRule = { every: RepeatUnit, 
+/**
+ * Every so many of them, from 1 to 999.
+ */
+interval: number, 
+/**
+ * With `Week`: on these days, 1 for Monday to 7 for Sunday. Empty: on that of the beginning.
+ */
+weekdays: Array<number>, 
+/**
+ * With `Month`: on the same weekday, such as the second Tuesday, and not on the same date. The
+ * fifth one is always the last.
+ */
+same_weekday: boolean, 
+/**
+ * Midnight UTC of the last possible day.
+ */
+until: number | null, 
+/**
+ * This many times in all. Not together with `until`.
+ */
+count: number | null, };
+
+export type RepeatUnit = "day" | "week" | "month" | "year";
+
+export type RespondInviteReq = { message_id: MessageId, response: InviteResponse, comment: string | null, 
+/**
+ * Put the event into this calendar as well. One that is in a calendar already gets the answer
+ * there, and is not added a second time.
+ */
+calendar_id?: CalendarId, };
+
+export type RespondInviteRes = { 
+/**
+ * Where the event is now, if it is in a calendar.
+ */
+in_calendar: EventRef | null, };
 
 export type RevokeKeyReq = { fingerprint: string, reason: RevokeReason, };
 
@@ -1049,6 +1325,26 @@ export type SaveDraftRes = { draft_id: DraftId, rev: number, thread_id: ThreadId
  * As in [`Draft`]. A copy that is still being uploaded counts as not there.
  */
 on_server: boolean, };
+
+export type SaveEventReq = { 
+/**
+ * `None` creates one.
+ */
+event: EventRef | null, 
+/**
+ * The other one if it is to be moved there.
+ */
+calendar_id: CalendarId, fields: EventFields, 
+/**
+ * What the user began with. Fields that are the same in both have not been touched, so they keep
+ * what somebody else may have written into them meanwhile.
+ */
+was?: EventFields, 
+/**
+ * For a series. `All` moves the others by as much as this one, and is the only choice if `repeat`
+ * has changed.
+ */
+scope: EventScope, };
 
 export type SavedPaths = { paths: Array<string>, };
 
@@ -1189,7 +1485,29 @@ key_lookup: boolean, onboarding_done: boolean,
  * The last ones used while writing, newest first. Here, because they are part of what the
  * user wrote.
  */
-recent_emoji: Array<string>, };
+recent_emoji: Array<string>, 
+/**
+ * Of the interface, as a language tag such as `pt-BR`. Empty: that of the system.
+ */
+language: string, 
+/**
+ * Which day a week begins with in the calendar.
+ */
+week_start: WeekStart, 
+/**
+ * Announce events that are about to begin. Like everything else, not during quiet hours.
+ */
+event_reminders: boolean, 
+/**
+ * Minutes before a new event begins at which to announce it. `None`: not at all.
+ */
+default_reminder: number | null, };
+
+export type SettleEventReq = { event_id: EventId, 
+/**
+ * The user's own version goes to the server; otherwise it is given up.
+ */
+keep_mine: boolean, };
 
 /**
  * What the account signs in with. The secret itself lives in the vault.
@@ -1337,6 +1655,8 @@ export type TrustSenderReq = {
  */
 sender: string, allow_images: boolean, };
 
+export type UndoEventReq = { undo: number, };
+
 export type UndoReq = { action_id: ActionId, };
 
 export type UnlockReq = { passphrase: Secret, };
@@ -1375,6 +1695,25 @@ config: AccountConfig | null, password: Secret | null,
  * `None` changes nothing.
  */
 smtp_password: SmtpPassword | null, oauth_flow: string | null, };
+
+/**
+ * `None` changes nothing.
+ */
+export type UpdateCalendarReq = { calendar_id: CalendarId, 
+/**
+ * Only on this device, like the colour.
+ */
+name: string | null, color: string | null, visible: boolean | null, 
+/**
+ * `true` makes it the one for new events.
+ */
+is_default: boolean | null, };
+
+export type UpdateCalendarSourceReq = { source_id: CalendarSourceId, name: string | null, 
+/**
+ * For a server that was added by itself. It is tried first.
+ */
+password: Secret | null, };
 
 /**
  * `None` changes nothing.
@@ -1431,6 +1770,8 @@ until: number | null, };
  * Reasons to be careful with a message.
  */
 export type Warning = { "type": "forged_sender" } | { "type": "misleading_name", claimed: string, } | { "type": "reply_to_differs", address: string, } | { "type": "lookalike_domain", resembles: string, } | { "type": "first_contact" } | { "type": "marked_phishing" };
+
+export type WeekStart = "system" | "monday" | "saturday" | "sunday";
 
 export type WhileLocked = "keep_working" | "disconnect";
 
@@ -1529,7 +1870,7 @@ export interface Methods {
   /** Save as .eml. */
   "messages.export": { req: ExportReq; res: SavedPaths };
   "messages.unsubscribe": { req: MessageRef; res: UnsubscribeRes };
-  "messages.respond_invite": { req: RespondInviteReq; res: Empty };
+  "messages.respond_invite": { req: RespondInviteReq; res: RespondInviteRes };
   "messages.send_receipt": { req: MessageRef; res: Empty };
   /** Download if necessary and open a read-only copy with the default application. A message is handed to the */
   /** interface instead. */
@@ -1606,4 +1947,28 @@ export interface Methods {
   /** Ask the recipient's mail provider for their key (WKD), also if `Settings::key_lookup` is off. What */
   /** is found is stored as unverified, as if it had come by itself. */
   "keys.lookup": { req: LookupKeyReq; res: Array<Key> };
+  "calendars.list": { req: Empty; res: Calendars };
+  /** Find out where the calendars of a mail account are. No password is sent for that. */
+  "calendars.look": { req: AccountRef; res: CalendarOffer };
+  /** Open the browser to sign in for the calendars of an account; goes on like `accounts.oauth_start`. */
+  "calendars.oauth_start": { req: AccountRef; res: OAuthStartRes };
+  /** Show the calendars of a mail account. Answers when they are listed; their events follow. */
+  "calendars.connect": { req: ConnectCalendarsReq; res: CalendarSource };
+  /** Show the calendars of a CalDAV server. */
+  "calendars.add_server": { req: AddCalendarServerReq; res: CalendarSource };
+  "calendars.update_source": { req: UpdateCalendarSourceReq; res: CalendarSource };
+  /** Take the calendars off this device. On the server nothing changes, and changes that have not */
+  /** arrived there are lost. */
+  "calendars.disconnect": { req: CalendarSourceRef; res: Empty };
+  "calendars.update": { req: UpdateCalendarReq; res: Calendar };
+  /** Answers at once; `AppEvent::CalendarsChanged` tells how it goes. */
+  "calendars.sync_now": { req: Empty; res: Empty };
+  "events.list": { req: EventListReq; res: EventPage };
+  "events.get": { req: EventRef; res: EventDetail };
+  /** Stored at once, and sent to the server by and by, as everything below. */
+  "events.save": { req: SaveEventReq; res: EventSaved };
+  "events.move": { req: MoveEventReq; res: EventSaved };
+  "events.delete": { req: DeleteEventReq; res: EventSaved };
+  "events.undo": { req: UndoEventReq; res: Empty };
+  "events.settle": { req: SettleEventReq; res: Empty };
 }

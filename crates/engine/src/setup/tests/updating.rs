@@ -427,10 +427,15 @@ async fn another_server_is_another_mailbox_and_another_port_is_not() {
     // What the engine learns from the mail that comes in.
     let store = &d.session.store;
     let whose = Some("id mx.example.org");
-    store
-        .set_note(Some(id), "auth_server", whose)
-        .await
-        .unwrap();
+    let notes = [
+        ("auth_server", whose),
+        // And from the mail that goes out.
+        ("outbox keeps copies", Some("yes")),
+        ("outbox largest message", Some("1000")),
+    ];
+    for (name, value) in notes {
+        store.set_note(Some(id), name, value).await.unwrap();
+    }
 
     let port = config(server("imap.example.org", 1993, "anna@example.org"));
     let req = UpdateAccountReq {
@@ -446,8 +451,10 @@ async fn another_server_is_another_mailbox_and_another_port_is_not() {
         scopes.iter().all(|s| s.state.is_some()),
         "it goes on where it was"
     );
-    let known = arrivals::learned_server(&d.session, id).await.unwrap();
-    assert_eq!(known.map(|k| k.to_string()).as_deref(), whose);
+    for (name, value) in notes {
+        let known = d.session.store.note(Some(id), name).await.unwrap();
+        assert_eq!(known.as_deref(), value, "{name}");
+    }
 
     let moved = config(server("imap.new.example", 993, "anna@example.org"));
     let req = UpdateAccountReq {
@@ -467,6 +474,10 @@ async fn another_server_is_another_mailbox_and_another_port_is_not() {
     );
     let known = arrivals::learned_server(&d.session, id).await.unwrap();
     assert_eq!(known, None, "a stranger could use this name now");
+    for (name, _) in notes {
+        let known = d.session.store.note(Some(id), name).await.unwrap();
+        assert_eq!(known, None, "{name}");
+    }
     assert!(d.said().await.contains(&AppEvent::MailboxesChanged));
     d.restart().await;
     d.until_idle(id).await;

@@ -3,6 +3,7 @@
 //! program must not hide behind one.
 
 use super::{NAME, OPEN, QUIT, WRITE, Wish, describe};
+use crate::language::say;
 use ksni::menu::StandardItem;
 use ksni::{Handle, Icon, MenuItem, OfflineReason, ToolTip, TrayMethods as _};
 use std::sync::Arc;
@@ -85,6 +86,11 @@ impl Tray {
             .await;
     }
 
+    /// It speaks another language now.
+    pub async fn reword(&self) {
+        self.handle.update(|_| {}).await;
+    }
+
     /// Take the icon away before the program has ended, so that nobody clicks on it any more.
     pub async fn close(&self) {
         let _ = tokio::time::timeout(Duration::from_secs(1), self.handle.shutdown()).await;
@@ -162,9 +168,9 @@ impl ksni::Tray for Item {
         (self.tell)(Wish::Open { token: token() });
     }
     fn menu(&self) -> Vec<MenuItem<Self>> {
-        let entry = |label: &str, wish: fn() -> Wish| {
+        let entry = |label: &'static str, wish: fn() -> Wish| {
             StandardItem {
-                label: label.into(),
+                label: say(label).into(),
                 activate: Box::new(move |item: &mut Self| (item.tell)(wish())),
                 ..StandardItem::default()
             }

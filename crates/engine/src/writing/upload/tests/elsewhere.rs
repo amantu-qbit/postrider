@@ -1,10 +1,12 @@
 //! Another device works with the same drafts.
 
+use super::super::elsewhere::{Heard, News, Version, decide, is_being_written, version};
 use super::*;
 use crate::testing::server::Seen;
+use crate::writing::draft_save;
 use crate::writing::testing::{start, up_to_date};
-use pr_types::MailboxRole;
-use pr_types::api::{ComposeFrom, MailboxRef};
+use pr_types::api::{ComposeFrom, MailboxRef, SaveDraftReq};
+use pr_types::{MailboxKind, MailboxRole, RemoteMailbox};
 
 /// What another program makes of a draft: a new message, and the old one is deleted.
 fn continued(server: &FakeServer, m: &Seen, text: &str) {
@@ -244,10 +246,11 @@ async fn several_can_be_thrown_away_one_after_the_other() {
         let trash = b.role(MailboxRole::Trash);
         for (n, (id, m)) in all.iter().enumerate() {
             b.server.delete(m.id);
-            let was_seen = format!("[{id},true]");
             b.until("it was looked at", || async {
                 let note = b.session.store.note(None, "drafts_lost").await.unwrap();
-                note.is_some_and(|note| note.contains(&was_seen))
+                let note = note.unwrap_or_else(|| "[]".into());
+                let all: Vec<(DraftId, Version, bool)> = serde_json::from_str(&note).unwrap();
+                all.iter().any(|(d, _, was_seen)| d == id && *was_seen)
                     || b.list(trash.clone()).await.len() > n
             })
             .await;
@@ -278,6 +281,107 @@ async fn whoever_goes_on_with_it_brings_it_back() {
         let rows = b.list(b.role(MailboxRole::Drafts)).await;
         assert_eq!(rows.len(), 1, "{style:?}");
     }
+}
+
+/// Nothing is on its way to the server, not even a mailbox that it does not have yet.
+async fn at_rest() -> Bench {
+    let b = idle().await;
+    for (name, role) in [
+        ("Drafts", MailboxRole::Drafts),
+        ("Trash", MailboxRole::Trash),
+    ] {
+        let mailbox = RemoteMailbox {
+            remote_id: name.into(),
+            path: vec![name.into()],
+            parent: None,
+            stable_id: None,
+            role: Some(role),
+            kind: MailboxKind::Folder,
+            selectable: true,
+            subscribed: true,
+            can_rename: false,
+            can_delete: false,
+            total: None,
+            unread: None,
+            color: None,
+        };
+        let store = &b.session.store;
+        store.add_mailbox(b.id, mailbox, None).await.unwrap();
+    }
+    b
+}
+
+/// It is saved at any moment while it is decided what becomes of the version before, of which the copy is gone.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_newest_words_do_not_follow_the_old_ones_into_the_trash() {
+    const TIMES: u32 = 400;
+    let b = at_rest().await;
+    let mut all = Vec::new();
+    for _ in 0..TIMES {
+        let mut d = empty(&b).await;
+        save(&b, &mut d).await;
+        // It is in Drafts, and neither on the server nor on the way there.
+        b.session.store.withdraw_draft(d.id).await.unwrap();
+        let heard = Heard::now(version(&stored(&b, d.id).await), true);
+        let news = News::from([(d.id, heard)]);
+        all.push((d, news));
+    }
+    // Nobody looks for what has become of it any longer.
+    tokio::time::sleep(b.session.pace(Duration::from_secs(31))).await;
+    let (d, mut news) = all.pop().unwrap();
+    decide(&b.session, &mut news).await.unwrap();
+    let now = stored(&b, d.id).await;
+    let is_shown = is_being_written(&b.session, &now).await.unwrap();
+    assert!(!is_shown, "without a new version it belongs into the trash");
+    let mut takes = Duration::from_millis(4);
+    let end = Instant::now() + Duration::from_secs(10);
+    for (n, (mut d, mut news)) in (0..).zip(all) {
+        if Instant::now() > end {
+            // The computer is busy.
+            break;
+        }
+        d.html = "<div>The newest words</div>".into();
+        let (s, draft) = (b.session.clone(), d.clone());
+        let force = false;
+        let began = Instant::now();
+        let saving = tokio::spawn(async move {
+            draft_save(&s, SaveDraftReq { draft, force }).await.unwrap();
+            began.elapsed()
+        });
+        while began.elapsed() < takes * (n * 37 % 100) / 50 {
+            tokio::task::yield_now().await;
+        }
+        decide(&b.session, &mut news).await.unwrap();
+        takes = (takes * 7 + saving.await.unwrap()) / 8;
+        let now = stored(&b, d.id).await;
+        assert_eq!(now.html, d.html);
+        let is_shown = is_being_written(&b.session, &now).await.unwrap();
+        assert!(is_shown, "{n}, {takes:?}: they are in the trash");
+        let waiting = b.session.store.draft_uploads().await.unwrap();
+        assert!(waiting.iter().any(|w| w.id == d.id), "{n}");
+    }
+}
+
+/// What nobody else may read stays here, which looks the same as if a server had lost it. If the program has ended
+/// meanwhile, the only difference is that this is another version.
+#[tokio::test]
+async fn a_secret_that_was_written_since_stays() {
+    let b = at_rest().await;
+    let mut d = empty(&b).await;
+    save(&b, &mut d).await;
+    let heard = Heard::now(version(&stored(&b, d.id).await), true);
+    d.encrypt = true;
+    write(&b, &mut d, "The secret").await;
+    // There is no key for a copy that only the user can read.
+    upload(&b.session, d.id).await.unwrap();
+    assert!(b.session.store.draft_uploads().await.unwrap().is_empty());
+    tokio::time::sleep(b.session.pace(Duration::from_secs(31))).await;
+    let mut news = News::from([(d.id, heard)]);
+    decide(&b.session, &mut news).await.unwrap();
+    assert!(news.is_empty());
+    let now = stored(&b, d.id).await;
+    assert!(now.html.contains("The secret"));
+    assert!(is_being_written(&b.session, &now).await.unwrap());
 }
 
 /// Two drafts of this device are not taken for versions of each other.

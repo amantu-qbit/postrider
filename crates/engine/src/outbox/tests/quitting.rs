@@ -26,7 +26,8 @@ fn quitting_sends_what_could_still_be_taken_back() {
             let start = Instant::now();
             let left = finish(&b.session, WAIT).await.unwrap();
             println!("{style:?}: 5 messages in {:?}", start.elapsed());
-            assert_eq!(states(&left), [], "what is planned is no reason to stay");
+            let planned = [("later", OutboxState::Scheduled)];
+            assert_eq!(states(&left), planned, "nobody will send it at that time");
             assert_eq!(b.server.submitted().len(), 5);
             // Nothing is left to be done for them the next time but the planned one.
             b.restart().await;
@@ -69,12 +70,13 @@ fn quitting_without_a_connection_says_what_remains() {
             "nobody has to wait: {:?}",
             start.elapsed()
         );
-        assert_eq!(states(&left), [("one", OutboxState::Waiting)]);
+        let waits = OutboxState::Waiting;
+        let planned = ("planned", OutboxState::Scheduled);
+        assert_eq!(states(&left), [("one", waits), planned]);
 
         // The time of the other comes while nobody runs.
         pass(&b, 2 * HOUR);
         let left = finish(&b.session, WAIT).await.unwrap();
-        let waits = OutboxState::Waiting;
         assert_eq!(states(&left), [("one", waits), ("planned", waits)]);
         b.restart().await;
         b.server.offline(false);
@@ -139,7 +141,9 @@ fn what_was_cut_off_is_in_doubt_and_told_the_next_time() {
         let id = sent(&b, &[ANN], "Lunch").await;
         b.until("the server has it", || async {
             let left = finish(&b.session, Duration::from_millis(100)).await;
-            states(&left.unwrap()) == [("Lunch", OutboxState::Sending)]
+            // It counts as being sent a moment before that.
+            let is_there = b.server.count(Call::Submit) == 1;
+            states(&left.unwrap()) == [("Lunch", OutboxState::Sending)] && is_there
         })
         .await;
         // Nobody answers for as long as anybody waits.

@@ -1,13 +1,13 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // The list is the one that the keys themselves come from, so it cannot be out of date.
   import SearchField from '$lib/components/form/SearchField.svelte';
   import Section from '$lib/components/form/Section.svelte';
   import Toggle from '$lib/components/form/Toggle.svelte';
   import { app } from '$lib/state/app.svelte';
-  import { commands, groups, type Command } from '$lib/state/commands';
+  import { commands, groupNames, groups, type Command } from '$lib/state/commands';
   import { showKeys, works } from '$lib/state/keys';
   import { attempt } from '$lib/state/ui.svelte';
-  import { plural } from '$lib/util/format';
   import { find } from './shortcuts/find';
 
   const on = $derived(app.settings.keyboard_shortcuts);
@@ -16,30 +16,30 @@
   let typed = $state('');
   const found = $derived(find(all, typed));
   const lists = $derived([
-    { name: `The key ${showKeys(typed.trim())}`, items: found.byKey, mixed: true },
-    ...groups.map((name) => ({ name, items: found.others.filter((c) => c.group === name), mixed: false })),
+    { name: t('commands.theKeyKeys', { keys: showKeys(typed.trim()) }), items: found.byKey, mixed: true },
+    ...groups.map((name) => ({ name: groupNames[name], items: found.others.filter((c) => c.group === name), mixed: false })),
   ].filter((g) => g.items.length > 0));
 </script>
 
 {#snippet line(c: Command, mixed: boolean)}
   <div class="line">
-    <dt>{c.label}{#if mixed && c.scope}{' '}<span class="note">in a message</span>{/if}</dt>
+    <dt>{c.label}{#if mixed && c.scope}{' '}<span class="note">{t('commands.inAMessageNote')}</span>{/if}</dt>
     <dd>
       {#each c.keys as k, i (k)}
-        {#if i > 0}<span class="note">or</span>{/if}<kbd class={{ off: !works(c, k, on) }}>{showKeys(k)}{#if !works(c, k, on)}<span class="visually-hidden">{' (switched off)'}</span>{/if}</kbd>
-      {:else}<span class="note">In the palette</span>{/each}
+        {#if i > 0}<span class="note">{t('commands.or')}</span>{/if}<kbd class={{ off: !works(c, k, on) }}>{showKeys(k)}{#if !works(c, k, on)}<span class="visually-hidden">{' '}{t('commands.switchedOffNote')}</span>{/if}</kbd>
+      {:else}<span class="note">{t('commands.inThePalette')}</span>{/each}
     </dd>
   </div>
 {/snippet}
 
-<Section title="Single keys">
-  <Toggle label="Shortcuts with a single key" hint={on ? 'E archives, C starts a message, G and then I goes to the inbox.' : 'The keys that are crossed out below do nothing now.'} checked={on}
+<Section title={t('commands.singleKeys')}>
+  <Toggle label={t('commands.shortcutsWithASingleKey')} hint={on ? t('commands.eArchivesCStartsAMessage') : t('commands.theKeysThatAreCrossedOut')} checked={on}
     onchange={(keyboard_shortcuts) => attempt(app.save({ keyboard_shortcuts }))} />
 </Section>
 
-<Section title="Everything you can do" text="What has no key of its own is in the command palette: press {showKeys('Mod+k')} and type what you want.">
-  <div class="find"><SearchField label="Find a shortcut" placeholder="A command or a key" bind:value={typed} /></div>
-  <p class="visually-hidden" role="status">{typed.trim() ? plural(found.byKey.length + found.others.length, 'command') : ''}</p>
+<Section title={t('commands.everythingYouCanDo')} text={t('commands.whatHasNoKeyOfIts', { keys: showKeys('Mod+k') })}>
+  <div class="find"><SearchField label={t('commands.findAShortcut')} placeholder={t('commands.aCommandOrAKey')} bind:value={typed} /></div>
+  <p class="visually-hidden" role="status">{typed.trim() ? t('commands.countCommands', { count: found.byKey.length + found.others.length }) : ''}</p>
   {#if lists.length}
     <div class="groups">
       {#each lists as g (g.name)}
@@ -50,7 +50,7 @@
       {/each}
     </div>
   {:else}
-    <p class="none">There is no command for “{typed.trim()}”.</p>
+    <p class="none">{t('commands.thereIsNoCommandForTyped', { typed: typed.trim() })}</p>
   {/if}
 </Section>
 

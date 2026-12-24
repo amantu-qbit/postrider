@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Where the link under the cursor leads, right below it.
   import { openLink } from '$lib/state/links';
   import type { Editor, Formats } from '$lib/util/editor';
@@ -17,10 +18,10 @@
 {#if link && pos}
   <!-- A press must not take the keyboard out of the text. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="bubble" role="group" aria-label="Link" style="left:{pos.left}px;top:{pos.top}px" onmousedown={(e) => e.preventDefault()}>
-    <button type="button" class="where ellipsis" title="Open" onclick={() => void openLink(link.href, link.textContent)}>{link.getAttribute('href')?.replace(/^mailto:/, '')}</button>
-    <button type="button" onclick={onedit}>Edit</button>
-    <button type="button" onclick={() => editor.unlink()}>Remove</button>
+  <div class="bubble" role="group" aria-label={t('compose.link')} style="left:{pos.left}px;top:{pos.top}px" onmousedown={(e) => e.preventDefault()}>
+    <button type="button" class="where ellipsis" title={t('common.open')} onclick={() => void openLink(link.href, link.textContent)}>{link.getAttribute('href')?.replace(/^mailto:/, '')}</button>
+    <button type="button" onclick={onedit}>{t('common.edit')}</button>
+    <button type="button" onclick={() => editor.unlink()}>{t('common.remove')}</button>
   </div>
 {/if}
 

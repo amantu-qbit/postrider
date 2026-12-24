@@ -1,8 +1,10 @@
 // What to say about a certificate that proves nothing, and what has to happen before anybody accepts it.
 // Everything in one is the word of whoever has answered, who may be hostile: it is only ever shown as text,
 // and not enough of it to push what matters off the screen.
+import { engine } from '$lib/i18n/engine';
+import { t } from '$lib/i18n/i18n.svelte';
 import type { CertificateProblem } from '$lib/ipc/client';
-import { fmt } from './format';
+import { fmt, sentences } from './format';
 import { isLoopback } from './servers';
 import { visible } from './visible';
 
@@ -26,60 +28,67 @@ export function judge(c: CertificateProblem, known: CertificateProblem | null, s
   // The engine has seen a proper one there. Bridge can put its own among those that the computer trusts.
   if (!c.can_trust && isLoopback(c.host)) {
     return {
-      title: 'The program on this computer has another certificate', compare: false, accept: null,
-      lead: `This computer trusted the one it had before, and does not trust this one. Your ${secret} has not been sent there.`,
-      advice: 'There is no exception in this case. If you have installed Proton Mail Bridge again or reset it, open its settings and install the Bridge certificate once more. If you have not, look at which program is running.',
+      title: t('connection.theProgramHasAnotherCertificate'), compare: false, accept: null,
+      lead: t('connection.thisComputerTrustedTheOneBefore', { secret }),
+      advice: t('connection.thereIsNoExceptionInThis'),
     };
   }
   if (!c.can_trust) {
     return {
-      title: `${c.host} cannot prove its identity`, lead: between(secret), compare: false, accept: null,
-      advice: `${clock(c)}There is no exception for this server. Either it had a valid certificate before, or it belongs to a provider whose certificates are always valid, so something is wrong on the way there. Hotels and some companies put themselves in between: try another network, and otherwise ask your provider.`,
+      title: t('connection.hostCannotProveItsIdentity', { host: c.host }), lead: between(secret), compare: false, accept: null,
+      advice: clock(c, t('connection.thereIsNoExceptionForThis')),
     };
   }
   if (known) {
-    const [before, now] = known.host === c.host ? [`port ${known.port}`, `port ${c.port}`] : [known.host, c.host];
-    return { title: `${c.host} uses the same certificate again`, lead: `It is the one you have accepted for ${before}, so there is nothing new to compare. It has to be accepted for ${now} as well.`, advice: '', compare: false, accept: 'Accept it here as well' };
+    const lead = known.host === c.host
+      ? t('connection.itIsTheOneYouHave', { before: String(known.port), now: String(c.port) })
+      : t('connection.itIsTheOneYouHave2', { before: known.host, now: c.host });
+    return { title: t('connection.hostUsesTheSameCertificateAgain', { host: c.host }), lead, advice: '', compare: false, accept: t('connection.acceptItHereAsWell') };
   }
   // A program on this computer. Nobody is in between, and what it shows can hardly be compared with anything.
   if (isLoopback(c.host) && before) {
     const proton = /\bProton\b/.test(before.subject);
-    const program = proton ? 'Proton Mail Bridge' : 'the program on this computer';
     return {
-      title: `${proton ? 'Proton Mail Bridge' : 'The program on this computer'} has a new certificate`, compare: false, accept: 'Accept the new certificate',
-      lead: `It is not the one that you accepted before, so Postrider does not know whether this is still ${program}. Your ${secret} has not been sent there.`,
-      advice: `This is normal after you have installed ${program} again or reset it. If you have done neither, go back and look at which program is running: whatever answers here would get your password.`,
+      title: proton ? t('connection.protonMailBridgeHasANew') : t('connection.theProgramHasANewCertificate'), compare: false, accept: t('connection.acceptTheNewCertificate'),
+      lead: proton ? t('connection.itIsNotTheOneProton', { secret })
+        : t('connection.itIsNotTheOneProgram', { secret }),
+      advice: proton ? t('connection.thisIsNormalAfterProton')
+        : t('connection.thisIsNormalAfterProgram'),
     };
   }
   if (isLoopback(c.host)) {
     return {
-      title: 'Do you know this program?', compare: false, accept: 'Accept its certificate',
-      lead: `A program on this computer answers at port ${c.port}. ${c.issuer === c.subject ? 'It has made its certificate itself, as Proton Mail Bridge and similar programs do, so nobody else can confirm what it is.'
-        : `Its certificate ${hasExpired(c) ? 'has expired' : isForAnother(c) ? 'was issued for another name' : 'cannot be verified'}, so it does not prove what it is.`}`,
-      advice: 'If you have installed such a program and it is running, this is it. If not, go back: whatever answers here would get your password.',
+      title: t('connection.doYouKnowThisProgram'), compare: false, accept: t('connection.acceptItsCertificate'),
+      lead: sentences(t('connection.aProgramOnThisComputerAnswers', { port: String(c.port) }),
+        c.issuer === c.subject ? t('connection.itHasMadeItsCertificateItself')
+        : hasExpired(c) ? t('connection.itsCertificateHasExpiredSoIt')
+        : isForAnother(c) ? t('connection.itsCertificateWasIssuedForAnother') : t('connection.itsCertificateCannotBeVerifiedSo')),
+      advice: t('connection.ifYouHaveInstalledSuchA'),
     };
   }
   return {
-    title: `${c.host} cannot prove its identity`, lead: between(secret), compare: true, accept: 'Always accept this certificate',
-    advice: hasExpired(c) ? `${clock(c)}Usually somebody forgot to renew it, and it is put right within a day. Try again later, or tell whoever runs the server.`
+    title: t('connection.hostCannotProveItsIdentity', { host: c.host }), lead: between(secret), compare: true, accept: t('connection.alwaysAcceptThisCertificate'),
+    advice: hasExpired(c) ? clock(c, t('connection.usuallySomebodyForgotToRenewIt'))
       // Common with small providers, whose customers enter a name of their own. Whoever is in between could show one, too.
-      : isForAnother(c) ? 'The certificate itself is in order, but it was issued for another name than the one you entered. If your provider lists its server under that name, go back and enter it that way. If you have never seen the name, do not use it.'
+      : isForAnother(c) ? t('connection.theCertificateItselfIsInOrder')
       // Somebody else has signed it, whom this computer does not know.
-      : c.issuer !== c.subject ? 'Companies and schools often have an authority of their own. Their IT department can install it on this computer, which is the better way, or tell you the fingerprint to compare. With any other provider, ask there, or try again in another network.'
-      : `${clock(c)}If you run this server yourself, compare the fingerprint with the one shown on the server. In every other case, ask your provider, or try again in another network.`,
+      : c.issuer !== c.subject ? t('connection.companiesAndSchoolsOftenHaveAn')
+      : clock(c, t('connection.ifYouRunThisServerYourself')),
   };
 }
-const between = (secret: string) => `Somebody between you and the server may be pretending to be it, to get at your mail and your password. Your ${secret} has not been sent there.`;
+const between = (secret: string): string => t('connection.somebodyBetweenYouAndTheServer', { secret });
 
 export const hasExpired = (c: CertificateProblem): boolean => c.not_after * 1000 < Date.now();
 /**
  * Every certificate is only good for some time. A computer whose battery was empty can believe that it is 2001, and
  * then none is, whatever the server does.
  */
-function clock(c: CertificateProblem): string {
-  if (!/(^|; )(expired on|not valid before) /i.test(c.reason)) return '';
-  return `On this computer it is ${fmt({ dateStyle: 'long' }).format(Date.now())}. If that is wrong, set its clock, for with a wrong date no server can prove anything. `;
+function clock(c: CertificateProblem, rest: string): string {
+  if (!/(^|; )(expired on|not valid before) /i.test(c.reason)) return rest;
+  return sentences(t('connection.onThisComputerItIsDate', { date: fmt({ dateStyle: 'long' }).format(Date.now()) }), rest);
 }
+/** What is wrong with it, in the language of the user. */
+export const reasonOf = (c: CertificateProblem): string => c.reason.split('; ').map(engine).join('; ');
 /** Nothing else is wrong with it. The engine puts several reasons next to each other, with semicolons between them. */
 const isForAnother = (c: CertificateProblem): boolean => /^issued for [^;]+$/i.test(c.reason);
 
@@ -87,13 +96,13 @@ const isForAnother = (c: CertificateProblem): boolean => /^issued for [^;]+$/i.t
 export function nameIn(certificateName: string): string {
   const all = visible(certificateName).trim();
   const text = /^CN=([^,=]+)$/i.exec(all)?.[1] ?? all;
-  return text.length > 120 ? `${text.slice(0, 120)}…` : text || 'Not stated';
+  return text.length > 120 ? `${text.slice(0, 120)}…` : text || t('connection.notStated');
 }
-export const issuerOf = (c: CertificateProblem): string => (c.issuer === c.subject ? `${nameIn(c.issuer)} (itself)` : nameIn(c.issuer));
+export const issuerOf = (c: CertificateProblem): string => (c.issuer === c.subject ? t('connection.nameItself', { name: nameIn(c.issuer) }) : nameIn(c.issuer));
 
 /** A damaged certificate can claim a date that no calendar has. */
 export function lastDay(c: CertificateProblem): string {
-  try { return fmt({ dateStyle: 'long' }).format(c.not_after * 1000); } catch { return 'Not readable'; }
+  try { return fmt({ dateStyle: 'long' }).format(c.not_after * 1000); } catch { return t('connection.notReadable'); }
 }
 /** In pairs with colons, as every other tool prints it, and in lines that can be compared one by one. */
 export const fingerprintLines = (sha256: string): string[] => (sha256.toUpperCase().match(/../g) ?? []).join(':').match(/(?:..:?){1,8}/g) ?? [];

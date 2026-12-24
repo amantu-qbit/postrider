@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Who a search is about: somebody from what it has found, a contact, or whatever is typed.
   import { rpc } from '$lib/ipc/client';
   import { list } from '$lib/state/list.svelte';
@@ -27,7 +28,7 @@
     }
     return [...found.values()].sort((a, b) => b.rows - a.rows).map((f) => f.person);
   });
-  const me: Person = { name: 'Me', email: '', value: 'me' };
+  const me: Person = { get name() { return t('search.me'); }, email: '', value: 'me' };
 
   const typed = $derived(text.trim());
   onMount(ask);
@@ -62,11 +63,11 @@
 
 <div class="find">
   <Icon name="user" size={16} />
-  <input bind:value={text} data-autofocus placeholder="Name or address" aria-label={field === 'from' ? 'From' : 'To'} autocomplete="off" autocapitalize="off" spellcheck="false"
+  <input bind:value={text} data-autofocus placeholder={t('search.nameOrAddress')} aria-label={field === 'from' ? t('search.from') : t('search.to')} autocomplete="off" autocapitalize="off" spellcheck="false"
     role="combobox" aria-expanded={options.length > 0} aria-controls="{id}-list" aria-autocomplete="list" aria-activedescendant={at >= 0 ? `${id}-${at}` : undefined}
     onfocus={(e) => e.currentTarget.select()} oninput={ask} {onkeydown} />
 </div>
-<div class="options scroll" role="listbox" id="{id}-list" aria-label="People">
+<div class="options scroll" role="listbox" id="{id}-list" aria-label={t('search.people')}>
   {#each options as p, i (p.value)}
     <button type="button" role="option" id="{id}-{i}" aria-selected={i === at} tabindex="-1" class={{ at: i === at }} onpointermove={() => (at = i)} onclick={() => onpick(p.value)}>
       <span class="name ellipsis" dir="auto">{visible(p.name || p.email)}</span>{#if p.name && p.email}<small class="ellipsis">{p.email}</small>{/if}
@@ -75,7 +76,7 @@
 </div>
 {#if value}
   <hr />
-  <button type="button" onclick={() => onpick('')}><Icon name="close" size={16} />{field === 'from' ? 'From anybody' : 'To anybody'}</button>
+  <button type="button" onclick={() => onpick('')}><Icon name="close" size={16} />{field === 'from' ? t('search.fromAnybody') : t('search.toAnybody')}</button>
 {/if}
 
 <style>
@@ -83,7 +84,7 @@
   input { flex: 1; min-width: 0; height: 38px; border: 0; background: none; color: var(--text); }
   input:focus-visible { outline: none; }
   .options { width: 300px; max-width: 100%; max-height: 320px; }
-  button { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 12px; border-radius: 7px; text-align: left; }
+  button { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 12px; border-radius: 7px; text-align: start; }
   .at, hr + button:hover { background: var(--hover); }
   .name { flex: 0 1 auto; }
   small { flex: 0 1 auto; font-size: 12.5px; color: var(--text-3); }

@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Adding an account, from the address to the inbox. `Setup` knows which step comes next; this shows it, and
   // owns the password fields, whose content is handed over with a request and is nowhere else.
   import type { Account } from '$lib/ipc/client';
@@ -104,7 +105,7 @@
     {:else if step.name === 'certificate'}{#key step.certificate}<Certificate {setup} certificate={step.certificate} known={step.known} ontrust={() => setup.trust(secrets)} />{/key}
     {:else if step.name === 'details'}<Details {setup} account={step.account} />
     {:else}<FirstChoices {setup} />{/if}
-    {#if __DEMO__}<p class="demo">This is a demonstration. Nothing you type leaves this page, but please enter nothing real.</p>{/if}
+    {#if __DEMO__}<p class="demo">{t('setup.thisIsADemonstrationNothingYou')}</p>{/if}
   </div>
 </div>
 

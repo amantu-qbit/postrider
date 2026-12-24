@@ -37,7 +37,7 @@
 
 <style>
   button {
-    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 5px 12px; border-radius: 7px; text-align: left;
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 34px; padding: 5px 12px; border-radius: 7px; text-align: start;
   }
   button > :global(svg) { color: var(--text-2); }
   button:focus, button:focus-visible { background: var(--hover); outline: none; }
@@ -47,7 +47,7 @@
   small { display: block; color: var(--text-3); font-size: 12px; }
   .check { width: 16px; color: var(--accent); }
   .dot { width: 10px; height: 10px; border-radius: 50%; margin: 0 4px; flex: none; }
-  kbd { font: inherit; font-size: 12px; color: var(--text-3); margin-left: 16px; }
+  kbd { font: inherit; font-size: 12px; color: var(--text-3); margin-inline-start: 16px; }
   hr { height: 1px; border: 0; margin: 6px 0; background: var(--line); }
   .heading { padding: 6px 12px 4px; font-size: 12px; font-weight: 600; color: var(--text-3); }
 </style>

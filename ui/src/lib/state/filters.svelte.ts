@@ -1,5 +1,5 @@
+import { t } from '$lib/i18n/i18n.svelte';
 import { rpc, type Rule } from '$lib/ipc/client';
-import { plural } from '$lib/util/format';
 import { halfway, toasts } from './ui.svelte';
 import { begin } from './undo';
 
@@ -19,8 +19,8 @@ class Applying {
     const doing = begin();
     try {
       const { undo, count, error } = await rpc('rules.run', { rule_id: rule.id });
-      if (count === 0) toasts.show('No conversation that is already here matches');
-      else doing.report(`Filter applied to ${plural(count, 'conversation')}`, [undo]);
+      if (count === 0) toasts.show(t('filters.noConversationThatIsAlreadyHere'));
+      else doing.report(t('filters.filterAppliedToCountConversations', { count }), [undo]);
       halfway(error);
     } catch (e) {
       toasts.error(e);

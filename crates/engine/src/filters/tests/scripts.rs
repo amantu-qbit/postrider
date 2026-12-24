@@ -2,6 +2,7 @@
 
 use super::super::note::MARKER;
 use super::super::shared::Deed;
+use super::super::words::State;
 use super::computer::Computer;
 use super::desk::{DEVICE, NOW, entry, into, to};
 use super::fake::FakeFilters;
@@ -50,6 +51,27 @@ fn nothing_is_forwarded_from_here_because_a_server_says_so() {
     a.compare(&mut server.world(), LATER + 4, None);
     assert!(is_ours(&a, "x@z.test", LATER) && !is_ours(&a, "x@z.test", LATER + 1000));
     assert!(!is_ours(&b, "x@z.test", LATER));
+}
+
+#[test]
+fn a_forward_that_nobody_has_entered_here_is_pointed_out() {
+    let filter = named("copy", "from:bob", &[forward("x@z.test")]);
+    let (a, server) = working(&[filter]);
+    let mut b = Computer::new("b");
+    b.compare(&mut server.world(), LATER, None);
+    let says = |c: &Computer| {
+        let states = c.office(LATER).states();
+        match &states[&c.rules[0].id] {
+            State::There(remarks) => remarks.join(" "),
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(says(&a), "");
+    assert!(says(&b).contains("another device"), "{}", says(&b));
+    // Now somebody has seen it.
+    b.save(b.rules[0].clone());
+    b.compare(&mut server.world(), LATER + 1, None);
+    assert_eq!(says(&b), "");
 }
 
 #[test]

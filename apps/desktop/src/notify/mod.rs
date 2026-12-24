@@ -18,8 +18,9 @@ pub use macos::Notifier;
 #[cfg(windows)]
 pub use windows::Notifier;
 
-use pr_types::api::{AppEvent, NotifyKind};
-use pr_types::{AccountId, ThreadId};
+use crate::language::{fill, from_engine, say};
+use pr_types::api::{AppEvent, EventRef, NotifyKind};
+use pr_types::{AccountId, EventId, ThreadId};
 
 /// No desktop shows more, and a mail with an endless subject must not get in the way.
 const LONGEST_TITLE: usize = 120;
@@ -30,6 +31,8 @@ const LONGEST_BODY: usize = 400;
 pub enum Place {
     /// New mail must not hide that a message could not be sent, so each occasion has its own place.
     Account(AccountId, Occasion),
+    /// An event is about to begin. Two that begin together are both of interest.
+    Event(EventId),
     /// About the program itself.
     App,
 }
@@ -41,6 +44,13 @@ pub enum Occasion {
     SendFailed,
 }
 
+/// What a click on a notification leads to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum About {
+    Thread(ThreadId),
+    Event(EventRef),
+}
+
 /// What is shown.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
@@ -48,8 +58,8 @@ pub struct Note {
     pub title: String,
     pub body: String,
     pub sound: bool,
-    /// The conversation it is about. A click opens it.
-    pub thread: Option<ThreadId>,
+    /// A click opens it.
+    pub about: Option<About>,
     /// Offer to archive the conversation and to mark it as read.
     pub buttons: bool,
 }
@@ -58,7 +68,7 @@ pub struct Note {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reaction {
     Open {
-        thread: Option<ThreadId>,
+        about: Option<About>,
         token: Option<String>,
     },
     Archive {
@@ -75,6 +85,29 @@ impl Note {
     /// `None` for every other event. While the app is `locked` nothing of the content is shown, and
     /// nothing can be done with it.
     pub fn from_event(event: &AppEvent, locked: bool) -> Option<Self> {
+        if let AppEvent::Remind {
+            event,
+            title,
+            body,
+            sound,
+        } = event
+        {
+            let (title, body) = match locked {
+                true => (say("An event is about to begin").into(), String::new()),
+                false => (
+                    clean(from_engine(title), LONGEST_TITLE),
+                    clean(body, LONGEST_BODY),
+                ),
+            };
+            return Some(Self {
+                place: Place::Event(event.event_id),
+                title,
+                body,
+                sound: *sound,
+                about: Some(About::Event(*event)),
+                buttons: false,
+            });
+        }
         let AppEvent::Notify {
             kind,
             account_id,
@@ -101,26 +134,29 @@ impl Note {
             };
             return Some(Self {
                 place,
-                title: title.into(),
+                title: say(title).into(),
                 body: String::new(),
                 sound: *sound,
-                thread: Some(*thread_id),
+                about: Some(About::Thread(*thread_id)),
                 buttons: false,
             });
         }
-        let mut body = clean(body, LONGEST_BODY);
+        // In the first line may stand what the engine says about a message without a subject.
+        let subject = body.split('\n').next().unwrap_or_default();
+        let body = format!("{}{}", from_engine(subject), &body[subject.len()..]);
+        let mut body = clean(&body, LONGEST_BODY);
         if *more > 0 {
             if !body.is_empty() {
                 body.push('\n');
             }
-            body.push_str(&format!("and {more} more"));
+            body.push_str(&fill("and {n} more", &[("n", &more.to_string())]));
         }
         Some(Self {
             place,
-            title: clean(title, LONGEST_TITLE),
+            title: clean(from_engine(title), LONGEST_TITLE),
             body,
             sound: *sound,
-            thread: Some(*thread_id),
+            about: Some(About::Thread(*thread_id)),
             // With several messages it would not be clear which of them a button means.
             buttons: occasion != Occasion::SendFailed && *more == 0,
         })
@@ -130,10 +166,10 @@ impl Note {
     pub fn locked_at_start() -> Self {
         Self {
             place: Place::App,
-            title: "Postrider is locked".into(),
-            body: "Unlock it to receive mail.".into(),
+            title: say("Postrider is locked").into(),
+            body: say("Unlock it to receive mail.").into(),
             sound: false,
-            thread: None,
+            about: None,
             buttons: false,
         }
     }
@@ -141,13 +177,13 @@ impl Note {
 
 /// What a click on a button means. `key` is `default` for the notification itself.
 fn react(note: &Note, key: &str, token: Option<String>) -> Option<Reaction> {
-    let about = match note.place {
-        Place::Account(account, _) => note.thread.map(|thread| (account, thread)),
-        Place::App => None,
+    let about = match (note.place, note.about) {
+        (Place::Account(account, _), Some(About::Thread(thread))) => Some((account, thread)),
+        _ => None,
     };
     match (key, about) {
         ("default", _) => Some(Reaction::Open {
-            thread: note.thread,
+            about: note.about,
             token,
         }),
         ("archive", Some((account, thread))) if note.buttons => {
@@ -203,8 +239,8 @@ mod tests {
             ("New mail", "", false)
         );
         assert_eq!(
-            n.thread,
-            Some(ThreadId(7)),
+            n.about,
+            Some(About::Thread(ThreadId(7))),
             "a click still leads there, after unlocking"
         );
     }
@@ -248,7 +284,7 @@ mod tests {
         assert_eq!(
             react(&note, "default", None),
             Some(Reaction::Open {
-                thread: Some(thread),
+                about: Some(About::Thread(thread)),
                 token: None
             })
         );
@@ -270,10 +306,35 @@ mod tests {
         assert_eq!(
             react(&Note::locked_at_start(), "default", None),
             Some(Reaction::Open {
-                thread: None,
+                about: None,
                 token: None
             })
         );
+    }
+
+    #[test]
+    fn a_reminder_leads_to_its_event() {
+        let event = EventRef {
+            event_id: EventId(3),
+            instance: Some(1_780_000_000),
+        };
+        let remind = AppEvent::Remind {
+            event,
+            title: "Dentist\u{202e}".into(),
+            body: "10:00, Second floor".into(),
+            sound: true,
+        };
+        let note = Note::from_event(&remind, false).unwrap();
+        assert_eq!((note.title.as_str(), note.buttons), ("Dentist", false));
+        let open = Reaction::Open {
+            about: Some(About::Event(event)),
+            token: None,
+        };
+        assert_eq!(react(&note, "default", None), Some(open));
+        assert_eq!(react(&note, "archive", None), None);
+        let note = Note::from_event(&remind, true).unwrap();
+        assert_eq!(note.title, "An event is about to begin");
+        assert!(note.body.is_empty() && note.about.is_some());
     }
 
     #[test]

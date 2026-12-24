@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // The provider lets only registered programs use its sign-in page, and this build is not one of them.
   import ClientFields from '$lib/components/account/ClientFields.svelte';
   import Refusal from '$lib/components/account/Refusal.svelte';
@@ -31,26 +32,26 @@
   }
 </script>
 
-<Step title={about.title} lead={client ? about.lead : `${about.lead} ${other ? 'There are two ways to go on.' : 'With a registration of your own you can go on.'}`} onback={() => setup.back()}>
+<Step title={about.title} lead={client ? about.lead : `${about.lead} ${other ? t('setup.thereAreTwoWaysToGo') : t('setup.withARegistrationOfYourOwn')}`} onback={() => setup.back()}>
   {#if setup.problem}<Refusal problem={setup.problem} />{/if}
 
   {#if other && !client}
     <section aria-labelledby="without">
-      <h2 id="without">Without a registration</h2>
-      <p>{other.config.sign_in.type === 'app_password' ? 'Create an app password in the settings of your account, and enter it here. This is the quicker way.' : 'Sign in another way. This is quicker.'}</p>
-      <div><button type="button" class="btn primary" onclick={() => setup.choose(other)}>{other.config.sign_in.type === 'app_password' ? 'Use an app password' : other.label}</button></div>
+      <h2 id="without">{t('setup.withoutARegistration')}</h2>
+      <p>{other.config.sign_in.type === 'app_password' ? t('setup.createAnAppPasswordInThe') : t('setup.signInAnotherWayThisIs')}</p>
+      <div><button type="button" class="btn primary" onclick={() => setup.choose(other)}>{other.config.sign_in.type === 'app_password' ? t('setup.useAnAppPassword') : other.label}</button></div>
     </section>
   {/if}
 
   <section aria-labelledby="own">
-    {#if other && !client}<h2 id="own">With a registration of your own</h2>{:else}<h2 id="own" class="visually-hidden">Your registration</h2>{/if}
+    {#if other && !client}<h2 id="own">{t('setup.withARegistrationOfYourOwn2')}</h2>{:else}<h2 id="own" class="visually-hidden">{t('setup.yourRegistration')}</h2>{/if}
     <form novalidate onsubmit={submit} bind:this={form}>
       <ClientFields {provider} value={entry} {errors} autofocus={!other || client !== null} disabled={setup.busy} onchange={(e) => (entry = e)} />
-      <div><button class={['btn', { primary: !other || client !== null }]} disabled={setup.busy}>Save and sign in</button></div>
+      <div><button class={['btn', { primary: !other || client !== null }]} disabled={setup.busy}>{t('setup.saveAndSignIn')}</button></div>
     </form>
   </section>
 
-  <div class="else"><button type="button" class="btn quiet" onclick={() => setup.byHand()}>Set up by hand</button></div>
+  <div class="else"><button type="button" class="btn quiet" onclick={() => setup.byHand()}>{t('setup.setUpByHand')}</button></div>
 </Step>
 
 <style>
@@ -59,5 +60,5 @@
   section + section { padding-top: 18px; border-top: 1px solid var(--line); }
   h2 { font-size: 15px; font-weight: 650; }
   p { color: var(--text-2); line-height: 1.55; overflow-wrap: anywhere; }
-  .else { margin-left: -14px; }
+  .else { margin-inline-start: -14px; }
 </style>

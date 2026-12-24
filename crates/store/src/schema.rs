@@ -1,7 +1,7 @@
 //! Tables, and how a database of an older version becomes one of this version.
 
 use crate::fault::Res;
-use crate::{keys, people, rules, search, templates};
+use crate::{calendars, keys, people, rules, search, templates};
 use rusqlite::{Connection, OptionalExtension, params};
 
 /// Applied in order; `PRAGMA user_version` says how many a database has seen. Never change one that
@@ -13,6 +13,7 @@ const MIGRATIONS: &[&str] = &[
     rules::TABLES,
     templates::TABLES,
     search::TABLES,
+    calendars::TABLES,
 ];
 
 /// How a table is laid out follows from what is read together:

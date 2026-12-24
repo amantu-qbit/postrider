@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // The automatic reply while someone is away. The mail server sends it, not this computer.
   import Field from '$lib/components/form/Field.svelte';
   import FormDialog from '$lib/components/form/FormDialog.svelte';
@@ -36,7 +37,7 @@
   const dirty = $derived(JSON.stringify(result) !== initial);
 
   let tried = $state(false);
-  const wrong = $derived({ last: !enabled || !ends ? null : last === '' ? 'Enter the last day.' : checkDates(dates), message: enabled && message.trim() === '' ? 'Write what people should know.' : null });
+  const wrong = $derived({ last: !enabled || !ends ? null : last === '' ? t('accounts.enterTheLastDay') : checkDates(dates), message: enabled && message.trim() === '' ? t('accounts.writeWhatPeopleShouldKnow') : null });
 
   async function save(): Promise<boolean> {
     tried = true;
@@ -47,17 +48,17 @@
   }
 </script>
 
-<FormDialog title="Automatic reply from {account.name}" confirm="Save" {dirty} onsubmit={save} {onclose}>
-  <Toggle label="Reply automatically" hint="Your mail server does it, also while this computer is off." checked={enabled} onchange={(on) => (enabled = on)} />
+<FormDialog title={t('accounts.automaticReplyFromName', { name: account.name })} confirm={t('common.save')} {dirty} onsubmit={save} {onclose}>
+  <Toggle label={t('accounts.replyAutomatically')} hint={t('accounts.yourMailServerDoesItAlso')} checked={enabled} onchange={(on) => (enabled = on)} />
   <div class="two">
-    <Field label="First day" type="date" bind:value={first} />
-    {#if ends}<Field label="Last day" type="date" bind:value={last} error={wrong.last} />{/if}
+    <Field label={t('accounts.firstDay')} type="date" bind:value={first} />
+    {#if ends}<Field label={t('accounts.lastDay')} type="date" bind:value={last} error={wrong.last} />{/if}
   </div>
-  <Toggle label="End after a certain day" hint="Otherwise it goes on until you switch it off." checked={ends} onchange={limit} />
+  <Toggle label={t('accounts.endAfterACertainDay')} hint={t('accounts.otherwiseItGoesOnUntilYou')} checked={ends} onchange={limit} />
   {#if !wrong.last}<p class="when" role="status"><Icon name="calendar" size={16} />{whenActive(enabled, dates)}</p>{/if}
-  <Field label="Subject" bind:value={subject} placeholder="Chosen by the mail server" />
-  <Field label="Message" bind:value={message} rows={5} error={tried ? wrong.message : null} />
-  <Toggle label="Only for people in my contacts" hint="Where the server can tell. Others get no reply." checked={contactsOnly} onchange={(on) => (contactsOnly = on)} />
+  <Field label={t('common.subject')} bind:value={subject} placeholder={t('accounts.chosenByTheMailServer')} />
+  <Field label={t('accounts.message')} bind:value={message} rows={5} error={tried ? wrong.message : null} />
+  <Toggle label={t('accounts.onlyForPeopleInMyContacts')} hint={t('accounts.whereTheServerCanTellOthers')} checked={contactsOnly} onchange={(on) => (contactsOnly = on)} />
 </FormDialog>
 
 <style>

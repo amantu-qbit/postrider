@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
   // What stands in front of the mail while the store cannot be opened, and the way past it.
   import Mark from '$lib/components/Mark.svelte';
   import NewPassphrase from '$lib/components/NewPassphrase.svelte';
@@ -30,7 +32,7 @@
     if (busy || !passphrase) return;
     const failed = await run(() => app.unlock(passphrase));
     if (!failed) return;
-    error = failed.kind === 'auth' ? 'That is not the passphrase. Try again.' : failed.message;
+    error = failed.kind === 'auth' ? t('app.thatIsNotThePassphraseTry') : engine(failed.message);
     field?.focus();
   }
   /** It was tried again, and nothing else on the page says that it did not help. */
@@ -44,9 +46,9 @@
   }
   async function reset(lead: string): Promise<void> {
     const sure = await dialogs.confirm({
-      title: 'Erase this device and start over?',
-      text: `${lead}\n\nMail on your servers stays as it is and is downloaded again. What exists only here is lost for good: drafts that were not uploaded, mail collected from POP3 accounts, settings, and encryption keys without a backup.`,
-      confirm: 'Erase and start over', danger: true,
+      title: t('app.eraseThisDeviceAndStartOver'),
+      text: `${lead}\n\n${t('app.mailOnYourServersStaysAs')}`,
+      confirm: t('app.eraseAndStartOver'), danger: true,
     });
     const failed = sure ? await run(() => app.reset()) : null;
     if (failed) toasts.error(failed);
@@ -54,7 +56,7 @@
 </script>
 
 {#snippet again(result: string)}
-  <button type="button" class="btn primary" disabled={busy} onclick={retry}>{busy ? 'Trying…' : 'Try again'}</button>
+  <button type="button" class="btn primary" disabled={busy} onclick={retry}>{busy ? t('app.trying') : t('common.tryAgain')}</button>
   <p class="result" role="status">{same ? result : ''}</p>
 {/snippet}
 
@@ -62,26 +64,26 @@
   <div class="card">
     <Mark size={52} />
     {#if app.phase === 'locked'}
-      <h1>Your mail is locked</h1>
+      <h1>{t('app.yourMailIsLocked')}</h1>
       <form onsubmit={unlock}>
-        <SecretField bind:this={field} label="Passphrase" bind:value={passphrase} {error} autofocus />
-        <button class="btn primary" disabled={busy || !passphrase}>{busy ? 'Unlocking…' : 'Unlock'}</button>
+        <SecretField bind:this={field} label={t('app.passphrase')} bind:value={passphrase} {error} autofocus />
+        <button class="btn primary" disabled={busy || !passphrase}>{busy ? t('app.unlocking') : t('app.unlock')}</button>
       </form>
-      <button type="button" class="text" onclick={() => reset('Nobody can recover a forgotten passphrase, because it is the key to your mail.')}>I have forgotten it</button>
+      <button type="button" class="text" onclick={() => reset(t('app.nobodyCanRecoverAForgottenPassphrase'))}>{t('app.iHaveForgottenIt')}</button>
     {:else if app.phase === 'needs_passphrase'}
-      <h1>Choose a passphrase</h1>
-      <p>This computer has no keychain where Postrider could keep the key to your mail, so a passphrase protects it. You enter it when Postrider starts. Nobody can recover it for you.</p>
-      <NewPassphrase confirm={busy ? 'One moment…' : 'Continue'} {busy} onchoose={async (p) => { const failed = await run(() => app.setPassphrase(null, p)); if (failed) toasts.error(failed); }} />
+      <h1>{t('app.chooseAPassphrase')}</h1>
+      <p>{t('app.thisComputerHasNoKeychainWhere')}</p>
+      <NewPassphrase confirm={busy ? t('common.oneMoment') : t('common.continue')} {busy} onchoose={async (p) => { const failed = await run(() => app.setPassphrase(null, p)); if (failed) toasts.error(failed); }} />
     {:else if app.phase === 'key_missing'}
-      <h1>The key to your mail is missing</h1>
-      <p>Your mail is on this device, but the keychain does not give out the key to it. The keychain may be locked, or it was reset, or this folder comes from another computer. Unlock the keychain and try again. Nothing has been changed.</p>
-      {@render again('Postrider has just tried again. The keychain still does not give out the key.')}
-      <button type="button" class="text" onclick={() => reset('Without the key, the mail on this device cannot be read by anybody.')}>The key is gone</button>
+      <h1>{t('app.theKeyToYourMailIs')}</h1>
+      <p>{t('app.yourMailIsOnThisDevice')}</p>
+      {@render again(t('app.postriderHasJustTriedAgainThe'))}
+      <button type="button" class="text" onclick={() => reset(t('app.withoutTheKeyTheMailOn'))}>{t('app.theKeyIsGone')}</button>
     {:else}
-      <h1>The mail on this device is damaged</h1>
-      <p>The database cannot be read, for example after a disk error. Your mail on the servers is not affected. If you have a backup of this computer, you can restore Postrider’s folder and try again.</p>
-      {@render again('Postrider has just tried again. The database still cannot be read.')}
-      <button type="button" class="text" onclick={() => reset('Everything on this device is erased.')}>Start over</button>
+      <h1>{t('app.theMailOnThisDeviceIs')}</h1>
+      <p>{t('app.theDatabaseCannotBeReadFor')}</p>
+      {@render again(t('app.postriderHasJustTriedAgainThe2'))}
+      <button type="button" class="text" onclick={() => reset(t('app.everythingOnThisDeviceIsErased'))}>{t('app.startOver')}</button>
     {/if}
   </div>
 </main>

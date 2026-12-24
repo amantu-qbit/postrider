@@ -34,6 +34,7 @@ async fn work(s: &Arc<Session>, id: AccountId, tell: oneshot::Sender<Result<()>>
     };
     changing.remove(id).await;
     s.setup.tokens.retire(id).await;
+    s.setup.calendar_tokens.retire(id).await;
     let grant = grant(s, &row).await;
 
     let mut deleting = pin!(s.store.remove_account(id));
@@ -60,6 +61,9 @@ async fn work(s: &Arc<Session>, id: AccountId, tell: oneshot::Sender<Result<()>>
     }
     s.send(AppEvent::AccountsChanged);
     s.send(AppEvent::MailboxesChanged);
+    // Its calendars are gone with it.
+    s.send(AppEvent::CalendarsChanged);
+    s.send(AppEvent::EventsChanged);
     if let Some(grant) = grant {
         s.tasks.spawn(oauth::revoke(s.clone(), grant));
     }

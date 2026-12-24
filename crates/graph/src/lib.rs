@@ -28,12 +28,15 @@
 //! Much of this rests on Microsoft's documentation alone. Comments name the documents, and where
 //! these say nothing or contradict each other, the code does what is safe either way.
 //!
+//! [`GraphCalendars`] is separate from that: it has a permission of its own, which not everybody gives.
+//!
 //! The feature `mock` adds `pr_graph::mock`, a server with the same rules in memory. It is strict: what
 //! the documentation forbids is an error there, and it can be told to behave in any of the ways that
 //! the documentation leaves open.
 
 mod api;
 mod append;
+mod calendar;
 mod content;
 mod drafts;
 mod folders;
@@ -53,6 +56,7 @@ mod sync;
 mod time;
 mod trouble;
 
+pub use calendar::GraphCalendars;
 pub use provider::GraphProvider;
 
 #[cfg(test)]

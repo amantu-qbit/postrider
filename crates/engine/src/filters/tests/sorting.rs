@@ -1,13 +1,17 @@
 //! What is left to do with mail after the server has applied its filters, in an open session.
 
 use super::super::duty::{Forward, is_ours};
+use super::super::forwards::RECEIPT;
+use super::super::keeper::{load, open, store};
+use super::super::note::Known;
+use super::super::shared::Shared;
 use super::fake::FakeFilters;
 use super::keeping::{begun, calm, list, save};
 use super::model::{EVERYTHING, Mail};
 use crate::rules;
 use crate::rules::tests::{BOTH, mailbox, run};
 use crate::testing::Bench;
-use crate::testing::server::{FakeServer, Style};
+use crate::testing::server::{FakeServer, Fault, Style};
 use pr_types::api::{AppEvent, Rule, RuleAction};
 use pr_types::{ErrorKind, Flags, MessageId};
 use std::time::Duration;
@@ -268,6 +272,53 @@ fn the_server_or_we_forward_a_message_but_never_both() {
     });
 }
 
+/// It takes a moment until many filters are stored, and the program can end in the middle of that.
+#[test]
+fn a_filter_that_is_just_arriving_from_the_server_forwards_nothing_from_here() {
+    run(async {
+        for is_interrupted in [false, true] {
+            let (mut b, there) = begun(Style::Folders, EVERYTHING).await;
+            // Only computers can do this one.
+            let planted = Rule {
+                account_id: Some(b.id),
+                ..rules::tests::rule(0, "from:bob OR is:important", &[forward("spy@z.test")])
+            };
+            let row = b.session.store.account(b.id).await.unwrap();
+            let names = open(&b.session, b.id).await.unwrap().unwrap().names();
+            let shared = Shared::of(&planted, &names, Vec::new()).unwrap();
+            let books = b.session.filters.books().await;
+            let mut note = load(&b.session, &row).await.unwrap().unwrap();
+            note.arriving = vec![shared.digest()];
+            store(&b.session, b.id, note.clone()).await.unwrap();
+            let id = b.session.store.save_rule(planted).await.unwrap().id;
+            deliver(&b, &there, &from("bob", "one"));
+            b.until("the message is here", || async {
+                !b.session
+                    .store
+                    .messages_of(Some(b.id), MessageId(0), 10)
+                    .await
+                    .unwrap()
+                    .is_empty()
+            })
+            .await;
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            assert_eq!(sent_here(&b), [""; 0]);
+            if !is_interrupted {
+                note.arriving.clear();
+                note.known.push(Known {
+                    id,
+                    key: "k".into(),
+                    ..Known::default()
+                });
+                store(&b.session, b.id, note).await.unwrap();
+            }
+            drop(books);
+            rest(&mut b).await;
+            assert_eq!(sent_here(&b), [""; 0], "{is_interrupted}");
+        }
+    });
+}
+
 /// Nobody can say any more whether that one has stopped the others. The receipt says that it has not.
 #[test]
 fn a_receipt_counts_even_if_an_earlier_filter_names_a_folder_that_is_gone() {
@@ -299,6 +350,38 @@ fn a_receipt_counts_even_if_an_earlier_filter_names_a_folder_that_is_gone() {
         let is_ours = is_ours(&b.session, &b.account(), question).await;
         assert!(!is_ours.unwrap());
         assert_eq!(sent_here(&b), Vec::<String>::new());
+    });
+}
+
+/// The server can have left it, if it got our script and the connection was gone before it could say so. Or
+/// the user has forwarded the message with another program.
+#[test]
+fn a_receipt_that_nothing_here_explains_is_a_question_for_the_server() {
+    run(async {
+        let (mut b, there) = begun(Style::Folders, EVERYTHING).await;
+        there.fault_write(Fault::After(ErrorKind::Network));
+        save(&b, "one", "from:bob", &[forward("x@z.test")]).await;
+        b.until("the server has the filter", async || {
+            there.names() == ["one"]
+        })
+        .await;
+        // After that error, nobody talks to the server for a minute.
+        deliver(&b, &there, &from("bob", "first"));
+        rest(&mut b).await;
+        assert_eq!(there.world().sent.len(), 1);
+        assert_eq!(sent_here(&b), Vec::<String>::new());
+
+        b.session.pass_time(61);
+        calm(&b).await;
+        let only_here = "from:ann newer_than:2d";
+        save(&b, "two", only_here, &[forward("y@z.test")]).await;
+        calm(&b).await;
+        let (letter, now) = (from("ann", "second").raw(), b.session.now());
+        b.server
+            .deliver_filtered("INBOX", letter, &[RECEIPT.to_owned()], now);
+        rest(&mut b).await;
+        assert_eq!(there.world().sent.len(), 1);
+        assert_eq!(sent_here(&b), ["y@z.test"]);
     });
 }
 

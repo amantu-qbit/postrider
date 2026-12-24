@@ -16,13 +16,13 @@ const MAX_ONSETS: usize = 2000;
 
 /// The value of `DTSTART` and its relatives.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Moment {
+pub(crate) struct Moment {
     pub local: DateTime,
     pub zone: Zone,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Zone {
+pub(crate) enum Zone {
     /// A whole day, the same everywhere.
     Day,
     Utc,
@@ -32,7 +32,7 @@ pub(super) enum Zone {
 }
 
 impl Moment {
-    pub(super) fn parse(line: &Line) -> Option<Self> {
+    pub(crate) fn parse(line: &Line) -> Option<Self> {
         let value = line.value.trim();
         let (date, time) = value
             .split_once(['T', 't'])
@@ -69,12 +69,12 @@ impl Moment {
         Some(Self { local, zone })
     }
 
-    pub(super) fn is_day(&self) -> bool {
+    pub(crate) fn is_day(&self) -> bool {
         self.zone == Zone::Day
     }
 
     /// Later by a duration: days are days of the calendar, hours are exact.
-    pub(super) fn plus(&self, duration: Duration, zones: &Zones) -> Option<Timestamp> {
+    pub(crate) fn plus(&self, duration: Duration, zones: &Zones) -> Option<Timestamp> {
         let days = Span::new().try_days(duration.days).ok()?;
         let later = Self {
             local: self.local.checked_add(days).ok()?,
@@ -85,7 +85,7 @@ impl Moment {
 }
 
 /// `20240131`, and `2024-01-31` as some write it.
-pub(super) fn parse_date(text: &str) -> Option<Date> {
+pub(crate) fn parse_date(text: &str) -> Option<Date> {
     let digits: String = text.trim().chars().filter(|c| *c != '-').collect();
     if digits.len() != 8 || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
@@ -99,13 +99,13 @@ pub(super) fn parse_date(text: &str) -> Option<Date> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(super) struct Duration {
+pub(crate) struct Duration {
     pub days: i64,
     pub seconds: i64,
 }
 
 /// `P1W`, `P1DT2H30M`, `-PT15M`
-pub(super) fn parse_duration(text: &str) -> Option<Duration> {
+pub(crate) fn parse_duration(text: &str) -> Option<Duration> {
     let text = text.trim().to_ascii_uppercase();
     let (sign, rest) = match text.strip_prefix('-') {
         Some(rest) => (-1, rest),
@@ -217,7 +217,7 @@ impl Yearly {
 }
 
 /// `MO`, `2MO`, `-1SU`; 0 if there is no number.
-pub(super) fn parse_weekday(text: &str) -> Option<(i8, Weekday)> {
+pub(crate) fn parse_weekday(text: &str) -> Option<(i8, Weekday)> {
     let text = text.trim();
     let (number, name) = text.split_at_checked(text.len().checked_sub(2)?)?;
     let weekday = match name.to_ascii_uppercase().as_str() {
@@ -252,14 +252,18 @@ fn parse_offset(text: &str) -> Option<i64> {
 
 /// A `VTIMEZONE`.
 #[derive(Debug, Clone, Default)]
-pub(super) struct Custom {
+pub(crate) struct Custom {
     pub id: String,
     observances: Vec<Observance>,
 }
 
 impl Custom {
+    fn is_empty(&self) -> bool {
+        self.observances.is_empty()
+    }
+
     /// Adds a `STANDARD` or `DAYLIGHT` block.
-    pub(super) fn add(&mut self, lines: &[Line]) {
+    pub(crate) fn add(&mut self, lines: &[Line]) {
         let find = |name: &str| lines.iter().find(|l| l.name == name);
         let offset = |name: &str| find(name).and_then(|l| parse_offset(&l.value));
         let Some(to) = offset("TZOFFSETTO") else {
@@ -326,7 +330,7 @@ impl Custom {
 }
 
 /// All zones of a calendar.
-pub(super) struct Zones {
+pub(crate) struct Zones {
     pub custom: Vec<Custom>,
     /// Where the reader is.
     pub here: TimeZone,
@@ -334,33 +338,82 @@ pub(super) struct Zones {
 
 impl Zones {
     /// Whole days are midnight UTC.
-    pub(super) fn resolve(&self, moment: &Moment) -> Timestamp {
-        let local = moment.local;
-        let at = |zone: &TimeZone| {
-            zone.to_timestamp(local)
-                .map(jiff::Timestamp::as_second)
-                .ok()
-        };
-        let resolved = match &moment.zone {
-            Zone::Day | Zone::Utc => None,
-            Zone::Floating => at(&self.here),
-            Zone::Named(id) => {
-                let custom = || self.custom.iter().find(|c| c.id == *id)?.offset(local);
-                // The rules of a known zone are kept up to date, those in the message may not be.
-                match known_zone(id) {
-                    Some(zone) => at(&zone),
-                    None => match custom() {
-                        Some(offset) => Some(as_utc(local) - offset),
-                        None => at(&other_zone(id).unwrap_or_else(|| self.here.clone())),
-                    },
-                }
-            }
-        };
-        resolved.unwrap_or_else(|| as_utc(local))
+    pub(crate) fn resolve(&self, moment: &Moment) -> Timestamp {
+        self.place(&moment.zone).at(moment.local)
+    }
+
+    /// Finding a zone by its name takes longer than using it.
+    pub(crate) fn place(&self, zone: &Zone) -> Place<'_> {
+        match zone {
+            Zone::Day | Zone::Utc => Place::Utc,
+            Zone::Floating => Place::Known(self.here.clone()),
+            // The rules of a known zone are kept up to date, those in the message may not be.
+            Zone::Named(id) => match known_zone(id) {
+                Some(zone) => Place::Known(zone),
+                None => match self.custom.iter().find(|c| c.id == *id && !c.is_empty()) {
+                    Some(custom) => Place::Custom(custom),
+                    None => Place::Known(other_zone(id).unwrap_or_else(|| self.here.clone())),
+                },
+            },
+        }
+    }
+
+    /// The name that everybody knows it by. `None` if it has none, or is wherever the reader is.
+    pub(crate) fn name(&self, zone: &Zone) -> Option<String> {
+        match zone {
+            Zone::Day | Zone::Floating => None,
+            Zone::Utc => Some("UTC".to_owned()),
+            Zone::Named(id) => match self.place(zone) {
+                Place::Known(zone) => zone.iana_name().map(str::to_owned),
+                Place::Utc => Some("UTC".to_owned()),
+                Place::Custom(_) => Some(id.clone()),
+            },
+        }
     }
 }
 
-fn as_utc(local: DateTime) -> Timestamp {
+/// What clocks show somewhere.
+#[derive(Debug, Clone)]
+pub(crate) enum Place<'a> {
+    Utc,
+    Known(TimeZone),
+    Custom(&'a Custom),
+}
+
+impl Place<'_> {
+    pub(crate) fn at(&self, local: DateTime) -> Timestamp {
+        let known = match self {
+            Self::Utc => None,
+            Self::Known(zone) => zone
+                .to_timestamp(local)
+                .map(jiff::Timestamp::as_second)
+                .ok(),
+            Self::Custom(custom) => custom.offset(local).map(|o| as_utc(local) - o),
+        };
+        known.unwrap_or_else(|| as_utc(local))
+    }
+
+    /// The other way round.
+    pub(crate) fn wall(&self, at: Timestamp) -> Option<DateTime> {
+        let utc = jiff::Timestamp::from_second(at).ok()?;
+        let shifted = |offset: i64| {
+            let there = jiff::Timestamp::from_second(at.checked_add(offset)?).ok()?;
+            Some(TimeZone::UTC.to_datetime(there))
+        };
+        match self {
+            Self::Utc => shifted(0),
+            Self::Known(zone) => Some(zone.to_datetime(utc)),
+            Self::Custom(custom) => {
+                let offsets = custom.observances.iter().flat_map(|o| [o.to, o.from]);
+                let mut fits = offsets.filter_map(shifted);
+                fits.find(|local| self.at(*local) == at)
+                    .or_else(|| shifted(0))
+            }
+        }
+    }
+}
+
+pub(crate) fn as_utc(local: DateTime) -> Timestamp {
     let days = days_from_civil(
         local.year().into(),
         local.month().into(),
@@ -373,7 +426,7 @@ fn as_utc(local: DateTime) -> Timestamp {
 }
 
 /// `Europe/Berlin`, also at the end of a path as in `/mozilla.org/20050126_1/Europe/Berlin`.
-fn known_zone(id: &str) -> Option<TimeZone> {
+pub(crate) fn known_zone(id: &str) -> Option<TimeZone> {
     if id.len() > 200 {
         return None;
     }

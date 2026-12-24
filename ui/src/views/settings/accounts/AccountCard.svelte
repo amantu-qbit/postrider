@@ -1,5 +1,9 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // One account: what it is, how it is doing, and the button that helps if something is wrong.
+  import { secretName } from '$lib/util/signin';
   import Modal from '$lib/components/form/Modal.svelte';
   import Switch from '$lib/components/form/Switch.svelte';
   import Icon from '$lib/components/Icon.svelte';
@@ -14,7 +18,6 @@
   import { replaced } from '$lib/util/bridge';
   import { judge } from '$lib/util/certificate';
   import { fileSize } from '$lib/util/format';
-  import { secrets } from '$lib/util/signin';
   import { tick, untrack } from 'svelte';
   import AccountDetails from './AccountDetails.svelte';
   import CertificateForm from './CertificateForm.svelte';
@@ -83,28 +86,28 @@
       {#if account.email !== account.name}<span class="ellipsis selectable">{account.email}</span>{/if}
     </div>
     <div class="tools">
-      <IconButton icon="refresh" label="Check {account.name} for mail now" spin={account.enabled && (asked || how.spin)} disabled={!account.enabled} onclick={sync} />
-      <Switch label="Use {account.name}" checked={account.enabled} onchange={(on) => change(account, 'enabled', on)} />
-      <button type="button" class="more" aria-expanded={open} aria-controls="{uid}-details" onclick={toggle}>Details<span class="visually-hidden">{' of '}{account.name}</span><Icon name={open ? 'up' : 'down'} size={16} /></button>
+      <IconButton icon="refresh" label={t('accounts.checkNameForMailNow', { name: account.name })} spin={account.enabled && (asked || how.spin)} disabled={!account.enabled} onclick={sync} />
+      <Switch label={t('accounts.useName', { name: account.name })} checked={account.enabled} onchange={(on) => change(account, 'enabled', on)} />
+      <button type="button" class="more" aria-expanded={open} aria-controls="{uid}-details" onclick={toggle}><T k="accounts.detailsOf" values={{ account: account.name }}>{#snippet of(text: string)}<span class="visually-hidden">{text}</span>{/snippet}</T><Icon name={open ? 'up' : 'down'} size={16} /></button>
     </div>
   </header>
   <p>{inWords(account.config)}</p>
 
   {#if how.problem}
     {const p = $derived(how.problem)}
-    <Notice icon="warning" tone={how.tone}><b>{how.text}.</b> {p.error.message}
+    <Notice icon="warning" tone={how.tone}><T k="accounts.text" values={{ title: how.text, text: engine(p.error.message) }} />
       {#snippet actions()}
         {#each p.fixes as f (f)}<button type="button" onclick={() => fix(f)}>{fixName(f, account)}</button>{/each}
-        {#if p.error.detail}<button type="button" onclick={() => dialogs.tell('The server said', p.error.detail!)}>Details</button>{/if}
+        {#if p.error.detail}<button type="button" onclick={() => dialogs.tell(t('accounts.theServerSaid'), p.error.detail!)}>{t('common.details')}</button>{/if}
       {/snippet}
     </Notice>
   {:else}
     <div class="facts">
       <!-- Every step of a long download and every minute read aloud would drown everything else. -->
       <span class={['state', { spin: how.spin, good: how.icon === 'check' }]}><Icon name={how.icon} size={15} /><span><span aria-live={how.progress === undefined ? 'polite' : 'off'}>{how.text}</span>{#if how.when}{', '}{how.when}{/if}</span></span>
-      {#if used}<span class={['quota num', { full: used.part >= 0.9 }]}><span class="bar"><span style="width:{used.part * 100}%"></span></span>{fileSize(used.used)} of {fileSize(used.limit)} used{#if used.part >= 0.9}, {used.part >= 1 ? 'full' : 'almost full'}{/if}</span>{/if}
+      {#if used}<span class={['quota num', { full: used.part >= 0.9 }]}><span class="bar"><span style="width:{used.part * 100}%"></span></span>{const room = $derived({ used: fileSize(used.used), limit: fileSize(used.limit) })}{used.part >= 1 ? t('accounts.usedOfLimitUsedFull', room) : used.part >= 0.9 ? t('accounts.usedOfLimitUsedAlmostFull', room) : t('accounts.usedOfLimitUsed', room)}</span>{/if}
     </div>
-    {#if how.progress !== undefined}<div class="progress" role="progressbar" aria-label="Older mail" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(how.progress * 100)}><span style="width:{how.progress * 100}%"></span></div>{/if}
+    {#if how.progress !== undefined}<div class="progress" role="progressbar" aria-label={t('accounts.olderMail')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(how.progress * 100)}><span style="width:{how.progress * 100}%"></span></div>{/if}
   {/if}
 
   <div id="{uid}-details">{#if open}<AccountDetails {account} onfix={fix} />{/if}</div>
@@ -112,8 +115,8 @@
 
 {#if window === 'certificate' && certificate}
   {const c = $derived(certificate)}
-  {const judged = $derived(judge(c, account.certificate_exceptions.find((x) => x.sha256 === c.sha256) ?? null, secrets[account.config.sign_in.type], replaced(c, account.certificate_exceptions)))}
-  <Modal title={judged.title} onclose={close}><CertificateForm certificate={c} judgement={judged} back="Cancel" onback={close} ontrust={() => trust(c)} /></Modal>
+  {const judged = $derived(judge(c, account.certificate_exceptions.find((x) => x.sha256 === c.sha256) ?? null, secretName(account.config.sign_in.type), replaced(c, account.certificate_exceptions)))}
+  <Modal title={judged.title} onclose={close}><CertificateForm certificate={c} judgement={judged} back={t('common.cancel')} onback={close} ontrust={() => trust(c)} /></Modal>
 {:else if window === 'proxy'}
   {#await import('$lib/components/account/ProxyDialog.svelte') then { default: ProxyDialog }}<ProxyDialog onclose={close} onsave={(saved) => attempt(saved)} />{/await}
 {:else if window && window !== 'certificate'}
@@ -128,13 +131,13 @@
   .who { flex: 1; min-width: 0; display: grid; gap: 1px; }
   h2 { font-size: 15px; font-weight: 650; }
   .who > span { color: var(--text-2); }
-  p { padding: 2px 0 0 24px; font-size: 12.5px; color: var(--text-3); overflow-wrap: anywhere; }
-  .tools { display: flex; align-items: center; gap: 10px; flex: none; margin-right: -10px; }
+  p { padding-block: 2px 0; padding-inline: 24px 0; font-size: 12.5px; color: var(--text-3); overflow-wrap: anywhere; }
+  .tools { display: flex; align-items: center; gap: 10px; flex: none; margin-inline-end: -10px; }
   .more { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: 9px; font-weight: 550; color: var(--text-2); }
   .more:hover { background: var(--hover); color: var(--text); }
   .off h2, .off .who > span { color: var(--text-3); }
   .off .dot { opacity: 0.5; }
-  .facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; padding: 8px 0 14px 24px; font-size: 12.5px; color: var(--text-2); }
+  .facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; padding-block: 8px 14px; padding-inline: 24px 0; font-size: 12.5px; color: var(--text-2); }
   .state { display: flex; align-items: center; gap: 8px; }
   .good > :global(svg) { color: var(--ok); }
   .spin > :global(svg) { animation: spin 0.9s linear infinite; }
@@ -143,7 +146,7 @@
   .bar span, .progress span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
   .full { color: var(--warn); }
   .full .bar span { background: var(--warn); }
-  .progress { height: 4px; margin: -8px 0 14px 24px; border-radius: 2px; background: var(--press); overflow: hidden; }
+  .progress { height: 4px; margin-block: -8px 14px; margin-inline: 24px 0; border-radius: 2px; background: var(--press); overflow: hidden; }
   .progress span { transition: width 0.3s var(--ease); }
   article > :global(.notice) { margin: 10px 0 14px; }
   @keyframes spin { to { transform: rotate(360deg); } }

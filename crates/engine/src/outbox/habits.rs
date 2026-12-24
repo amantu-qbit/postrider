@@ -109,6 +109,12 @@ pub(super) async fn learn(s: &Session, account: AccountId, habit: Habit) -> Resu
     s.store.set_note(Some(account), NOTE, note).await
 }
 
+/// It is another server now, and another mailbox for sent mail.
+pub(super) async fn forget(s: &Session, account: AccountId) -> Result<()> {
+    lock(&s.outbox.ours.0).remove(&account);
+    learn(s, account, Habit::Unknown).await
+}
+
 async fn is_known_to_keep(s: &Session, account: AccountId) -> Result<bool> {
     let config = s.store.account(account).await?.config;
     Ok(pr_discover::known(&config).is_some_and(|p| p.saves_sent()))

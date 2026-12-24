@@ -14,7 +14,7 @@ use pr_mime::{ComposeContext, clean_html, parse_part_path};
 use pr_store::Changes;
 use pr_types::api::{ActionRes, AppEvent, Draft, SaveDraftReq, SaveDraftRes};
 use pr_types::{
-    Address, DraftId, Error, ErrorKind, MessageId, PartRole, RemotePart, Result, TransferEncoding,
+    Address, DraftId, ErrorKind, MessageId, PartRole, RemotePart, Result, TransferEncoding,
 };
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -90,22 +90,11 @@ async fn put(
         // stored, this would count as the news that the new version may not be uploaded.
         changes = s.store.withdraw_draft(id).await?;
     }
-    if let (None, Some(message)) = (&before, begun.and_then(|b| b.continues)) {
-        match s.store.adopt_draft(id, message).await {
+    if let (None, Some(continued)) = (&before, begun.and_then(|b| b.continues)) {
+        match continued.replace(s, id).await {
             Ok(c) => changes.merge(c),
-            // It goes on as a draft of its own. It was a draft when it was opened, so if it is none any more
-            // (`Invalid`), it has been sent or thrown away elsewhere.
-            Err(e)
-                if force
-                    && matches!(
-                        e.kind,
-                        ErrorKind::NotFound | ErrorKind::Conflict | ErrorKind::Invalid
-                    ) => {}
-            Err(e) if matches!(e.kind, ErrorKind::NotFound | ErrorKind::Invalid) => {
-                return Err(Error::conflict(
-                    "This draft was changed or deleted in the meantime",
-                ));
-            }
+            // Then it goes on as a draft of its own.
+            Err(e) if force && e.kind == ErrorKind::Conflict => {}
             Err(e) => return Err(e),
         }
     }

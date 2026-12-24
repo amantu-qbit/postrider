@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // A message to start others from.
   import Field from '$lib/components/form/Field.svelte';
   import FormDialog from '$lib/components/form/FormDialog.svelte';
@@ -21,7 +22,7 @@
 
   let tried = $state(false);
   // It is found by its name, in the menu and in the command palette.
-  const wrong = $derived(name.trim() === '' ? 'Give it a name.' : app.templates.some((t) => t.id !== old?.id && t.name.toLowerCase() === name.trim().toLowerCase()) ? 'Another template has this name.' : null);
+  const wrong = $derived(name.trim() === '' ? t('writing.giveItAName') : app.templates.some((t) => t.id !== old?.id && t.name.toLowerCase() === name.trim().toLowerCase()) ? t('writing.anotherTemplateHasThisName') : null);
   async function save(): Promise<boolean> {
     tried = true;
     if (wrong) return false;
@@ -30,8 +31,8 @@
   }
 </script>
 
-<FormDialog title={old ? 'Edit template' : 'New template'} confirm="Save" {dirty} wide onsubmit={save} {onclose}>
-  <Field label="Name" bind:value={name} autofocus hint="Only you see it." error={tried ? wrong : null} />
-  <Field label="Subject" bind:value={subject} />
-  <RichField label="Text" html={old?.html ?? ''} onchange={(h) => (html = h)} />
+<FormDialog title={old ? t('writing.editTemplate') : t('writing.newTemplate')} confirm={t('common.save')} {dirty} wide onsubmit={save} {onclose}>
+  <Field label={t('common.name')} bind:value={name} autofocus hint={t('writing.onlyYouSeeIt')} error={tried ? wrong : null} />
+  <Field label={t('common.subject')} bind:value={subject} />
+  <RichField label={t('writing.text')} html={old?.html ?? ''} onchange={(h) => (html = h)} />
 </FormDialog>

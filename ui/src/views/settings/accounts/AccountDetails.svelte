@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
   // Everything that can be changed about one account.
   import Colors from '$lib/components/form/Colors.svelte';
   import LoadError from '$lib/components/form/LoadError.svelte';
@@ -11,10 +13,9 @@
   import { attempt, dialogs, toasts, type Question } from '$lib/state/ui.svelte';
   import { offerUndo } from '$lib/state/undo';
   import { once } from '$lib/util/events';
-  import { plural } from '$lib/util/format';
-  import { fingerprintLines, issuerOf } from '$lib/util/certificate';
+  import { sentences } from '$lib/util/format';
+  import { fingerprintLines, issuerOf, reasonOf } from '$lib/util/certificate';
   import { protocolNames } from '$lib/util/servers';
-  import { secrets } from '$lib/util/signin';
   import { onDestroy, onMount } from 'svelte';
   import ExportMail from '../ExportMail.svelte';
   import ImportMail from '../ImportMail.svelte';
@@ -47,19 +48,18 @@
     const { incoming, outgoing, sieve } = c;
     const users = new Set([incoming, outgoing].flatMap((s) => ('server' in s ? [s.server.username] : 'username' in s ? [s.username] : [])).concat(sieve?.username ?? []));
     return [
-      ['Incoming mail', `${protocolNames[incoming.protocol]}${'server' in incoming ? ` · ${serverInWords(incoming.server)}` : incoming.protocol === 'graph' ? '' : ` · ${incoming.protocol === 'jmap' ? incoming.session_url : incoming.url}`}`],
-      ...(incoming.protocol === 'pop3' ? [['Kept on the server', incoming.keep_days === null ? 'Until you delete them here' : incoming.keep_days === 0 ? 'Not at all: this computer has the only copy' : `For ${plural(incoming.keep_days, 'day')}`] as [string, string]] : []),
-      ['Outgoing mail', outgoing.protocol === 'smtp' ? `SMTP · ${serverInWords(outgoing.server)}` : 'Through the same server'],
-      ['Filters', sieve ? `Also on the server, with ManageSieve · ${serverInWords(sieve)}` : 'On this computer only'],
-      ...(users.size ? [['User name', [...users].join(', ')] as [string, string]] : []),
-      ['Signing in', signInWords(c.sign_in)],
+      [t('accounts.incomingMail'), `${protocolNames[incoming.protocol]}${'server' in incoming ? ` · ${serverInWords(incoming.server)}` : incoming.protocol === 'graph' ? '' : ` · ${incoming.protocol === 'jmap' ? incoming.session_url : incoming.url}`}`],
+      ...(incoming.protocol === 'pop3' ? [[t('accounts.keptOnTheServer'), incoming.keep_days === null ? t('accounts.untilYouDeleteThemHere') : incoming.keep_days === 0 ? t('accounts.notAtAllThisComputerHas') : t('accounts.forCountDays', { count: incoming.keep_days })] as [string, string]] : []),
+      [t('accounts.outgoingMail'), outgoing.protocol === 'smtp' ? `SMTP · ${serverInWords(outgoing.server)}` : t('accounts.throughTheSameServer')],
+      [t('accounts.filters'), sieve ? t('accounts.alsoOnTheServerWithManagesieve', { serverInWords: serverInWords(sieve) }) : t('accounts.onThisComputerOnly')],
+      ...(users.size ? [[t('common.userName'), [...users].join(', ')] as [string, string]] : []),
+      [t('accounts.signingIn'), signInWords(c.sign_in)],
     ];
   });
-  const secret = $derived(secrets[c.sign_in.type]);
 
   async function distrust(x: CertificateProblem): Promise<void> {
     // Not with Undo: it can be accepted again only once the server has shown it again.
-    const yes = await dialogs.confirm({ title: `Stop trusting ${x.host}?`, text: 'Postrider does not connect to it any more until it has a certificate that can be verified, or until you accept this one again.', confirm: 'Stop trusting it', danger: true });
+    const yes = await dialogs.confirm({ title: t('accounts.stopTrustingHost', { host: x.host }), text: t('accounts.postriderDoesNotConnectToIt'), confirm: t('accounts.stopTrustingIt'), danger: true });
     if (yes) attempt(rpc('accounts.trust_certificate', { host: x.host, port: x.port, sha256: x.sha256, trusted: false }));
   }
 
@@ -67,7 +67,7 @@
 
   let editing = $state.raw<{ identity: Identity | null } | null>(null);
   /** It comes back under its old number, because drafts know it by that. */
-  const removeIdentity = (i: Identity) => attempt(offerUndo(rpc('identities.delete', { identity_id: i.id }), `${i.email} removed`, () => rpc('identities.save', i), `${i.email} is back`));
+  const removeIdentity = (i: Identity) => attempt(offerUndo(rpc('identities.delete', { identity_id: i.id }), t('accounts.emailRemoved', { email: i.email }), () => rpc('identities.save', i), t('accounts.emailIsBack', { email: i.email })));
 
   // ── Automatic reply ──
 
@@ -90,7 +90,7 @@
       if (!a || !(await dialogs.confirm(farewell(a)))) return;
       removing = true;
       await rpc('accounts.remove', { account_id: id });
-      toasts.show(`${a.name} removed`);
+      toasts.show(t('accounts.nameRemoved', { name: a.name }));
     } catch (e) {
       toasts.error(e);
     } finally {
@@ -99,40 +99,50 @@
   }
   function farewell({ name, email, only_here, caps }: Account): Question {
     const unsent = app.outbox.filter((o) => o.account_id === id && o.state !== 'sent').length;
-    const lost = only_here === 0 ? '' : `${plural(only_here, 'message')} ${only_here === 1 ? 'exists' : 'exist'} only on this computer and would be lost for good${unsent === 0 ? '' : unsent === only_here ? `: ${unsent === 1 ? 'it has' : 'they have'} not been sent yet` : `, among them ${unsent} not sent yet`}. `;
+    const count = only_here;
+    const lost = count === 0 ? null
+      : unsent === 0 ? t('accounts.countMessagesExistOnlyOnThis', { count })
+      : unsent === count ? t('accounts.countMessagesExistOnlyOnThis2', { count })
+      : t('accounts.countMessagesExistOnlyOnThis3', { count, unsent });
+    const all = {
+      oauth: t('accounts.everythingPostriderHasStoredForEmail', { email }),
+      password: t('accounts.everythingPostriderHasStoredForEmail2', { email }),
+      app_password: t('accounts.everythingPostriderHasStoredForEmail3', { email }),
+      api_token: t('accounts.everythingPostriderHasStoredForEmail4', { email }),
+    }[c.sign_in.type];
     return {
-      title: `Remove ${name}?`, danger: true, confirm: only_here === 0 ? 'Remove account' : `Remove, and lose ${plural(only_here, 'message')}`,
-      text: `${lost}Everything Postrider has stored for ${email} is deleted from this computer: mail, drafts, addresses with their signatures, and the ${c.sign_in.type === 'oauth' ? 'permission' : secret} to sign in. ${caps.drop_box ? 'Mail that is still on the server stays there.' : 'Nothing changes on the server: your mail stays there and in your other programs.'}`,
+      title: t('accounts.removeName', { name }), danger: true, confirm: only_here === 0 ? t('accounts.removeAccount') : t('accounts.removeAndLoseCountMessages', { count }),
+      text: sentences(lost, all, caps.drop_box ? t('accounts.mailThatIsStillOnThe') : t('accounts.nothingChangesOnTheServerYour')),
     };
   }
 </script>
 
 <div class="details">
   <section>
-    <Setting label="Name" hint="Only you see it.">
+    <Setting label={t('common.name')} hint={t('accounts.onlyYouSeeIt')}>
       {#snippet children(field)}<input id={field} class="field name" bind:value={name} autocomplete="off" spellcheck="false" maxlength="60" onchange={rename} />{/snippet}
     </Setting>
-    <Setting group label="Colour" hint="Marks its mail in mixed lists.">
+    <Setting group label={t('accounts.colour')} hint={t('accounts.marksItsMailInMixedLists')}>
       {#snippet children(field)}<Colors labelledby={field} value={account.color} onchange={(color) => change(account, 'color', color)} />{/snippet}
     </Setting>
   </section>
 
   <section aria-labelledby="servers-{id}">
-    <header><h3 id="servers-{id}">Servers</h3>
+    <header><h3 id="servers-{id}">{t('accounts.servers')}</h3>
       <span class="buttons">
-        {#if c.sign_in.type === 'oauth'}<button type="button" class="btn small" onclick={() => onfix('browser')}>Sign in again</button>{:else}<button type="button" class="btn small" onclick={() => onfix('password')}>Change {secret}</button>{/if}
-        <button type="button" class="btn small" onclick={() => onfix('servers')}>Edit servers</button>
+        {#if c.sign_in.type === 'oauth'}<button type="button" class="btn small" onclick={() => onfix('browser')}>{t('accounts.signInAgain')}</button>{:else}<button type="button" class="btn small" onclick={() => onfix('password')}>{{ password: t('accounts.changePassword'), app_password: t('accounts.changeAppPassword'), api_token: t('accounts.changeApiToken') }[c.sign_in.type]}</button>{/if}
+        <button type="button" class="btn small" onclick={() => onfix('servers')}>{t('accounts.editServers')}</button>
       </span>
     </header>
     <dl class="selectable">{#each servers as [what, value] (what)}<dt>{what}</dt><dd>{value}</dd>{/each}</dl>
     {#if account.certificate_exceptions.length}
-      <h4>Certificates you accepted</h4>
+      <h4>{t('accounts.certificatesYouAccepted')}</h4>
       <ul>
         {#each account.certificate_exceptions as x (`${x.host}:${x.port}/${x.sha256}`)}
           <li>
             <Icon name="shieldoff" size={18} />
-            <span class="main selectable"><b>{x.host}, port {x.port}</b><small>{x.reason}. Issued by {issuerOf(x)}.</small><small class="mono" title="SHA-256">{#each fingerprintLines(x.sha256) as line, i (i)}<span>{line}</span>{/each}</small></span>
-            <button type="button" class="btn small" onclick={() => distrust(x)}>Stop trusting it</button>
+            <span class="main selectable"><b>{t('accounts.hostPortPort', { host: x.host, port: String(x.port) })}</b><small>{t('accounts.whyIssuedByName', { why: reasonOf(x), name: issuerOf(x) })}</small><small class="mono" title="SHA-256">{#each fingerprintLines(x.sha256) as line, i (i)}<span>{line}</span>{/each}</small></span>
+            <button type="button" class="btn small" onclick={() => distrust(x)}>{t('accounts.stopTrustingIt')}</button>
           </li>
         {/each}
       </ul>
@@ -140,49 +150,49 @@
   </section>
 
   <section aria-labelledby="from-{id}">
-    <header><h3 id="from-{id}">Addresses to send from</h3><span class="buttons"><button type="button" class="btn small" onclick={() => (editing = { identity: null })}>Add address</button></span></header>
+    <header><h3 id="from-{id}">{t('accounts.addressesToSendFrom')}</h3><span class="buttons"><button type="button" class="btn small" onclick={() => (editing = { identity: null })}>{t('accounts.addAddress')}</button></span></header>
     <ul>
       {#each account.identities as i (i.id)}
         {const only = $derived(account.identities.length === 1)}
         <li>
           <span class="main selectable"><b>{i.name || i.email}</b>{#if i.name}<small>{i.email}</small>{/if}
             <small class="tags">
-              {#if i.is_default && !only}<span>Default</span>{/if}
-              {#if i.signature_html}<span>Signature</span>{/if}
-              {#if i.reply_to}<span>Replies go to {i.reply_to}</span>{/if}
-              {#if i.sign_by_default}<span>Signs</span>{/if}
-              {#if i.encrypt_when_possible}<span>Encrypts when possible</span>{/if}
+              {#if i.is_default && !only}<span>{t('accounts.default')}</span>{/if}
+              {#if i.signature_html}<span>{t('accounts.signature')}</span>{/if}
+              {#if i.reply_to}<span>{t('accounts.repliesGoToReplyTo', { reply_to: i.reply_to })}</span>{/if}
+              {#if i.sign_by_default}<span>{t('accounts.signsMail')}</span>{/if}
+              {#if i.encrypt_when_possible}<span>{t('accounts.encryptsWhenPossible')}</span>{/if}
             </small>
           </span>
-          <IconButton small icon="compose" label="Edit {i.email}" onclick={() => (editing = { identity: i })} />
-          {#if !only}<IconButton small icon="trash" label="Remove {i.email}" onclick={once(() => removeIdentity(i))} />{/if}
+          <IconButton small icon="compose" label={t('accounts.editEmail', { email: i.email })} onclick={() => (editing = { identity: i })} />
+          {#if !only}<IconButton small icon="trash" label={t('accounts.removeEmail', { email: i.email })} onclick={once(() => removeIdentity(i))} />{/if}
         </li>
       {/each}
     </ul>
   </section>
 
   <section aria-labelledby="away-{id}">
-    <header><h3 id="away-{id}">Automatic reply</h3>
-      {#if canAnswer && vacation.value}<span class="buttons"><button type="button" class="btn small" onclick={() => (away = true)}>{vacation.value.enabled ? 'Edit' : 'Set up'}</button></span>{/if}
+    <header><h3 id="away-{id}">{t('accounts.automaticReply')}</h3>
+      {#if canAnswer && vacation.value}<span class="buttons"><button type="button" class="btn small" onclick={() => (away = true)}>{vacation.value.enabled ? t('common.edit') : t('accounts.setUp')}</button></span>{/if}
     </header>
     {#if !canAnswer}
       {const lacks = $derived((c.incoming.protocol === 'imap' || c.incoming.protocol === 'pop3') && !c.sieve)}
-      <p>Not available. {lacks ? `The server has to reply while this computer is off, and with ${protocolNames[c.incoming.protocol]} it needs ManageSieve for that.` : 'This server cannot reply to mail by itself.'}
-        {#if lacks}<button type="button" class="inline-link" onclick={() => onfix('servers')}>Set up ManageSieve</button>{/if}
+      <p>{lacks ? t('accounts.notAvailableTheServerHasTo', { protocol: protocolNames[c.incoming.protocol] }) : t('accounts.notAvailableThisServerCannotReply')}
+        {#if lacks}<button type="button" class="inline-link" onclick={() => onfix('servers')}>{t('accounts.setUpManagesieve')}</button>{/if}
       </p>
     {:else if !account.enabled}
-      <p>It is on the server. Switch the account on to see or change it.</p>
+      <p>{t('accounts.itIsOnTheServerSwitch')}</p>
     {:else}
-      <LoadError what="The automatic reply" of={vacation} />
-      {#if vacation.value}<p>{whenActive(vacation.value.enabled, datesOf(vacation.value))}</p>{:else if !vacation.error}<p>Asking the server…</p>{/if}
+      <LoadError what={t('accounts.theAutomaticReply')} of={vacation} />
+      {#if vacation.value}<p>{whenActive(vacation.value.enabled, datesOf(vacation.value))}</p>{:else if !vacation.error}<p>{t('accounts.askingTheServer')}</p>{/if}
     {/if}
   </section>
 
   <section>
     {#if account.enabled}<ImportMail {account} />{/if}
     <ExportMail {account} />
-    <Setting group label="Remove this account" hint={account.only_here === 0 ? 'From this computer only. Nothing changes on the server.' : `${plural(account.only_here, 'message')} ${account.only_here === 1 ? 'exists' : 'exist'} only here and would be lost.`}>
-      {#snippet children(field)}<button type="button" class="btn danger" aria-describedby={field} aria-busy={removing} onclick={remove}>{removing ? 'Removing…' : 'Remove…'}</button>{/snippet}
+    <Setting group label={t('accounts.removeThisAccount')} hint={account.only_here === 0 ? t('accounts.fromThisComputerOnlyNothingChanges') : t('accounts.countMessagesExistOnlyHereAnd', { count: account.only_here })}>
+      {#snippet children(field)}<button type="button" class="btn danger" aria-describedby={field} aria-busy={removing} onclick={remove}>{removing ? t('accounts.removing') : t('accounts.remove')}</button>{/snippet}
     </Setting>
   </section>
 </div>

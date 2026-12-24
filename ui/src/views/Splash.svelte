@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   import Mark from '$lib/components/Mark.svelte';
   import { app } from '$lib/state/app.svelte';
 </script>
@@ -6,11 +7,11 @@
 <main>
   <Mark size={56} />
   {#if app.phase === 'failed'}
-    <h1>Postrider could not start</h1>
+    <h1>{t('app.postriderCouldNotStart')}</h1>
     <p class="selectable">{app.failure}</p>
-    <button type="button" class="btn primary" onclick={() => location.reload()}>Try again</button>
+    <button type="button" class="btn primary" onclick={() => location.reload()}>{t('common.tryAgain')}</button>
   {:else}
-    <span class="visually-hidden" role="status">Starting</span>
+    <span class="visually-hidden" role="status">{t('app.starting')}</span>
   {/if}
 </main>
 

@@ -54,7 +54,7 @@ export interface DemoMessage {
   checked?: false;
   warnings?: Warning[];
   /** `uid`: several messages can be about the same event. */
-  invite?: Omit<Invite, 'uid' | 'method' | 'part' | 'start' | 'end'> & { inHours: number; hours: number; method?: string; uid?: string };
+  invite?: Omit<Invite, 'uid' | 'method' | 'part' | 'start' | 'end' | 'in_calendar'> & { inHours: number; hours: number; method?: string; uid?: string };
   /** Asks to be told here that the message was read. */
   receipt?: string;
   images?: number;

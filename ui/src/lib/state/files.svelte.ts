@@ -1,8 +1,9 @@
 // Files on their way into a message. One after the other: ten large ones at once would only be in
 // each other's way, and in memory.
+import { t } from '$lib/i18n/i18n.svelte';
 import { rpc, RpcError, shell, type AttachSource, type DraftAttachment } from '$lib/ipc/client';
 import { usedPictures } from '$lib/util/pictures';
-import { fileSize, plural } from '$lib/util/format';
+import { fileSize } from '$lib/util/format';
 import { sentence } from '$lib/util/signin';
 import type { OpenDraft } from './draft.svelte';
 
@@ -30,14 +31,16 @@ export const TOO_LARGE = 50_000_000;
 function readFile(file: File, progress: (part: number) => void): Promise<AttachSource> {
   return new Promise((resolve, reject) => {
     // A file chosen in the dialog of the desktop is read by the engine, which asks the server.
-    if (file.size > TOO_LARGE) return reject(new RpcError({ kind: 'quota', message: `Larger than ${fileSize(TOO_LARGE)}, which is too much for ${shell().onFileDrop ? 'dropping or pasting. Attach it with the paperclip' : 'most mail servers. Share it in another way and send a link'}.` }));
+    if (file.size > TOO_LARGE) return reject(new RpcError({ kind: 'quota', message: shell().onFileDrop
+      ? t('compose.largerThanSizeWhichIsToo', { size: fileSize(TOO_LARGE) })
+      : t('compose.largerThanSizeWhichIsToo2', { size: fileSize(TOO_LARGE) }) }));
     const r = new FileReader();
     r.onprogress = (e) => { if (e.lengthComputable) progress(e.loaded / e.total); };
     r.onload = () => {
       const url = r.result as string;
       resolve({ type: 'bytes', name: file.name || 'file', mime: file.type || 'application/octet-stream', base64: url.slice(url.indexOf(',') + 1) });
     };
-    r.onerror = () => reject(new RpcError({ kind: 'invalid', message: 'This is a folder or cannot be read. Pack a folder into a ZIP file first.' }));
+    r.onerror = () => reject(new RpcError({ kind: 'invalid', message: t('compose.thisIsAFolderOrCannot') }));
     r.readAsDataURL(file);
   });
 }
@@ -47,7 +50,7 @@ export class Files {
   readonly busy = $derived(this.uploads.filter((u) => u.error === null).length);
   readonly failed = $derived(this.uploads.filter((u) => u.error !== null));
   /** What to do about those. */
-  readonly problem = $derived(this.failed.length === 1 ? `“${this.failed[0]!.name}” is not attached. Try again or remove it.` : `${plural(this.failed.length, 'file')} are not attached. Try again or remove them.`);
+  readonly problem = $derived(t('compose.countFilesAreNotAttachedTry', { count: this.failed.length, name: this.failed[0]?.name }));
   readonly total = $derived.by(() => this.#entry.draft.attachments.reduce((n, a) => n + a.size, 0));
   /** What is listed: everything but the pictures that have their place in the text. */
   readonly listed = $derived.by(() => this.#entry.draft.attachments.filter((a) => a.content_id === null || !this.#entry.pictures.has(a.content_id)));

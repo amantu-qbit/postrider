@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // Proton Mail. Its mail comes through a program on this computer, which is looked for at once. When it runs,
   // address and password are all that is needed; when it does not, the page waits for it.
   import Password from '$lib/components/account/Password.svelte';
@@ -29,8 +31,8 @@
   const other = $derived(found?.other ?? null);
   const certificate = $derived(setup.acceptsBridge ? (found?.certificate ?? null) : null);
   const note = $derived(setup.note);
-  const once = 'If the address is right as it is, sign in once more.';
-  const wrong = 'A port is a number from 1 to 65535.';
+  const once = $derived(t('setup.ifTheAddressIsRightAs'));
+  const wrong = $derived(t('setup.aPortIsANumberFrom'));
   let shown = $state(false);
   let asked = $state(false);
   const typing = $derived(asked || half !== null || setup.ports.imap !== '' || setup.ports.smtp !== '');
@@ -54,67 +56,67 @@
   }
 </script>
 
-<Step title="Set up Proton Mail" lead="Proton encrypts mail in its own way. Its program Proton Mail Bridge makes it readable for Postrider, on this computer." onback={() => setup.back()}
+<Step title={t('setup.setUpProtonMail')} lead={t('setup.protonEncryptsMailInItsOwn')} onback={() => setup.back()}
   part={running ? 'running' : found ? 'missing' : 'looking'} form={running !== null && setup.email === null}>
   <form novalidate onsubmit={submit}>
     {#if running}
       <div class="there">
-        <p role="status"><Icon name="check" size={16} /><span>Proton Mail Bridge is running on this computer.</span></p>
+        <p role="status"><Icon name="check" size={16} /><span>{t('setup.protonMailBridgeIsRunning')}</span></p>
         {#if certificate}
-          <p class="small">It has made its certificate itself. When you sign in, Postrider accepts exactly this one, and only on this computer.
-            <button type="button" class="link" aria-expanded={shown} onclick={() => (shown = !shown)}>{shown ? 'Hide details' : 'Details'}</button></p>
+          <p class="small">{t('setup.itHasMadeItsCertificateItself')}
+            <button type="button" class="link" aria-expanded={shown} onclick={() => (shown = !shown)}>{shown ? t('setup.hideDetails') : t('common.details')}</button></p>
           {#if shown}
             <dl class="selectable">
-              <dt>Receiving</dt><dd>127.0.0.1, port {running.imap.port}, {tlsNames[running.imap.tls]}</dd>
-              <dt>Sending</dt><dd>127.0.0.1, port {running.smtp.port}, {tlsNames[running.smtp.tls]}</dd>
-              <dt>Fingerprint</dt><dd class="mono" title="SHA-256">{#each fingerprintLines(certificate.sha256) as line, i (i)}<span>{line}</span>{/each}</dd>
+              <dt>{t('setup.receiving')}</dt><dd>{t('setup.hostPortEncryption', { host: '127.0.0.1', port: String(running.imap.port), encryption: tlsNames[running.imap.tls] })}</dd>
+              <dt>{t('setup.sending')}</dt><dd>{t('setup.hostPortEncryption', { host: '127.0.0.1', port: String(running.smtp.port), encryption: tlsNames[running.smtp.tls] })}</dd>
+              <dt>{t('connection.fingerprint')}</dt><dd class="mono" title="SHA-256">{#each fingerprintLines(certificate.sha256) as line, i (i)}<span>{line}</span>{/each}</dd>
             </dl>
           {/if}
         {/if}
       </div>
       {#if setup.problem?.at === null}<Refusal problem={setup.problem} />{/if}
-      <Field label="Email address" inputmode="email" autocomplete="email" placeholder="name@proton.me" disabled={setup.busy} value={setup.typed} onchange={(v) => setup.setAddress(v)}
-        error={note === null ? null : note.type === 'invalid' ? 'Enter the whole address, like name@proton.me.' : note.type === 'exists' ? 'You have already added this account.'
-          : note.type === 'meant' ? `Did you mean ${note.email}? ${once}` : `${note.domain} has no ending, like .com. ${once}`} />
+      <Field label={t('setup.emailAddress')} inputmode="email" autocomplete="email" placeholder="name@proton.me" disabled={setup.busy} value={setup.typed} onchange={(v) => setup.setAddress(v)}
+        error={note === null ? null : note.type === 'invalid' ? t('setup.enterTheWholeAddressLikeProton') : note.type === 'exists' ? t('setup.youHaveAlreadyAddedThisAccount')
+          : note.type === 'meant' ? t('setup.didYouMeanEmailOnce', { email: note.email, once }) : t('setup.domainHasNoEndingLikeCom', { domain: note.domain, once })} />
       {#if note?.type === 'exists'}
         {const { account } = $derived(note)}
-        <div><button type="button" class="btn" onclick={() => router.openView({ ...INBOX, account_id: account.id })}>Open its inbox</button></div>
+        <div><button type="button" class="btn" onclick={() => router.openView({ ...INBOX, account_id: account.id })}>{t('setup.openItsInbox')}</button></div>
       {:else if note?.type === 'meant'}
         {const { email } = $derived(note)}
-        <div><button type="button" class="btn" onclick={() => { setup.setAddress(email); void setup.submit(secrets); }}>Yes, use that</button></div>
+        <div><button type="button" class="btn" onclick={() => { setup.setAddress(email); void setup.submit(secrets); }}>{t('setup.yesUseThat')}</button></div>
       {/if}
-      <Password label="Password from Bridge" bind:value={secrets.password} problem={setup.problem} autofocus disabled={setup.busy}
-        hint="It is not the password of your Proton account. In Bridge, choose your account: it is under “Mailbox details”." />
-      {#if setup.busy}<Waiting text="Connecting to Proton Mail Bridge." slow="This takes longer than usual. Bridge may still be starting." />{/if}
+      <Password label={t('setup.passwordFromBridge')} bind:value={secrets.password} problem={setup.problem} autofocus disabled={setup.busy}
+        hint={t('setup.itIsNotThePasswordHint')} />
+      {#if setup.busy}<Waiting text={t('setup.connectingToProtonMailBridge')} slow={t('setup.thisTakesLongerBridge')} />{/if}
       <div class="buttons">
-        <button class="btn primary" disabled={setup.busy}>{setup.busy ? 'Signing in…' : 'Sign in'}</button>
-        {#if setup.busy}<button type="button" class="btn" onclick={() => setup.cancel()}>Cancel</button>{/if}
+        <button class="btn primary" disabled={setup.busy}>{setup.busy ? t('setup.signingIn') : t('setup.signIn')}</button>
+        {#if setup.busy}<button type="button" class="btn" onclick={() => setup.cancel()}>{t('common.cancel')}</button>{/if}
       </div>
     {:else if !found}
-      <Waiting text="Looking for Proton Mail Bridge on this computer." />
+      <Waiting text={t('setup.lookingForProtonMailBridge')} />
     {:else}
       <div role="status"><Notice icon="info">
-        {#if setup.bridgeError}<b>Postrider could not look for Proton Mail Bridge.</b> {sentence(setup.bridgeError.message)}
-        {:else if half}<b>Proton Mail Bridge is running, but its port for sending was not found.</b> Bridge shows it under “Mailbox details”, next to SMTP. Enter it here.
-        {:else if other}<b>{other.name ?? 'Another program'} answers on port {other.port}, and not Proton Mail Bridge.</b> Start Bridge, or enter the ports that it shows under “Mailbox details”.
-        {:else}<b>Proton Mail Bridge is not running on this computer.</b> Start it and sign in there. This page then goes on by itself.{/if}
+        {#if setup.bridgeError}<T k="setup.postriderCouldNotLookFor" values={{ why: sentence(setup.bridgeError.message) }} />
+        {:else if half}<T k="setup.itsPortForSendingWasNot" />
+        {:else if other}{#if other.name}<T k="setup.nameAnswersOnPort" values={{ name: other.name, port: String(other.port) }} />{:else}<T k="setup.anotherProgramAnswersOnPort" values={{ port: String(other.port) }} />{/if}
+        {:else}<T k="setup.bridgeIsNotRunningStartIt" />{/if}
       </Notice></div>
-      {#if !half}<p>Bridge is a program from Proton. It comes with the paid plans.</p>{/if}
+      {#if !half}<p>{t('setup.bridgeIsAProgramFromProton')}</p>{/if}
       {#if typing}
         <div class="ports" bind:this={ports}>
-          <Field label="IMAP port" inputmode="numeric" placeholder="1143" value={setup.ports.imap} error={setup.badPorts.imap ? wrong : null} onchange={(imap) => setup.setPorts({ ...setup.ports, imap })} />
-          <Field label="SMTP port" inputmode="numeric" placeholder="1025" value={setup.ports.smtp} error={setup.badPorts.smtp ? wrong : null} onchange={(smtp) => setup.setPorts({ ...setup.ports, smtp })} />
+          <Field label={t('setup.imapPort')} inputmode="numeric" placeholder="1143" value={setup.ports.imap} error={setup.badPorts.imap ? wrong : null} onchange={(imap) => setup.setPorts({ ...setup.ports, imap })} />
+          <Field label={t('setup.smtpPort')} inputmode="numeric" placeholder="1025" value={setup.ports.smtp} error={setup.badPorts.smtp ? wrong : null} onchange={(smtp) => setup.setPorts({ ...setup.ports, smtp })} />
         </div>
       {/if}
       <div class="buttons">
-        {#if !half}<button type="button" class="btn primary" onclick={() => openLink(DOWNLOAD)}><Icon name="external" size={15} />Get Proton Mail Bridge</button>{/if}
-        <button class={['btn', { primary: half }]}>Look again</button>
-        {#if !typing}<button type="button" class="btn quiet" onclick={askPorts}>Bridge uses other ports</button>{/if}
+        {#if !half}<button type="button" class="btn primary" onclick={() => openLink(DOWNLOAD)}><Icon name="external" size={15} />{t('setup.getProtonMailBridge')}</button>{/if}
+        <button class={['btn', { primary: half }]}>{t('setup.lookAgain')}</button>
+        {#if !typing}<button type="button" class="btn quiet" onclick={askPorts}>{t('setup.bridgeUsesOtherPorts')}</button>{/if}
       </div>
     {/if}
   </form>
 
-  <section><Way title="Choose the servers yourself" note="For another program, or for settings that are not usual." disabled={setup.busy} onclick={() => setup.byHand()} /></section>
+  <section><Way title={t('setup.chooseTheServersYourself')} note={t('setup.forAnotherProgramOrForSettings')} disabled={setup.busy} onclick={() => setup.byHand()} /></section>
 </Step>
 
 <style>

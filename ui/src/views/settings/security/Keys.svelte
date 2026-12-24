@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
   // Encryption keys: the user's own, and those of the people they write to.
   import LoadError from '$lib/components/form/LoadError.svelte';
   import Section from '$lib/components/form/Section.svelte';
@@ -11,7 +13,7 @@
   import { router } from '$lib/state/router.svelte';
   import { attempt, dialogs, toasts } from '$lib/state/ui.svelte';
   import { isAddress } from '$lib/util/address';
-  import { day, plural } from '$lib/util/format';
+  import { day, listed, sentences } from '$lib/util/format';
   import { byOwner, ownerOf, rivals, same, schemeName, standing, trouble, usable, type Standing } from '$lib/util/keys';
   import { onDestroy } from 'svelte';
   import BackupDialog from './BackupDialog.svelte';
@@ -31,7 +33,7 @@
   const signs = (k: Key) => identities.filter((i) => same(k.scheme === 'smime' ? i.smime_cert : i.pgp_key, k.fingerprint)).map((i) => i.email);
   /** Those without an OpenPGP key that works. */
   const keyless = $derived(identities.filter((i) => !own.some((k) => same(k.fingerprint, i.pgp_key) && usable(k))));
-  const mine = (k: Key): Standing => trouble(k) ?? (signs(k).length ? { text: 'In use', tone: 'good', icon: 'check' } : { text: 'Only for older mail', tone: 'plain', icon: 'key' });
+  const mine = (k: Key): Standing => trouble(k) ?? (signs(k).length ? { text: t('security.inUse'), tone: 'good', icon: 'check' } : { text: t('security.onlyForOlderMail'), tone: 'plain', icon: 'key' });
 
   let open = $state.raw<{ what: 'create' | 'import' } | { what: 'key' | 'backup' | 'expiry' | 'revoke'; key: Key; note?: string } | null>(null);
   /** As it is now, if it is still there. */
@@ -55,22 +57,22 @@
   let looking = $state(false);
   async function lookUp(): Promise<void> {
     if (looking) return;
-    for (let email = '', text = 'Postrider asks the mail provider of the address whether it has a key for it. The provider learns that somebody wants to write there.'; ; ) {
-      const given = await dialogs.ask({ title: 'Look for a key', text, confirm: 'Look', input: { label: 'Address', value: email, placeholder: 'someone@example.com' } });
+    for (let email = '', text = t('security.postriderAsksTheMailProviderOf'); ; ) {
+      const given = await dialogs.ask({ title: t('security.lookForAKey'), text, confirm: t('security.look'), input: { label: t('common.address'), value: email, placeholder: 'someone@example.com' } });
       if (given === null) return;
       email = given.trim();
-      if (!isAddress(email)) { text = 'This is not a mail address.'; continue; }
+      if (!isAddress(email)) { text = t('security.thisIsNotAMailAddress'); continue; }
       looking = true;
       try {
         const found = await rpc('keys.lookup', { email });
         await keys.load();
-        if (!found[0]) toasts.show(`The provider has no key for ${email}`);
+        if (!found[0]) toasts.show(t('security.theProviderHasNoKeyFor', { email }));
         // That can have taken a while, and what was typed into another window meanwhile must not go away with it.
-        else if (open || gone) toasts.show(`The key for ${email} was found and is in the list now`);
+        else if (open || gone) toasts.show(t('security.theKeyForEmailWasFound', { email }));
         else show(found[0]);
         return;
       } catch (e) {
-        text = `It could not be asked. ${RpcError.from(e).message}`;
+        text = t('security.itCouldNotBeAskedMessage', { message: engine(RpcError.from(e).message) });
       } finally {
         looking = false;
       }
@@ -79,23 +81,23 @@
   async function imported({ keys: found, skipped }: ImportKeyRes): Promise<void> {
     await keys.load();
     const [first] = found;
-    const left = !skipped ? '' : skipped === 1 ? 'Another key in it is damaged, or of a kind that Postrider cannot use.' : `${skipped} other keys in it are damaged, or of a kind that Postrider cannot use.`;
+    const left = !skipped ? '' : t('security.countOtherKeysInItAre', { count: skipped });
     // Whose key it is can only be judged by looking at it.
     if (found.length === 1 && first) show(first, left || undefined);
-    else toasts.show(`${plural(found.length, 'key')} imported${left && `. ${left}`}`, { seconds: left ? 15 : undefined });
+    else toasts.show([t('security.countKeysImported', { count: found.length }), left].filter(Boolean).join('. '), { seconds: left ? 15 : undefined });
   }
   async function remove(k: Key): Promise<void> {
     const who = ownerOf(k);
     const text = k.private
-      ? `Mail that was encrypted to it can never be read again, unless you have a backup of the key. ${signs(k).length ? `Mail from ${signs(k).join(' and ')} is no longer signed or encrypted with it.` : ''}`
-      : `Mail to ${k.emails[0] ?? who} is no longer encrypted with it. If the next message from there brings it along again, it comes back. To keep that from happening, reject the key instead of deleting it.`;
-    if (!(await dialogs.confirm({ title: k.private ? 'Delete your key?' : `Delete the key of ${who}?`, text, confirm: k.private ? 'Delete for good' : 'Delete', danger: true }))) return;
+      ? sentences(t('security.mailThatWasEncryptedToIt'), signs(k).length > 0 && t('security.mailFromNamesIsNoLonger', { names: listed(signs(k)) }))
+      : t('security.mailToEmailIsNoLonger', { email: k.emails[0] ?? who });
+    if (!(await dialogs.confirm({ title: k.private ? t('security.deleteYourKey') : t('security.deleteTheKeyOfWho', { who }), text, confirm: k.private ? t('security.deleteForGood') : 'Delete', danger: true }))) return;
     try {
       await rpc('keys.delete', { fingerprint: k.fingerprint });
       await keys.load();
       leave(k);
       if (same(fresh?.fingerprint ?? null, k.fingerprint)) fresh = null;
-      toasts.show(k.private ? 'Your key is deleted' : `The key of ${who} is deleted`);
+      toasts.show(k.private ? t('security.yourKeyIsDeleted') : t('security.theKeyOfWhoIsDeleted', { who }));
     } catch (e) {
       leave(k);
       toasts.error(e);
@@ -105,40 +107,40 @@
 
 {#snippet line(k: Key, s: Standing)}
   <button type="button" class="key" onclick={() => show(k)}>
-    <span class="who"><b class="ellipsis">{ownerOf(k)}</b><span class="ellipsis">{k.emails.join(', ')}{#if rivals(k, all).length}, created {day(k.created)}{/if}</span></span>
+    <span class="who"><b class="ellipsis">{ownerOf(k)}</b><span class="ellipsis">{k.emails.join(', ')}{#if rivals(k, all).length}, {t('security.createdDate', { date: day(k.created) })}{/if}</span></span>
     <span class="kind">{schemeName(k)}</span>
     <span class={['standing', s.tone]}><Icon name={s.icon} size={15} /><span>{s.text}</span></span>
     <Icon name="right" size={16} />
   </button>
 {/snippet}
 
-<Section title="Encryption" text="With a key you can sign your mail, and people who have the public part of it can write to you so that nobody on the way can read it. You can do the same for everybody whose key is here.">
-  {#snippet actions()}<button type="button" class="btn" onclick={() => (open = { what: 'import' })}>Import a key</button>{/snippet}
-  <LoadError what="Your keys" of={keys} />
+<Section title={t('security.encryption')} text={t('security.withAKeyYouCanSign2')}>
+  {#snippet actions()}<button type="button" class="btn" onclick={() => (open = { what: 'import' })}>{t('security.importAKey')}</button>{/snippet}
+  <LoadError what={t('security.yourKeys')} of={keys} />
   {#if fresh}
-    <Notice icon="key">The key for {fresh.emails[0]} is ready. Save a backup of it: without one, encrypted mail is lost together with this device.
-      {#snippet actions()}<button type="button" onclick={() => { if (fresh) open = { what: 'backup', key: fresh }; }}>Save a backup</button><button type="button" onclick={() => (fresh = null)}>Later</button>{/snippet}
+    <Notice icon="key">{t('security.theKeyForEmailIsReady', { email: fresh.emails[0] })}
+      {#snippet actions()}<button type="button" onclick={() => { if (fresh) open = { what: 'backup', key: fresh }; }}>{t('security.saveABackup')}</button><button type="button" onclick={() => (fresh = null)}>{t('common.later')}</button>{/snippet}
     </Notice>
   {/if}
   {#if keys.value}
     <div class="group">
-      <header><h3>Your keys</h3>{#if keyless.length}<button type="button" class="btn quiet" onclick={() => (open = { what: 'create' })}>Create a key</button>{/if}</header>
+      <header><h3>{t('security.yourKeys')}</h3>{#if keyless.length}<button type="button" class="btn quiet" onclick={() => (open = { what: 'create' })}>{t('security.createAKey')}</button>{/if}</header>
       {#if own.length}
-        <Few label="Your keys" items={own} key={(k) => k.fingerprint} words={(k) => `${ownerOf(k)} ${k.emails.join(' ')}`}>{#snippet row(k)}{@render line(k, mine(k))}{/snippet}</Few>
+        <Few label={t('security.yourKeys')} items={own} key={(k) => k.fingerprint} words={(k) => `${ownerOf(k)} ${k.emails.join(' ')}`}>{#snippet row(k)}{@render line(k, mine(k))}{/snippet}</Few>
       {:else}
-        <p>None yet. One is made when you first encrypt a message.</p>
+        <p>{t('security.noneYetOneIsMadeWhen')}</p>
       {/if}
     </div>
     <div class="group">
-      <header><h3>Keys of others</h3><button type="button" class="btn quiet" disabled={looking} onclick={lookUp}>{looking ? 'Looking…' : 'Look for a key'}</button></header>
+      <header><h3>{t('security.keysOfOthers')}</h3><button type="button" class="btn quiet" disabled={looking} onclick={lookUp}>{looking ? t('security.looking') : t('security.lookForAKey')}</button></header>
       {#if others.length}
-        <Few label="Keys of others" items={others} key={(k) => k.fingerprint} words={(k) => `${ownerOf(k)} ${k.emails.join(' ')}`}>{#snippet row(k)}{@render line(k, standing(k, all))}{/snippet}</Few>
+        <Few label={t('security.keysOfOthers')} items={others} key={(k) => k.fingerprint} words={(k) => `${ownerOf(k)} ${k.emails.join(' ')}`}>{#snippet row(k)}{@render line(k, standing(k, all))}{/snippet}</Few>
       {:else}
-        <p>None yet. They come along with mail from people who encrypt.</p>
+        <p>{t('security.noneYetTheyComeAlongWith')}</p>
       {/if}
     </div>
   {/if}
-  <Toggle label="Look for the keys of people I write to" hint="When you encrypt a message, Postrider asks the mail providers of its recipients for their keys. The providers learn that somebody wants to write there." checked={app.settings.key_lookup}
+  <Toggle label={t('security.lookForTheKeysOfPeople')} hint={t('security.whenYouEncryptAMessagePostrider')} checked={app.settings.key_lookup}
     onchange={(key_lookup) => attempt(app.save({ key_lookup }))} />
 </Section>
 
@@ -164,7 +166,7 @@
   header { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
   h3 { font-size: 13px; font-weight: 650; color: var(--text-2); }
   .group > p { padding: 8px 0; color: var(--text-3); }
-  .key { display: flex; align-items: center; gap: 14px; width: calc(100% + 20px); min-height: 52px; margin: 0 -10px; padding: 6px 10px; border-radius: 9px; text-align: left; }
+  .key { display: flex; align-items: center; gap: 14px; width: calc(100% + 20px); min-height: 52px; margin: 0 -10px; padding: 6px 10px; border-radius: 9px; text-align: start; }
   .key:hover { background: var(--hover); }
   .key > :global(svg:last-child) { flex: none; color: var(--text-3); }
   .who { flex: 1; min-width: 0; display: grid; line-height: 1.35; }

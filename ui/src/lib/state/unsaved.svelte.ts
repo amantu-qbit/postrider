@@ -1,9 +1,10 @@
 // Input that has not been saved yet must not disappear because someone clicked elsewhere.
+import { t } from '$lib/i18n/i18n.svelte';
 import { router } from './router.svelte';
 import { dialogs } from './ui.svelte';
 
 export const discard = (): Promise<boolean> =>
-  dialogs.confirm({ title: 'Discard your changes?', text: 'What you entered has not been saved.', confirm: 'Discard', cancel: 'Keep editing', danger: true });
+  dialogs.confirm({ title: t('app.discardYourChanges'), text: t('app.whatYouEnteredHasNotBeen'), confirm: t('common.discard'), cancel: t('app.keepEditing'), danger: true });
 
 /** Forms with unsaved input. There can be several on a page. */
 const unsaved = new Set<symbol>();

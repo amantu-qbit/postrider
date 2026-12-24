@@ -13,6 +13,7 @@ mod quitting;
 mod random;
 mod roads;
 mod sending;
+mod stuck;
 mod trouble;
 
 use super::*;

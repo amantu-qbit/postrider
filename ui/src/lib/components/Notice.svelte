@@ -14,7 +14,7 @@
 </div>
 
 <style>
-  .notice { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 12px; padding: 8px 8px 8px 14px; min-height: 42px; border-radius: var(--r-2); background: var(--sunken); color: var(--text-2); }
+  .notice { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 12px; padding-block: 8px; padding-inline: 14px 8px; min-height: 42px; border-radius: var(--r-2); background: var(--sunken); color: var(--text-2); }
   .info { background: var(--info-soft); color: var(--info); }
   .warn { background: var(--warn-soft); color: var(--warn); }
   .danger { background: var(--danger-soft); color: var(--danger); }

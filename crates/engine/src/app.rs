@@ -450,6 +450,7 @@ impl Inner {
             .unwrap_or_else(PoisonError::into_inner) = clocks::now();
         if let Some(s) = self.open_session() {
             s.accounts().iter().for_each(|a| a.attended());
+            s.calendar.attended();
         }
     }
     pub fn wake(&self) {
@@ -458,6 +459,7 @@ impl Inner {
             // Nothing tells us that a connection from before the sleep is dead. A request on one waits a minute.
             s.net().forget_connections();
             s.accounts().iter().for_each(|a| a.wake());
+            s.calendar.wake_all();
             s.time_jumped();
         }
     }

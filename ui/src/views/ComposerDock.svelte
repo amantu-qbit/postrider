@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Messages in windows of their own, side by side at the bottom of the screen. The one used first
   // is at the right. How many fit is decided in `util/dock.ts`.
   import Icon from '$lib/components/Icon.svelte';
@@ -55,14 +56,14 @@
     </section>
   {/each}
   {#if rest.length > 0}
-    <button type="button" class="rest" {@attach toasts.keepOff(3)} aria-haspopup="menu" aria-label="{rest.length} more messages" onclick={(e) => floating.openMenu(e.currentTarget, 'Messages', rest.map((c) => ({ label: c.title, icon: 'edit', run: () => composers.bring(c) })), 'end')}>{rest.length}<Icon name="up" size={15} /></button>
+    <button type="button" class="rest" {@attach toasts.keepOff(3)} aria-haspopup="menu" aria-label={t('compose.countMoreMessages', { count: rest.length })} onclick={(e) => floating.openMenu(e.currentTarget, t('compose.messages'), rest.map((c) => ({ label: c.title, icon: 'edit', run: () => composers.bring(c) })), 'end')}>{rest.length}<Icon name="up" size={15} /></button>
   {/if}
 </div>
 
 <style>
   /* Over the other messages as well, and under the large one. */
   .scrim { position: fixed; z-index: 1; inset: 0; background: var(--scrim); pointer-events: auto; }
-  .dock { position: fixed; z-index: 45; right: var(--margin); bottom: 0; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: var(--gap); pointer-events: none; }
+  .dock { position: fixed; z-index: 45; inset-inline-end: var(--margin); bottom: 0; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: var(--gap); pointer-events: none; }
   .window { min-width: 0; border: 1px solid var(--line-2); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--surface); box-shadow: var(--shadow-3); pointer-events: auto; animation: in 0.14s var(--ease); }
   .window[hidden] { display: none; }
   .window :global(header) { border-radius: 11px 11px 0 0; }

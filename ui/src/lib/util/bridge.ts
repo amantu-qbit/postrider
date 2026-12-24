@@ -5,6 +5,8 @@ import { domainOf } from './address';
 import { fromConfig, isLoopback, type Servers } from './servers';
 
 export const PROTON = 'Proton Mail Bridge';
+/** Any other program on this computer that hands out mail. */
+export const OTHER = 'another program'; // i18n: only a mark, never shown
 export const DOWNLOAD = 'https://proton.me/mail/bridge';
 const HOST = '127.0.0.1';
 const USUAL = { imap: { port: 1143, tls: 'start_tls' }, smtp: { port: 1025, tls: 'start_tls' } } satisfies Record<string, BridgePort>;
@@ -37,14 +39,14 @@ export function replaced(c: CertificateProblem, accepted: readonly CertificatePr
   return before.some((x) => x.sha256 === c.sha256) ? null : (before.find((x) => x.port === c.port) ?? null);
 }
 
-/** The program on this computer that an account gets its mail through, as the subject of a sentence, or `null` if there is none. */
+/** The program on this computer that an account gets its mail through, `PROTON` or `OTHER`, or `null` if there is none. */
 export function programOf(a: Account): string | null {
   const { incoming } = a.config;
   if (!('server' in incoming) || !isLoopback(incoming.server.host)) return null;
   const { port, tls } = incoming.server;
   const known = a.certificate_exceptions.filter((c) => isLoopback(c.host));
   const proton = known.some((c) => /\bProton\b/.test(c.subject)) || DOMAINS.includes(domainOf(a.email)) || (known.length === 0 && tls !== 'none' && port === USUAL.imap.port);
-  return proton ? PROTON : 'The program on this computer that your mail goes through';
+  return proton ? PROTON : OTHER;
 }
 /** It does not answer. Bridge also stops listening while the computer is offline, and then that is what to say. */
 export const isDown = (error: { kind: string } | null | undefined): boolean => error?.kind === 'network' && navigator.onLine !== false;

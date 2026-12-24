@@ -1,4 +1,6 @@
 // What `scripts/notices.ts` collects about the work of others in this product.
+import { sentences } from '$lib/util/format';
+import { t } from '$lib/i18n/i18n.svelte';
 export interface Part {
   name: string;
   version: string;
@@ -19,7 +21,7 @@ export interface Notices {
 }
 
 export const textOf = (all: Notices, p: Part): string =>
-  p.texts.length ? p.texts.map((i) => all.texts[i] ?? '').join('\n\n') : `This package comes without the text of its licence.${p.authors ? ` It is by ${p.authors}.` : ''}`;
+  p.texts.length ? p.texts.map((i) => all.texts[i] ?? '').join('\n\n') : sentences(t('about.thisPackageComesWithoutTheText'), p.authors && t('about.itIsByAuthors', { authors: p.authors }));
 
 /** By name or licence. */
 export function search(all: Notices, typed: string): Part[] {

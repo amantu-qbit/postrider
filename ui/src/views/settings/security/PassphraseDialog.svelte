@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
   // Setting, changing and removing the passphrase. What is typed here goes to the engine and nowhere else.
   import Failure from '$lib/components/form/Failure.svelte';
   import FormDialog from '$lib/components/form/FormDialog.svelte';
@@ -36,7 +38,7 @@
       wrong = true;
       return false;
     }
-    toasts.show(next === null ? 'The passphrase is removed' : mode === 'set' ? 'Your mail is protected by the passphrase now' : 'The passphrase is changed');
+    toasts.show(next === null ? t('security.thePassphraseIsRemoved') : mode === 'set' ? t('security.yourMailIsProtectedByThe') : t('security.thePassphraseIsChanged'));
     return true;
   }
   async function choose(passphrase: string): Promise<void> {
@@ -45,10 +47,10 @@
     try {
       if (await put(passphrase)) return gone ? undefined : onclose();
       // Whoever has left believes that it is done.
-      if (gone) toasts.show('The passphrase was not changed: the present one was not right', { error: true });
+      if (gone) toasts.show(t('security.thePassphraseWasNotChangedThe'), { error: true });
     } catch (e) {
       error = RpcError.from(e);
-      if (gone) toasts.error({ ...error, message: `The passphrase was not ${mode === 'set' ? 'set' : 'changed'}. ${error.message}` });
+      if (gone) toasts.error({ ...error, message: mode === 'set' ? t('security.thePassphraseWasNotSetWhy', { why: engine(error.message) }) : t('security.thePassphraseWasNotChangedWhy', { why: engine(error.message) }) });
     } finally {
       busy = false;
     }
@@ -58,23 +60,23 @@
 </script>
 
 {#snippet present()}
-  <SecretField bind:this={field} label="Present passphrase" bind:value={current} autofocus error={wrong ? 'That is not the passphrase. Try again.' : null} />
+  <SecretField bind:this={field} label={t('security.presentPassphrase')} bind:value={current} autofocus error={wrong ? t('security.thatIsNotThePassphraseTry') : null} />
 {/snippet}
 
 {#if mode === 'remove'}
-  <FormDialog title="Remove the passphrase" confirm="Remove" danger dirty={false} disabled={current === ''} onsubmit={() => put(null)} {onclose}>
-    <p>The key to your mail goes back to the keychain of this computer. Whoever can use your user account can then open Postrider, and it no longer locks.</p>
+  <FormDialog title={t('security.removeThePassphrase')} confirm={t('common.remove')} danger dirty={false} disabled={current === ''} onsubmit={() => put(null)} {onclose}>
+    <p>{t('security.theKeyToYourMailGoes')}</p>
     {@render present()}
   </FormDialog>
 {:else}
-  <Modal bind:this={window} title={mode === 'set' ? 'Set a passphrase' : 'Change the passphrase'} dirty={dirty && !busy} {onclose}>
+  <Modal bind:this={window} title={mode === 'set' ? t('action.setAPassphrase') : t('security.changeThePassphrase')} dirty={dirty && !busy} {onclose}>
     <div class="all" bind:this={fields} oninput={look}>
-      <p>You enter it when Postrider starts, and whenever it is locked. Nobody can recover it, because it is the key to your mail. If you forget it, what exists only on this device is lost, and the rest has to be downloaded again from your servers.</p>
+      <p>{t('security.youEnterItWhenPostriderStarts')}</p>
       {#if mode === 'change'}
         <!-- Enter goes on to the next field. -->
         <form onsubmit={(e) => { e.preventDefault(); fields?.querySelector<HTMLInputElement>('form + form input')?.focus(); }}>{@render present()}</form>
       {/if}
-      <NewPassphrase confirm={busy ? 'One moment…' : mode === 'set' ? 'Set passphrase' : 'Change passphrase'} {busy} onchoose={choose} oncancel={() => window?.close()} />
+      <NewPassphrase confirm={busy ? t('common.oneMoment') : mode === 'set' ? t('security.setPassphrase') : t('security.changePassphrase')} {busy} onchoose={choose} oncancel={() => window?.close()} />
       <Failure {error} />
     </div>
   </Modal>

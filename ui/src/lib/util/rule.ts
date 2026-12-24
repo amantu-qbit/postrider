@@ -1,5 +1,8 @@
 // A filter in plain words, and in the shape its form needs.
+import { commas } from './format';
+import { t } from '$lib/i18n/i18n.svelte';
 import type { Category, RuleAction } from '$lib/ipc/api.gen';
+import { categoryName } from '$lib/state/nav';
 import { build, noFields, parse, type Fields } from './query';
 
 /** The query for the filter form. Terms the form has no field for stay visible among the words. */
@@ -13,21 +16,21 @@ export function filterFields(query: string): Fields {
 export function conditions(query: string): string[] | null {
   const f = filterFields(query);
   if (/[(){}:]|\bOR\b/.test(`${f.words} ${f.without}`)) return null;
-  const said = (s: string) => s.replaceAll(' OR ', ' or ').replaceAll('"', '');
-  const listed = (s: string) => (s.match(/"[^"]*"|\S+/g) ?? []).map((w) => `“${w.replaceAll('"', '')}”`).join(', ');
+  const said = (s: string) => s.split(' OR ').map((x) => x.replaceAll('"', '')).reduce((a, b) => t('filters.aOrB', { a, b }));
+  const listed = (s: string) => commas((s.match(/"[^"]*"|\S+/g) ?? []).map((w) => t('filters.quoted', { word: w.replaceAll('"', '') })));
   return [
-    f.from && `from ${said(f.from)}`,
-    f.to && `to ${said(f.to)}`,
-    f.subject && `with “${said(f.subject)}” in the subject`,
-    f.words && `with ${listed(f.words)}`,
-    f.without && `without ${listed(f.without)}`,
-    f.size && `${f.sizeOp} than ${f.size} MB`,
-    f.attachment && 'with an attachment',
+    f.from && t('filters.ifFrom', { names: said(f.from) }),
+    f.to && t('filters.ifTo', { names: said(f.to) }),
+    f.subject && t('filters.ifSubject', { words: said(f.subject) }),
+    f.words && t('filters.ifWords', { words: listed(f.words) }),
+    f.without && t('filters.ifWithout', { words: listed(f.without) }),
+    f.size && (f.sizeOp === 'larger' ? t('filters.ifLarger', { size: f.size }) : t('filters.ifSmaller', { size: f.size })),
+    f.attachment && t('filters.ifAttachment'),
   ].filter((c): c is string => !!c);
 }
 
 const capital = (s: string): string => (s[0]?.toUpperCase() ?? '') + s.slice(1);
-export const sentence = (parts: string[]): string => capital(parts.join(', '));
+export const sentence = (parts: string[]): string => capital(commas(parts));
 
 /** The name of a filter nobody gave one. */
 export function filterName(query: string): string {
@@ -38,17 +41,17 @@ export function filterName(query: string): string {
 
 export function describeDeed(a: RuleAction, name: (mailbox_id: number) => string): string {
   switch (a.type) {
-    case 'archive': return 'archive it';
-    case 'mark_read': return 'mark it as read';
-    case 'star': return 'star it';
-    case 'important': return 'mark it as important';
-    case 'add_label': return `add the label ${name(a.mailbox_id)}`;
-    case 'move': return `move it to ${name(a.mailbox_id)}`;
-    case 'trash': return 'move it to Trash';
-    case 'never_junk': return 'never treat it as spam';
-    case 'set_category': return `sort it into ${capital(a.category)}`;
-    case 'forward': return `forward it to ${a.to}`;
-    case 'quiet': return 'do not notify';
+    case 'archive': return t('filters.archiveIt');
+    case 'mark_read': return t('filters.markItAsRead');
+    case 'star': return t('filters.starIt');
+    case 'important': return t('filters.markItAsImportant');
+    case 'add_label': return t('filters.addTheLabelName', { name: name(a.mailbox_id) });
+    case 'move': return t('filters.moveItToName', { name: name(a.mailbox_id) });
+    case 'trash': return t('filters.moveItToTrash');
+    case 'never_junk': return t('filters.neverTreatItAsSpam');
+    case 'set_category': return t('filters.sortItIntoPlace', { place: categoryName(a.category) });
+    case 'forward': return t('filters.forwardItToTo', { to: a.to });
+    case 'quiet': return t('filters.doNotNotify');
   }
 }
 

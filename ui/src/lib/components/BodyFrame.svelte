@@ -215,7 +215,7 @@
   /* Designed mail expects white paper. In the dark theme it gets some, instead of being repainted badly. */
   .paper { box-sizing: content-box; width: calc(100% - 32px); padding: 16px; border-radius: var(--r-2); background: #fff; }
   .where {
-    position: fixed; z-index: 70; left: 0; bottom: 0; max-width: min(720px, 80vw); padding: 3px 10px; border-radius: 0 8px 0 0; background: var(--raised);
+    position: fixed; z-index: 70; inset-inline-start: 0; bottom: 0; max-width: min(720px, 80vw); padding: 3px 10px; border-radius: 0; border-start-end-radius: 8px; background: var(--raised);
     border: 1px solid var(--line); font-size: 12px; color: var(--text-2);
   }
 </style>

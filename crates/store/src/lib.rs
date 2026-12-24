@@ -2,6 +2,7 @@
 
 mod accounts;
 mod actions;
+mod calendars;
 mod checkup;
 mod content;
 mod db;
@@ -46,6 +47,10 @@ mod tests;
 
 pub use accounts::{AccountSettings, NewAccount, SMTP_PASSWORD};
 pub use actions::{Acted, Arrival, Settled, Woken};
+pub use calendars::{
+    EventNews, EventTime, NewSource, Pending, ServerEvent, ShownEvent, StoredCalendar, StoredEvent,
+    StoredSource, WantedEvent,
+};
 pub use checkup::{Checked, Checkup};
 pub use content::{BodyText, Content};
 pub use db::{Store, StoreKeys};

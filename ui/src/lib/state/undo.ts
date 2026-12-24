@@ -1,6 +1,8 @@
 // The key for undo. It goes back step by step, as it does in every editor, and always begins with what was done last.
 // That counts from the moment the user does it and not from the answer of the engine: a key pressed in between, once
 // or more often, must not take back what was done before.
+import { engine } from '$lib/i18n/engine';
+import { t } from '$lib/i18n/i18n.svelte';
 import { rpc, RpcError } from '$lib/ipc/client';
 import { cursor } from './cursor.svelte';
 import { list } from './list.svelte';
@@ -46,7 +48,7 @@ export class Undoable {
     if (this.calledOff) return;
     this.calledOff = true;
     // Usually it is done before anybody could read this.
-    this.#late = setTimeout(() => (this.#note = toasts.show('Will be undone as soon as it is finished', { seconds: 0 })), 1000);
+    this.#late = setTimeout(() => (this.#note = toasts.show(t('app.willBeUndoneAsSoonAs'), { seconds: 0 })), 1000);
     this.#stop();
   }
   /** It is to stay after all, because the user has done the same once more. */
@@ -65,7 +67,7 @@ export class Undoable {
     if (!back && begun.includes(this)) begun = begun.slice(begun.indexOf(this) + 1);
     if (!calledOff) return;
     if (back) back();
-    else toasts.show(text ? `${text}. That cannot be undone.` : 'Nothing to undo');
+    else toasts.show(text ? t('app.whatThatCannotBeUndone', { what: text }) : t('app.nothingToUndo'));
   }
   /** It is over. If it is not done by now, it has failed or changed nothing, and the key is about what was done before again. */
   end(): void {
@@ -84,7 +86,7 @@ export class Undoable {
   }
 
   /** Says what was done and offers to undo it, with tokens of the engine. No text: no toast. `undone` is what is said afterwards, or how. `also`: what else is offered. */
-  report(text: string | null, tokens: readonly (number | null)[], undone: string | (() => void) = text ? `Undone: ${text}` : 'Undone', also?: Toast['also']): void {
+  report(text: string | null, tokens: readonly (number | null)[], undone: string | (() => void) = text ? t('app.undoneWhat', { what: text }) : t('app.undone'), also?: Toast['also']): void {
     const known = tokens.filter((t) => t !== null);
     let toast = 0;
     const back = known.length === 0 ? null : () => {
@@ -101,7 +103,7 @@ export class Undoable {
       }).then(this.#place).finally(() => cursor.settle()));
     };
     // What is taken back in a moment is not offered any more.
-    if (text && !this.calledOff) toast = say(this.#number, text, { also, ...(back ? { action: { label: 'Undo', run: back } } : {}) });
+    if (text && !this.calledOff) toast = say(this.#number, text, { also, ...(back ? { action: { label: t('common.undo'), run: back } } : {}) });
     this.done(back, text);
   }
   /** The same for what is taken back by another call. What comes back may be off the screen by then, so that is said as well. */
@@ -113,11 +115,11 @@ export class Undoable {
       toasts.dismiss(toast);
       back().then(() => say(now, undone), (e) => {
         // Nobody else has it any more, so this one waits until it worked or is not wanted.
-        toast = toasts.show(`That could not be undone. ${RpcError.from(e).message}`, { seconds: 0, error: true, action: { label: 'Try again', run: take } });
+        toast = toasts.show(t('app.thatCouldNotBeUndoneMessage', { message: engine(RpcError.from(e).message) }), { seconds: 0, error: true, action: { label: t('common.tryAgain'), run: take } });
         this.#remember();
       });
     };
-    if (!this.calledOff) toast = say(this.#number, text, { seconds: 10, action: { label: 'Undo', run: take } });
+    if (!this.calledOff) toast = say(this.#number, text, { seconds: 10, action: { label: t('common.undo'), run: take } });
     this.done(take);
   }
 }
@@ -148,7 +150,7 @@ export async function offerUndo(work: Promise<unknown>, text: string, back: () =
 export function undoLast(): void {
   const last = begun.at(-1);
   if (last) last.undo();
-  else toasts.show('Nothing to undo');
+  else toasts.show(t('app.nothingToUndo'));
 }
 /** The store is locked, and with it everything that was done. */
 export function forgetAll(): void {

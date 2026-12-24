@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
   // Signing in the way that was found: a password of some kind, or the browser.
   import Password from '$lib/components/account/Password.svelte';
   import Refusal from '$lib/components/account/Refusal.svelte';
@@ -29,7 +32,7 @@
   const local = $derived(servers.length > 0 && servers.every(isLoopback));
   /** A page that the browser opens. Nothing else can help here. */
   const help = $derived(/^https?:\/\//i.test(candidate.help_url ?? '') ? candidate.help_url : null);
-  const helps = $derived({ password: 'Open the help page', app_password: 'Create an app password', api_token: 'Create an API token', oauth: 'Open the help page' }[signIn.type]);
+  const helps = $derived({ password: t('setup.openTheHelpPage'), app_password: t('setup.createAnAppPassword'), api_token: t('setup.createAnApiToken'), oauth: t('setup.openTheHelpPage') }[signIn.type]);
   const username = $derived(usernameOf(candidate.config) ?? setup.email ?? '');
   /** Company servers want `DOMAIN\name` often enough to ask at once. */
   const exchange = $derived(candidate.config.incoming.protocol === 'ews');
@@ -53,11 +56,11 @@
   }
 </script>
 
-<Step title="Sign in to {setup.provider}" lead={setup.email} onback={() => setup.back()}>
+<Step title={t('setup.signInToProvider', { provider: setup.provider })} lead={setup.email} onback={() => setup.back()}>
   {#if signIn.type === 'app_password' || candidate.hint || help}
     <div class="hint">
-      {#if signIn.type === 'app_password'}<p>An app password is not your normal password: {setup.provider} makes it for one program alone, and you can take it back there at any time.</p>{/if}
-      {#if candidate.hint}<p>{candidate.hint}</p>{/if}
+      {#if signIn.type === 'app_password'}<p>{t('setup.anAppPasswordIsNotYour', { provider: setup.provider })}</p>{/if}
+      {#if candidate.hint}<p>{engine(candidate.hint)}</p>{/if}
       {#if help}
         {const url = $derived(help)}
         <button type="button" class="btn" onclick={() => openLink(url)}><Icon name="external" size={15} />{helps}</button>
@@ -67,46 +70,46 @@
 
   {#if problem && elsewhere}
     {#snippet fixes()}
-      {#if problem.part === 'filters'}<button type="button" class="btn" onclick={() => setup.withoutFilters(secrets)}>Go on without filters</button>{/if}
-      {#if problem.at}<button type="button" class="btn" onclick={() => setup.byHand()}>Check the settings</button>{/if}
+      {#if problem.part === 'filters'}<button type="button" class="btn" onclick={() => setup.withoutFilters(secrets)}>{t('setup.goOnWithoutFilters')}</button>{/if}
+      {#if problem.at}<button type="button" class="btn" onclick={() => setup.byHand()}>{t('setup.checkTheSettings')}</button>{/if}
     {/snippet}
     <Refusal {problem} actions={problem.part === 'filters' || problem.at ? fixes : undefined} />
   {/if}
 
   <form novalidate onsubmit={submit} bind:this={form}>
     {#if provider}
-      <p>Your browser opens a page of {#if provider.type === 'custom'}<b class="selectable">{providerName(provider)}</b>{:else}{providerName(provider)}{/if}, where you sign in. Postrider never sees your password.</p>
+      <p>{const custom = $derived(provider.type === 'custom')}<T k="setup.yourBrowserOpensAPageOf" values={{ provider: providerName(provider) }}>{#snippet name(text: string)}{#if custom}<b class="selectable">{text}</b>{:else}{text}{/if}{/snippet}</T></p>
     {:else}
       {#if named}
-        <Field label="User name" autocomplete="username" value={setup.username ?? username} placeholder={username} disabled={setup.busy} hint={exchange ? 'The address, or DOMAIN\\name.' : null} onchange={(v) => setup.setUsername(v)} />
+        <Field label={t('common.userName')} autocomplete="username" value={setup.username ?? username} placeholder={username} disabled={setup.busy} hint={exchange ? t('setup.theAddressOrDomainName') : null} onchange={(v) => setup.setUsername(v)} />
       {:else}
         <!-- For the password store of the system: it wants to know whose password this is. -->
         <input class="visually-hidden" type="text" autocomplete="username" value={username} readonly tabindex="-1" aria-hidden="true" />
       {/if}
       <Password label={secretLabel(signIn)} bind:value={secrets[field]} {problem} autofocus disabled={setup.busy} autocomplete={signIn.type === 'password' ? 'current-password' : 'off'}
-        hint={local ? 'It goes to a program on this computer, and nowhere else.' : servers.length > 0 ? `It is sent only to ${names}, encrypted.` : null} />
+        hint={local ? t('setup.itGoesToAProgramOn') : servers.length > 0 ? t('setup.itIsSentOnlyToNames', { names }) : null} />
       {#if setup.separate && candidate.config.outgoing.protocol === 'smtp'}<SendingPassword separate bind:value={secrets.sending} {problem} disabled={setup.busy} onseparate={(on) => (setup.separate = on)} />{/if}
     {/if}
 
-    {#if setup.busy}<Waiting text="Connecting to {local ? 'the program on this computer' : names || setup.provider}." slow="This takes longer than usual. The server may be slow to answer." />{/if}
+    {#if setup.busy}<Waiting text={local ? t('setup.connectingToTheProgramOnThis') : t('setup.connectingToName', { name: names || setup.provider })} slow={t('setup.thisTakesLongerThanUsualThe')} />{/if}
     <div class="buttons">
       <button class="btn primary" disabled={setup.busy}>
-        {#if provider}<Icon name="external" size={15} />Sign in with {providerName(provider)}{:else}{setup.busy ? 'Signing in…' : 'Sign in'}{/if}
+        {#if provider}<Icon name="external" size={15} />{t('setup.signInWithName', { name: providerName(provider) })}{:else}{setup.busy ? t('setup.signingIn') : t('setup.signIn')}{/if}
       </button>
-      {#if setup.busy}<button type="button" class="btn" onclick={() => setup.cancel()}>Cancel</button>
-      {:else if provider}{#if setup.client(provider)}<button type="button" class="btn quiet" onclick={() => setup.editClient(provider)}>Change the client ID</button>{/if}
-      {:else if !named && signIn.type !== 'api_token'}<button type="button" class="btn quiet" onclick={askName}>Use another user name</button>{/if}
+      {#if setup.busy}<button type="button" class="btn" onclick={() => setup.cancel()}>{t('common.cancel')}</button>
+      {:else if provider}{#if setup.client(provider)}<button type="button" class="btn quiet" onclick={() => setup.editClient(provider)}>{t('setup.changeTheClientId')}</button>{/if}
+      {:else if !named && signIn.type !== 'api_token'}<button type="button" class="btn quiet" onclick={askName}>{t('setup.useAnotherUserName')}</button>{/if}
     </div>
   </form>
 
   <section aria-labelledby="others">
-    <h2 id="others">Other ways to sign in</h2>
+    <h2 id="others">{t('setup.otherWaysToSignIn')}</h2>
     {#each others as c (c)}
       {const { sign_in } = $derived(c.config)}
-      <Way title={c.label} disabled={setup.busy} onclick={() => setup.choose(c)}
-        note={c.needs_client_id && sign_in.type === 'oauth' ? `${providerName(sign_in.provider)} allows this only to programs that are registered there, and this build of Postrider is not. You can register it yourself.` : null} />
+      <Way title={engine(c.label)} disabled={setup.busy} onclick={() => setup.choose(c)}
+        note={c.needs_client_id && sign_in.type === 'oauth' ? t('setup.nameAllowsThisOnlyToPrograms', { name: providerName(sign_in.provider) }) : null} />
     {/each}
-    <Way title="Set up by hand" note="Choose protocol and servers yourself." disabled={setup.busy} onclick={() => setup.byHand()} />
+    <Way title={t('setup.setUpByHand')} note={t('setup.chooseProtocolAndServersYourself')} disabled={setup.busy} onclick={() => setup.byHand()} />
   </section>
 </Step>
 

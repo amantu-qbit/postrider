@@ -37,7 +37,7 @@ const copy = (value: unknown): unknown => JSON.parse(JSON.stringify(value ?? nul
 /**
  * Address parameters: `empty` first start, `full` years of use, `odd` mail that is difficult or hostile, `still` nothing happens by itself,
  * `store=locked` and so on, `shell` files come from the dialogs of a desktop shell and not from the browser,
- * `slow` the order of the real engine.
+ * `language=qps` as if it had been chosen in the settings, `slow` the order of the real engine.
  */
 export function demo(): Transport {
   let handler: (e: AppEvent) => void = () => {};
@@ -46,7 +46,7 @@ export function demo(): Transport {
   // comes later, after other calls perhaps, and describes how things were when it was written.
   const slow = flags.has('slow') || '__SLOW__' in window || import.meta.env.MODE === 'test';
   const emit = (e: AppEvent) => void setTimeout(() => handler(e));
-  const { handlers, puppets } = createEngine(emit, { empty: flags.has('empty'), full: flags.has('full'), odd: flags.has('odd'), live: !flags.has('still'), store: (flags.get('store') as StoreState | null) ?? undefined });
+  const { handlers, puppets } = createEngine(emit, { empty: flags.has('empty'), full: flags.has('full'), odd: flags.has('odd'), live: !flags.has('still'), store: (flags.get('store') as StoreState | null) ?? undefined, language: flags.get('language') ?? '' });
   const failures = new Map<Method, ApiError[]>();
   const answers = new Map<Method, unknown>();
   const held = new Map<Method, { released: Promise<void>; release: () => void }>();

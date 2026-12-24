@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Something takes a moment: what it is, and after a while that it is not stuck.
-  let { text, slow = 'This takes longer than usual.' }: { text: string; slow?: string } = $props();
+  let { text, slow }: { text: string; slow?: string } = $props();
   let long = $state(false);
   $effect(() => {
     const timer = setTimeout(() => (long = true), 8000);
@@ -11,7 +12,7 @@
 <!-- It can start from any line of a form that is longer than the window. -->
 <div class="waiting" {@attach (node) => node.scrollIntoView({ block: 'nearest' })}>
   <span class="bar"><span></span></span>
-  <p role="status">{text}{#if long}{' '}{slow}{/if}</p>
+  <p role="status">{text}{#if long}{' '}{slow ?? t('connection.thisTakesLongerThanUsual')}{/if}</p>
 </div>
 
 <style>

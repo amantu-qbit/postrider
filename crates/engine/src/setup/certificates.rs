@@ -293,6 +293,7 @@ async fn accept(s: &Arc<Session>, case: Case) -> Result<()> {
     for account in concerned.iter().filter_map(|a| s.account(a.id).ok()) {
         account.wake();
     }
+    s.calendar.wake_all();
     s.send(AppEvent::AccountsChanged);
     Ok(())
 }
@@ -337,10 +338,16 @@ pub(crate) async fn exceptions(s: &Session) -> Result<Vec<CertificateException>>
 /// account, and then did not finish.
 pub(super) async fn forget_unused(s: &Session) -> Result<()> {
     let accounts = s.store.accounts().await?;
-    let used: Vec<_> = accounts
+    let mut used: Vec<_> = accounts
         .iter()
         .flat_map(|a| servers::all(&a.config))
         .collect();
+    let sources = s.store.calendar_sources().await?;
+    used.extend(
+        sources
+            .iter()
+            .filter_map(|c| servers::of_calendars(&c.server)),
+    );
     refuse(s, |a| !used.iter().any(|e| is_for(a, e))).await?;
     Ok(())
 }

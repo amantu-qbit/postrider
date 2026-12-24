@@ -4139,7 +4139,7 @@ dependencies = [
 
 [[package]]
 name = "postrider"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "apple-native-keyring-store",
  "arboard",
@@ -4215,7 +4215,7 @@ dependencies = [
 
 [[package]]
 name = "pr-bridge"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -4237,8 +4237,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "pr-caldav"
+version = "0.2.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "pr-net",
+ "pr-testbed",
+ "pr-types",
+ "psl",
+ "quick-xml 0.43.0",
+ "reqwest",
+ "secrecy",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "pr-crypto"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -4278,7 +4299,7 @@ dependencies = [
 
 [[package]]
 name = "pr-discover"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4305,7 +4326,7 @@ dependencies = [
 
 [[package]]
 name = "pr-engine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4315,6 +4336,7 @@ dependencies = [
  "idna",
  "jiff",
  "memory-stats",
+ "pr-caldav",
  "pr-crypto",
  "pr-discover",
  "pr-ews",
@@ -4350,7 +4372,7 @@ dependencies = [
 
 [[package]]
 name = "pr-ews"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4381,7 +4403,7 @@ dependencies = [
 
 [[package]]
 name = "pr-graph"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4410,7 +4432,7 @@ dependencies = [
 
 [[package]]
 name = "pr-imap"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4430,7 +4452,7 @@ dependencies = [
 
 [[package]]
 name = "pr-jmap"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
@@ -4438,6 +4460,7 @@ dependencies = [
  "bytes",
  "cap",
  "futures-util",
+ "jiff",
  "pr-mime",
  "pr-net",
  "pr-testbed",
@@ -4454,7 +4477,7 @@ dependencies = [
 
 [[package]]
 name = "pr-mime"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4479,7 +4502,7 @@ dependencies = [
 
 [[package]]
 name = "pr-net"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
@@ -4516,7 +4539,7 @@ dependencies = [
 
 [[package]]
 name = "pr-pop3"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4536,7 +4559,7 @@ dependencies = [
 
 [[package]]
 name = "pr-sieve"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4553,7 +4576,7 @@ dependencies = [
 
 [[package]]
 name = "pr-smtp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4572,7 +4595,7 @@ dependencies = [
 
 [[package]]
 name = "pr-store"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "blake3",
@@ -4593,7 +4616,7 @@ dependencies = [
 
 [[package]]
 name = "pr-testbed"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "encoding_rs",
  "miniz_oxide 0.9.1",
@@ -4602,7 +4625,7 @@ dependencies = [
 
 [[package]]
 name = "pr-types"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",

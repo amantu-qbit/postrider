@@ -17,6 +17,33 @@ pub(crate) async fn reply(server: &dyn FilterServer) -> Result<Vacation> {
     Ok(server.vacation().await?.vacation)
 }
 
+/// The reply that Postrider has set there, if it is on.
+pub(crate) async fn own_reply(account: &Account) -> Option<Vacation> {
+    let found = account.link.filters.as_ref()?.vacation().await;
+    match found {
+        Ok(found) => (found.set_with.is_none() && found.vacation.enabled).then_some(found.vacation),
+        Err(e) => {
+            if e.kind != ErrorKind::Unsupported {
+                tracing::info!(kind = ?e.kind, "there may be another automatic reply");
+            }
+            None
+        }
+    }
+}
+
+/// The mail server is about to get a reply of its own, or to lose it. Returns the one that has ended here.
+pub(crate) async fn end_reply(s: &Session, account: &Account) -> Result<Option<Vacation>> {
+    let (Some(server), Some(found)) = (&account.link.filters, own_reply(account).await) else {
+        return Ok(None);
+    };
+    let off = Vacation {
+        enabled: false,
+        ..found.clone()
+    };
+    set_reply(s, account.id, server.as_ref(), &off).await?;
+    Ok(Some(found))
+}
+
 pub(crate) async fn set_reply(
     s: &Session,
     account: AccountId,

@@ -2,11 +2,12 @@
 
 use super::keeping::{begun, calm, list, note, save};
 use super::model::EVERYTHING;
+use crate::rules;
 use crate::rules::tests::run;
 use crate::testing::Bench;
 use crate::testing::server::{Fault, Style};
 use pr_types::ErrorKind;
-use pr_types::api::{RuleAction, SyncPhase};
+use pr_types::api::{Rule, RuleAction, SyncPhase};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::Notify;
@@ -61,6 +62,30 @@ fn without_a_connection_filters_go_on_here_and_the_list_says_so() {
             .await;
         calm(&b).await;
         assert_eq!(note(&b).await, (true, String::new()));
+    });
+}
+
+/// It goes on sending mail to the address that was there before.
+#[test]
+fn a_filter_that_was_changed_without_a_connection_goes_on_there_as_it_was() {
+    run(async {
+        let (b, there) = begun(Style::Folders, EVERYTHING).await;
+        let to = |to: &str| [RuleAction::Forward { to: to.into() }];
+        let old = save(&b, "one", "from:bob", &to("wrong@x.test")).await;
+        calm(&b).await;
+        assert_eq!(note(&b).await, (true, String::new()));
+        there.world().offline = Some(ErrorKind::Network);
+        let new = Rule {
+            actions: to("right@x.test").into(),
+            ..old
+        };
+        rules::save(&b.session, new).await.unwrap();
+        failed(&b, 1).await;
+        let (on_server, text) = note(&b).await;
+        assert!(
+            !on_server && text.contains("applies this filter as it was before"),
+            "{text}"
+        );
     });
 }
 

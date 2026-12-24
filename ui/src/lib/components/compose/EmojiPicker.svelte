@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { along, t } from '$lib/i18n/i18n.svelte';
   // The keyboard stays in the search field all the time. Arrow keys move through the emoji below it.
   import { app } from '$lib/state/app.svelte';
   import { findEmoji, known, moveInGrid, sections, type Emoji, type Section } from '$lib/util/emoji';
@@ -18,9 +19,14 @@
   /** What is seen first is there at once, and with it the field that takes the letters. The rest follows. */
   let complete = $state(false);
   onMount(() => { const timer = setTimeout(() => (complete = true), 50); return () => clearTimeout(timer); });
+  const names: Record<string, () => string> = {
+    Smileys: () => t('emoji.smileys'), People: () => t('emoji.people'), 'Animals and nature': () => t('emoji.animalsAndNature'), 'Food and drink': () => t('emoji.foodAndDrink'),
+    'Travel and places': () => t('emoji.travelAndPlaces'), Activities: () => t('emoji.activities'), Objects: () => t('emoji.objects'), Symbols: () => t('emoji.symbols'), Flags: () => t('emoji.flags'),
+  };
+  const groups = $derived(sections.map((s): Section => ({ ...s, name: names[s.name]?.() ?? s.name })));
   const shown = $derived.by((): readonly Section[] => {
-    if (text.trim() !== '') { const items = findEmoji(text); return items.length > 0 ? [{ name: items.length === 1 ? '1 result' : `${items.length} results`, items }] : []; }
-    const all = before.length > 0 ? [{ name: 'Used last', items: before }, ...sections] : sections;
+    if (text.trim() !== '') { const items = findEmoji(text); return items.length > 0 ? [{ name: t('compose.countResults', { count: items.length }), items }] : []; }
+    const all = before.length > 0 ? [{ name: t('compose.usedLast'), items: before }, ...groups] : groups;
     return complete ? all : all.slice(0, 2);
   });
   const flat = $derived(shown.flatMap((s) => s.items));
@@ -40,7 +46,7 @@
   function onkeydown(e: KeyboardEvent): void {
     if (composing(e)) return;
     const inText = text !== '' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && active === 0;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inText)) show(moveInGrid(shown.map((s) => s.items.length), active, e.key, COLUMNS));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inText)) show(moveInGrid(shown.map((s) => s.items.length), active, along(e.key) as typeof e.key, COLUMNS));
     else if (e.key === 'Enter') pick(flat[active], e.shiftKey);
     else return;
     e.preventDefault();
@@ -48,13 +54,13 @@
   const at = (e: Event) => { const i = (e.target as Element).closest<HTMLElement>('[data-i]')?.dataset.i; return i === undefined ? -1 : Number(i); };
 </script>
 
-<Popover {anchor} side="above" label="Emoji" {onclose}>
+<Popover {anchor} side="above" label={t('compose.emoji')} {onclose}>
   <div class="picker">
-    <input bind:value={text} type="text" placeholder="Search emoji" aria-label="Search emoji" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="{id}-list" aria-autocomplete="list"
+    <input bind:value={text} type="text" placeholder={t('compose.searchEmoji')} aria-label={t('compose.searchEmoji')} autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="{id}-list" aria-autocomplete="list"
       aria-activedescendant={flat.length > 0 ? `${id}-${active}` : undefined} data-autofocus oninput={() => { active = 0; list.scrollTop = 0; }} {onkeydown} />
     <!-- The search field has the keyboard, see above. -->
     <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <div bind:this={list} id="{id}-list" class="scroll list" role="listbox" tabindex="-1" aria-label="Emoji" onmousedown={(e) => e.preventDefault()} onpointerover={(e) => { const i = at(e); if (i >= 0) active = i; }} onclick={(e) => { const i = at(e); if (i >= 0) pick(flat[i], e.shiftKey); }}>
+    <div bind:this={list} id="{id}-list" class="scroll list" role="listbox" tabindex="-1" aria-label={t('compose.emoji')} onmousedown={(e) => e.preventDefault()} onpointerover={(e) => { const i = at(e); if (i >= 0) active = i; }} onclick={(e) => { const i = at(e); if (i >= 0) pick(flat[i], e.shiftKey); }}>
       {#each shown as s, n (s.name)}
         <div class="section" role="group" aria-label={s.name} style="contain-intrinsic-height:auto {28 + Math.ceil(s.items.length / COLUMNS) * 36}px">
           <h3>{s.name}</h3>
@@ -63,7 +69,7 @@
           </div>
         </div>
       {:else}
-        <p>No emoji for “{text.trim()}”.</p>
+        <p>{t('compose.noEmojiForText', { text: text.trim() })}</p>
       {/each}
     </div>
     <div class="name ellipsis" aria-hidden="true">{flat[active]?.name ?? ''}</div>

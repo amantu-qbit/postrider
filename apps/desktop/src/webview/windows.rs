@@ -1,6 +1,7 @@
 //! WebView2. Checked by the compiler against its interface, but never run.
 
 use super::{Said, is_mail_link, thin_out};
+use crate::language::say;
 use std::rc::Rc;
 use tauri::WebviewWindow;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
@@ -136,8 +137,8 @@ unsafe fn arrange(
                         items.InsertValueAtIndex(0, &line)?;
                     }
                     let copy = Said::CopyLink(href.clone());
-                    add(&items, make, "Copy link address", copy, said)?;
-                    add(&items, make, "Open link", Said::Follow(href), said)?;
+                    add(&items, make, say("Copy link address"), copy, said)?;
+                    add(&items, make, say("Open link"), Said::Follow(href), said)?;
                 }
             }
         }

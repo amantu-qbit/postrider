@@ -1,11 +1,12 @@
 // Recipients on their way from one field to another. Pointer events, not the drag and drop of the
 // browser: that one is switched off in webviews where the shell takes care of files dropped on them.
+import { language, t } from '$lib/i18n/i18n.svelte';
 import type { Address } from '$lib/ipc/client';
 import type { Field, OpenDraft } from '$lib/state/draft.svelte';
 import { addRecipients, sameAddress } from '$lib/util/recipients';
 
 export const FIELDS: readonly Field[] = ['to', 'cc', 'bcc'];
-export const fieldName: Record<Field, string> = { to: 'To', cc: 'Cc', bcc: 'Bcc' };
+export const fieldName: Record<Field, string> = { get to() { return t('compose.to'); }, get cc() { return t('compose.cc'); }, get bcc() { return t('compose.bcc'); } };
 export interface Drag { items: readonly Address[]; x: number; y: number; over: { field: Field; at: number } | null }
 
 export class Mover {
@@ -53,7 +54,7 @@ export class Mover {
     const box = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-recipients]');
     if (!box || box.dataset.recipients?.split(' ')[0] !== String(this.#entry().key)) return null;
     const chips = [...box.querySelectorAll('[data-chip]')];
-    const at = chips.findIndex((c) => { const r = c.getBoundingClientRect(); return y < r.top || (y <= r.bottom && x < r.left + r.width / 2); });
+    const at = chips.findIndex((c) => { const r = c.getBoundingClientRect(); return y < r.top || (y <= r.bottom && x < r.left + r.width / 2 !== language.rtl); });
     return { field: box.dataset.recipients.split(' ')[1] as Field, at: at < 0 ? this.#entry().draft[box.dataset.recipients.split(' ')[1] as Field].length : at };
   }
 }

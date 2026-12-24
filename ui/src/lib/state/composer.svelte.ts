@@ -1,9 +1,11 @@
 // The messages being written: which are open, where, and how each of them ends. The editor itself is
 // loaded when the first one is opened.
+import { t } from '$lib/i18n/i18n.svelte';
 import { rpc, type Draft } from '$lib/ipc/client';
 import { tick } from 'svelte';
+import { startDraft } from './answering';
 import { arrange } from '$lib/util/dock';
-import { plural } from '$lib/util/format';
+import { sentences } from '$lib/util/format';
 import { sentence } from '$lib/util/signin';
 import { app, composeRequests, type ComposeSource, type Ending } from './app.svelte';
 import { conversation } from './conversation.svelte';
@@ -19,10 +21,6 @@ export const loadComposer = () => import('$lib/components/Composer.svelte');
 /** How a message was being written, for bringing it back the same way. */
 export interface Setting { place: Place; window: WindowState; shown: OpenDraft['shown']; caret: number[] | null }
 
-const ENDINGS: Record<Ending, { word: string; verb: string; doing: string }> = {
-  lock: { word: 'Lock', verb: 'lock', doing: 'Locking' },
-  close: { word: 'Close', verb: 'close the window', doing: 'Closing' },
-};
 /**
  * What was open when the store was locked, in the storage of the page, because the page loads anew then.
  * Only which, for nothing of a message may outlast that.
@@ -136,7 +134,7 @@ class Composers {
   /** `null` if there is no draft in that conversation any more. */
   async #fetch(from: ComposeSource): Promise<Draft | null> {
     if (from.type === 'draft') return rpc('drafts.get', { draft_id: from.draft_id });
-    if (from.type !== 'foreign') return rpc('compose.start', { from });
+    if (from.type !== 'foreign') return startDraft(from);
     const message_id = (await foreignDrafts([from.thread_id])).at(-1);
     return message_id === undefined ? null : rpc('compose.start', { from: { type: 'continue', message_id } });
   }
@@ -150,7 +148,7 @@ class Composers {
     entry.ongone = () => {
       this.remove(entry);
       const drafts = { type: 'role', role: 'drafts', account_id: null, category: null } as const;
-      toasts.show('The draft was continued, sent or discarded somewhere else', { seconds: 8, action: { label: 'Show drafts', run: () => router.openView(drafts) } });
+      toasts.show(t('compose.theDraftWasContinuedSentOr'), { seconds: 8, action: { label: t('compose.showDrafts'), run: () => router.openView(drafts) } });
     };
     if (entry.window === 'maximised') this.#others(entry);
     this.open = [...this.open, entry];
@@ -288,7 +286,7 @@ class Composers {
       // Only what is stored can be brought back.
       if (!untouched && !(await entry.flush(true))) {
         entry.leaving = false;
-        const sure = await dialogs.confirm({ title: 'Discard this message for good?', text: `It could not be stored, so this cannot be undone. ${sentence(entry.failure?.message ?? '')}`.trim(), confirm: 'Discard', danger: true });
+        const sure = await dialogs.confirm({ title: t('compose.discardThisMessageForGood'), text: sentences(t('compose.itCouldNotBeStoredSo'), sentence(entry.failure?.message ?? '')), confirm: t('common.discard'), danger: true });
         if (!sure) return;
         entry.leaving = true;
       }
@@ -298,8 +296,8 @@ class Composers {
       const { id } = entry.draft;
       const undo = await entry.discard();
       this.remove(entry);
-      const text = other ? 'Your version is discarded. The other one is in Drafts' : 'Draft discarded';
-      if (undo !== null || other) doing.report(text, [undo], () => toasts.show('The draft is back', { action: { label: 'Open', run: () => void this.start({ type: 'draft', draft_id: id }, place) } }));
+      const text = other ? t('compose.yourVersionIsDiscardedTheOther') : t('compose.draftDiscarded');
+      if (undo !== null || other) doing.report(text, [undo], () => toasts.show(t('compose.theDraftIsBack'), { action: { label: t('common.open'), run: () => void this.start({ type: 'draft', draft_id: id }, place) } }));
       else if (!untouched) doing.done(null);
     } catch (e) {
       entry.leaving = false;
@@ -326,11 +324,11 @@ class Composers {
     const doing = begin();
     try {
       const mine = await entry.takeOther();
-      if (mine) doing.offer('This is the other version now', async () => {
+      if (mine) doing.offer(t('compose.thisIsTheOtherVersionNow'), async () => {
         if (!this.open.includes(entry)) throw new Error('The message is not open any more.');
         entry.restore(mine);
         this.bring(entry);
-      }, 'This is your version again');
+      }, t('compose.thisIsYourVersionAgain'));
     } finally {
       doing.end();
     }
@@ -357,7 +355,7 @@ class Composers {
     return end.done;
   }
   async #finish(before: Ending, stay: () => void, end: { hurry: () => void }): Promise<boolean> {
-    const { word, verb } = ENDINGS[before];
+    const lock = before === 'lock';
     for (const c of this.open) c.commit();
     // The text first. It is safe then, whatever else there is to wait for.
     await this.#store();
@@ -379,8 +377,9 @@ class Composers {
     stay();
     const why = this.open.find((c) => c.failure)?.failure?.message;
     return dialogs.confirm({
-      title: `${word} and lose what you wrote?`, text: `A message could not be stored. ${sentence(why ?? '')} If you ${verb} now, what you wrote since then is lost.`.replace(/ {2,}/g, ' '),
-      confirm: `${word} anyway`, cancel: 'Keep writing', danger: true,
+      title: lock ? t('compose.lockAndLoseWhatYouWrote') : t('compose.closeAndLoseWhatYouWrote'),
+      text: sentences(t('compose.aMessageCouldNotBeStored'), sentence(why ?? ''), lock ? t('compose.ifYouLockNowWhatYou') : t('compose.ifYouCloseTheWindowNow')),
+      confirm: lock ? t('compose.lockAnyway') : t('compose.closeAnyway'), cancel: t('compose.keepWriting'), danger: true,
     });
   }
   /** Everything typed so far. Resolves with whether it is all safe. */
@@ -395,19 +394,20 @@ class Composers {
     const waiting = this.open.filter((c) => c.files.busy > 0);
     if (waiting.length === 0) return true;
     stay();
-    const { word, doing } = ENDINGS[before];
+    const lock = before === 'lock';
     const files = waiting.reduce((n, c) => n + c.files.busy, 0);
     let call = (_go: boolean) => {};
     const called = new Promise<boolean>((done) => (call = done));
-    const note = toasts.show(`${doing} as soon as ${plural(files, 'file')} ${files === 1 ? 'is' : 'are'} attached`, { seconds: 0, action: { label: 'Cancel', run: () => call(false) } });
+    const note = toasts.show(lock ? t('compose.lockingAsSoonAsCountFiles', { count: files }) : t('compose.closingAsSoonAsCountFiles', { count: files }), { seconds: 0, action: { label: t('common.cancel'), run: () => call(false) } });
     const asked = { question: null as typeof dialogs.current };
     const open = () => asked.question !== null && dialogs.current === asked.question;
     end.hurry = () => {
       if (open()) return;
       const unsent = waiting.filter((c) => c.sending);
-      const what = unsent.length === 0 ? 'What you wrote is saved, but without what is still being attached.'
-        : `${unsent.length === 1 ? `“${unsent[0]!.title}” is` : `${unsent.length} messages are`} not sent then. ${unsent.length === 1 ? 'It stays' : 'They stay'} in Drafts, without what is still being attached.`;
-      const answer = dialogs.confirm({ title: `${word} without the ${files === 1 ? 'file' : 'files'}?`, text: what, confirm: `${word} anyway`, cancel: 'Keep waiting' });
+      const what = unsent.length === 0 ? t('compose.whatYouWroteIsSavedBut')
+        : t('compose.countMessagesAreNotSentThen', { count: unsent.length, title: unsent[0]!.title });
+      const answer = dialogs.confirm({ title: lock ? t('compose.lockWithoutTheFiles', { count: files }) : t('compose.closeWithoutTheFiles', { count: files }),
+        text: what, confirm: lock ? t('compose.lockAnyway') : t('compose.closeAnyway'), cancel: t('compose.keepWaiting') });
       asked.question = dialogs.current;
       void answer.then((sure) => { if (sure) for (const c of waiting) c.giveUp(); });
     };

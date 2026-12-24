@@ -5,6 +5,7 @@
 //! own it keeps this one from appearing (see `ui/src/lib/ipc/tauri.ts`).
 
 use super::{Said, is_mail_link, thin_out};
+use crate::language::say;
 use std::rc::Rc;
 use webkit2gtk::gio::SimpleAction;
 use webkit2gtk::{
@@ -52,10 +53,14 @@ fn in_message(menu: &ContextMenu, hit: &HitTestResult, said: &Rc<impl Fn(Said) +
             action.connect_activate(move |_, _| said(what.clone()));
             menu.append(&ContextMenuItem::from_gaction(&action, label, None));
         };
-        add("open-link", "Open link", Said::Follow(href.to_string()));
+        add(
+            "open-link",
+            say("Open link"),
+            Said::Follow(href.to_string()),
+        );
         add(
             "copy-link",
-            "Copy link address",
+            say("Copy link address"),
             Said::CopyLink(href.to_string()),
         );
         menu.append(&ContextMenuItem::new_separator());

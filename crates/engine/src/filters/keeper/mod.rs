@@ -12,6 +12,7 @@ use desk::lock;
 pub(super) use desk::{Desk, device, load, open, store};
 
 use super::note::Failure;
+use super::office::PATCH_AFTER;
 use super::server::FilterServer;
 use super::vacation;
 use crate::account::Account;
@@ -208,7 +209,12 @@ async fn next(s: &Session, id: AccountId, desk: &Desk, fresh: Fresh) -> Result<O
     let due = office.note.looked.saturating_add(DAY);
     // A clock that has gone backwards must not keep us from looking for years.
     let is_due = due <= now || office.note.looked > now.saturating_add(DAY);
-    let looks_again = wants.look_again.is_some_and(|at| at <= now);
+    // Something is left out there, and by now it is for us to put that right.
+    let lacks = office.note.seen.lacks;
+    let patches = lacks.map(|since| since.max(office.note.looked).saturating_add(PATCH_AFTER));
+    let looks_again = [wants.look_again, patches]
+        .iter()
+        .any(|at| at.is_some_and(|at| at <= now));
     let has_failed = office.note.failure.is_some();
     let calm = office.note.seen.ledger.calms_down(now);
     let has_news = compute(move || office.has_news()).await?;
@@ -219,7 +225,9 @@ async fn next(s: &Session, id: AccountId, desk: &Desk, fresh: Fresh) -> Result<O
     if desk.is_asked() || is_due || looks_again || has_failed {
         return Ok(Some(Next::Look));
     }
-    let times = [Some(due), calm, wants.look_again].into_iter().flatten();
+    let times = [Some(due), calm, wants.look_again, patches]
+        .into_iter()
+        .flatten();
     Ok(times.filter(|at| *at > now).min().map(Next::At))
 }
 

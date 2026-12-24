@@ -2,6 +2,7 @@
 
 use super::{file_name, suffixes, unsent_text};
 use crate::NAME;
+use crate::language::say;
 use crate::main_thread::on_main;
 use pr_types::Result;
 use pr_types::api::OutboxItem;
@@ -29,7 +30,7 @@ pub async fn pick_files(
         if !suffixes.is_empty() {
             dialog = dialog
                 .add_filter(suffixes.join(", "), &suffixes)
-                .add_filter("All files", &["*"]);
+                .add_filter(say("All files"), &["*"]);
         }
         async move {
             if multiple {
@@ -77,14 +78,17 @@ pub async fn ask_to_quit(app: &AppHandle, unsent: Vec<OutboxItem>) -> Result<boo
             .set_title(NAME)
             .set_level(MessageLevel::Warning)
             .set_description(format!("{headline}\n\n{text}"))
-            .set_buttons(MessageButtons::OkCancelCustom(QUIT.into(), STAY.into()));
+            .set_buttons(MessageButtons::OkCancelCustom(
+                say(QUIT).into(),
+                say(STAY).into(),
+            ));
         if let Some(window) = handle.get_webview_window(crate::window::LABEL) {
             dialog = dialog.set_parent(&window);
         }
         dialog.show()
     });
     Ok(match answer.await?.await {
-        MessageDialogResult::Custom(button) => button == QUIT,
+        MessageDialogResult::Custom(button) => button == say(QUIT),
         other => other == MessageDialogResult::Ok,
     })
 }

@@ -17,6 +17,7 @@ required-features = ["budgets"]
 
 [dependencies]
 pr-types.workspace = true
+pr-caldav.workspace = true
 pr-crypto.workspace = true
 pr-discover.workspace = true
 pr-ews.workspace = true

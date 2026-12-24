@@ -1,76 +1,86 @@
 // Doing things to conversations: one place for the wording, undo, and where to go next.
+import { engine } from '$lib/i18n/engine';
+import { t } from '$lib/i18n/i18n.svelte';
 import { rpc, type Action, type ApiError, type Mailbox, type Target, type ThreadRow, type View } from '$lib/ipc/client';
-import { fmt, plural } from '$lib/util/format';
+import { fmt } from '$lib/util/format';
 import { app, composeRequests } from './app.svelte';
 import { conversation } from './conversation.svelte';
 import { cursor } from './cursor.svelte';
 import { trashForeign } from './foreign';
 import { list } from './list.svelte';
-import { isBin, nameOf, roleOf, thrown, unsent } from './nav';
+import { categoryName, isBin, nameOf, roleOf, thrown, unsent } from './nav';
 import { router, sameView } from './router.svelte';
 import { dialogs, halfway, selection, toasts } from './ui.svelte';
 import { begin, type Undoable } from './undo';
 
 /** What the toast says, or `null` for changes that are visible right where they happen. */
 export function describe(action: Action, count: number, name: (id: number) => string | null, thing: 'conversation' | 'message' = 'conversation'): string | null {
-  const it = count === 1 ? `${thing[0]!.toUpperCase()}${thing.slice(1)}` : plural(count, thing);
+  const message = thing === 'message';
   switch (action.type) {
-    case 'archive': return `${it} archived`;
-    case 'move_to_inbox': return `${it} moved to Inbox`;
-    case 'trash': return `${it} moved to Trash`;
-    case 'delete_forever': return `${it} deleted`;
-    case 'junk': return `${it} reported as spam`;
-    case 'not_junk': return `${it} moved to Inbox, not spam`;
-    case 'mark_read': return `${it} marked as read`;
-    case 'mark_unread': return `${it} marked as unread`;
-    case 'move': return `${it} moved to ${name(action.mailbox_id) ?? 'a folder'}`;
-    case 'add_label': return `${label(action.mailbox_id, name)} added`;
-    case 'remove_label': return `${label(action.mailbox_id, name)} removed`;
-    case 'mute': return `${it} muted. New replies stay out of the inbox`;
-    case 'unmute': return `${it} unmuted`;
-    case 'snooze': return `${it} snoozed until ${fmt({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(action.until * 1000)}`;
-    case 'unsnooze': return `${it} back in the inbox`;
-    case 'set_category': return action.always ? `Mail from ${count === 1 ? 'this sender' : 'these senders'} goes to ${categoryName(action.category)} from now on` : `${it} moved to ${categoryName(action.category)}`;
+    case 'archive': return message ? t('list.countMessagesArchived', { count }) : t('list.countConversationsArchived', { count });
+    case 'move_to_inbox': return message ? t('list.countMessagesMovedToInbox', { count }) : t('list.countConversationsMovedToInbox', { count });
+    case 'trash': return message ? t('list.countMessagesMovedToTrash', { count }) : t('list.countConversationsMovedToTrash', { count });
+    case 'delete_forever': return message ? t('list.countMessagesDeleted', { count }) : t('list.countConversationsDeleted', { count });
+    case 'junk': return message ? t('list.countMessagesReportedAsSpam', { count }) : t('list.countConversationsReportedAsSpam', { count });
+    case 'not_junk': return message ? t('list.countMessagesMovedToInboxNot', { count }) : t('list.countConversationsMovedToInboxNot', { count });
+    case 'mark_read': return message ? t('list.countMessagesMarkedAsRead', { count }) : t('list.countConversationsMarkedAsRead', { count });
+    case 'mark_unread': return message ? t('list.countMessagesMarkedAsUnread', { count }) : t('list.countConversationsMarkedAsUnread', { count });
+    case 'move': {
+      const place = name(action.mailbox_id);
+      if (place === null) return message ? t('list.countMessagesMovedToAFolder', { count }) : t('list.countConversationsMovedToAFolder', { count });
+      return message ? t('list.countMessagesMovedToPlace', { count, place }) : t('list.countConversationsMovedToPlace', { count, place });
+    }
+    case 'add_label': return name(action.mailbox_id) === null ? t('list.labelAdded') : t('list.labelLabelAdded', { label: name(action.mailbox_id) });
+    case 'remove_label': return name(action.mailbox_id) === null ? t('list.labelRemoved') : t('list.labelLabelRemoved', { label: name(action.mailbox_id) });
+    case 'mute': return message ? t('list.countMessagesMutedNewRepliesStay', { count }) : t('list.countConversationsMutedNewReplies', { count });
+    case 'unmute': return message ? t('list.countMessagesUnmuted', { count }) : t('list.countConversationsUnmuted', { count });
+    case 'snooze': {
+      const date = fmt({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(action.until * 1000);
+      return message ? t('list.countMessagesSnoozedUntilDate', { count, date }) : t('list.countConversationsSnoozedUntilDate', { count, date });
+    }
+    case 'unsnooze': return message ? t('list.countMessagesBackInTheInbox', { count }) : t('list.countConversationsBackInTheInbox', { count });
+    case 'set_category': {
+      const place = categoryName(action.category);
+      if (action.always) return t('list.mailFromTheseSendersGoesTo', { count, place });
+      return message ? t('list.countMessagesMovedToPlace', { count, place }) : t('list.countConversationsMovedToPlace', { count, place });
+    }
     default: return null;
   }
 }
-
-const label = (id: number, name: (id: number) => string | null): string => ['Label', name(id)].filter(Boolean).join(' ');
 
 /** The same for whoever takes it back: by then it can be off the screen, and says nothing by itself. */
 function done(action: Action, said: string | null): string {
   if (said) return said;
   switch (action.type) {
-    case 'star': return 'Star added';
-    case 'unstar': return 'Star removed';
-    case 'important': return 'Marked as important';
-    case 'not_important': return 'Marked as not important';
-    default: return 'The last change';
+    case 'star': return t('list.starAdded');
+    case 'unstar': return t('list.starRemoved');
+    case 'important': return t('list.markedAsImportant');
+    case 'not_important': return t('list.markedAsNotImportant');
+    default: return t('list.theLastChange');
   }
 }
 
-export const categoryName = (c: string): string => c[0]!.toUpperCase() + c.slice(1);
 
 /** What the server refused after it had been shown here. */
 export function describeFailure(action: Action, count: number, error: ApiError, name: (id: number) => string | null): string {
-  const it = count === 1 ? 'a conversation' : plural(count, 'conversation');
-  const what = (() => {
-    switch (action.type) {
-      case 'archive': case 'mute': return `archive ${it}`;
-      case 'move_to_inbox': case 'not_junk': return `move ${it} to the inbox`;
-      case 'trash': case 'delete_forever': return `delete ${it}`;
-      case 'junk': return `move ${it} to Spam`;
-      case 'mark_read': return `mark ${it} as read`;
-      case 'mark_unread': return `mark ${it} as unread`;
-      // Another device may have deleted it, which is why it was not possible.
-      case 'move': return `move ${it} to ${name(action.mailbox_id) ?? 'a folder'}`;
-      case 'add_label': return `add the ${label(action.mailbox_id, name).replace('L', 'l')}`;
-      case 'remove_label': return `remove the ${label(action.mailbox_id, name).replace('L', 'l')}`;
-      case 'star': case 'unstar': return 'change the star';
-      default: return `change ${it}`;
-    }
-  })();
-  return `Could not ${what}. ${error.message}`;
+  const why = engine(error.message);
+  // Another device may have deleted the folder or label, which is why it was not possible.
+  const place = 'mailbox_id' in action ? name(action.mailbox_id) : null;
+  switch (action.type) {
+    case 'archive': case 'mute': return t('list.couldNotArchiveCountConversations', { count, why });
+    case 'move_to_inbox': case 'not_junk': return t('list.couldNotMoveCountConversationsTo', { count, why });
+    case 'trash': case 'delete_forever': return t('list.couldNotDeleteCountConversations', { count, why });
+    case 'junk': return t('list.couldNotMoveCountConversationsTo2', { count, why });
+    case 'mark_read': return t('list.couldNotMarkCountConversationsAs', { count, why });
+    case 'mark_unread': return t('list.couldNotMarkCountConversationsAs2', { count, why });
+    case 'move': return place === null
+      ? t('list.couldNotMoveCountConversationsTo3', { count, why })
+      : t('list.couldNotMoveCountConversationsTo4', { count, place, why });
+    case 'add_label': return place === null ? t('list.couldNotAddTheLabelWhy', { why }) : t('list.couldNotAddTheLabelPlace', { place, why });
+    case 'remove_label': return place === null ? t('list.couldNotRemoveTheLabelWhy', { why }) : t('list.couldNotRemoveTheLabelPlace', { place, why });
+    case 'star': case 'unstar': return t('list.couldNotChangeTheStarWhy', { why });
+    default: return t('list.couldNotChangeCountConversations', { count, why });
+  }
 }
 
 /** Whether a conversation disappears from the view the action was made in. */
@@ -183,7 +193,7 @@ async function discard(ids: readonly number[]): Promise<void> {
     selection.toggle(id, false);
   });
   void list.refresh();
-  if (undo.length > 0) doing.report(undo.length === 1 ? 'Draft discarded' : `${plural(undo.length, 'draft')} discarded`, undo);
+  if (undo.length > 0) doing.report(t('list.countDraftsDiscarded', { count: undo.length }), undo);
   doing.end();
 }
 /** Does the same to each. What goes wrong with one keeps nobody from the others, and is said once. Returns how often that was. */
@@ -222,7 +232,8 @@ export async function act(action: Action, target: Target | null = currentTarget(
   if (action.type === 'delete_forever') {
     const n = sizeOf(target);
     const ok = await dialogs.confirm({
-      title: n === 1 ? `Delete this ${thing(target)} forever?` : `Delete ${plural(n, thing(target))} forever?`, text: `This also removes ${n === 1 ? 'it' : 'them'} from the server and cannot be undone.`, confirm: 'Delete forever', danger: true,
+      title: target.type === 'messages' ? t('list.deleteCountMessagesForever', { count: n }) : t('list.deleteCountConversationsForever', { count: n }),
+      text: t('list.thisAlsoRemovesThemFromThe', { count: n }), confirm: t('action.deleteForever'), danger: true,
     });
     if (!ok) return;
   }
@@ -247,15 +258,15 @@ export async function act(action: Action, target: Target | null = currentTarget(
       else for (const id of threadsOf(target) ?? []) selection.toggle(id, false);
     }
     // It was like that before. What can be undone is still the last thing that did change something.
-    if (count === 0) { if (!options.quiet) toasts.show(action.type === 'trash' ? 'This is in Trash already' : 'Nothing has changed'); }
+    if (count === 0) { if (!options.quiet) toasts.show(action.type === 'trash' ? t('list.thisIsInTrashAlready') : t('list.nothingHasChanged')); }
     else {
       const said = describe(action, target.type === 'messages' ? target.ids.length : count, mailboxName, thing(target));
-      const note = said && left > 0 ? `${said}. ${left === 1 ? 'The new message stays where it is' : `${plural(left, 'new message')} stay where they are`}` : said;
+      const note = said && left > 0 ? t('list.doneCountNewMessagesStayWhere', { count: left, done: said }) : said;
       const same = target;
       // Whoever puts a newsletter into another tab usually means the next one, too.
       const also = action.type === 'set_category' && !action.always
-        ? { label: `Always for ${count === 1 ? 'this sender' : 'these senders'}`, run: () => void act({ ...action, always: true }, same) } : undefined;
-      doing.report(options.quiet ? null : note, [undo], `Undone: ${done(action, said)}`, also);
+        ? { label: t('list.alwaysForTheseSenders', { count }), run: () => void act({ ...action, always: true }, same) } : undefined;
+      doing.report(options.quiet ? null : note, [undo], t('list.undoneWhat', { what: done(action, said) }), also);
     }
     halfway(error);
   } catch (e) {
@@ -266,7 +277,7 @@ export async function act(action: Action, target: Target | null = currentTarget(
     void list.refresh();
   }
 }
-const thing = (target: Target) => (target.type === 'messages' ? 'message' : 'conversation');
+const thing = (target: Target): 'message' | 'conversation' => (target.type === 'messages' ? 'message' : 'conversation');
 /** The conversations it names, if it does that. */
 export const threadsOf = (target: Target): readonly number[] | null =>
   target.type === 'threads' ? target.ids : target.type === 'open' ? [target.id] : null;

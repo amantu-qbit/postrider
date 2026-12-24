@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // Everything by hand, starting from what is known already.
   import Password from '$lib/components/account/Password.svelte';
   import Refusal from '$lib/components/account/Refusal.svelte';
@@ -18,7 +19,7 @@
   const problem = $derived(setup.problem);
   const signIn = $derived(setup.signIn);
   const note = $derived(setup.note);
-  const once = 'If the address is right as it is, sign in once more.';
+  const once = $derived(t('setup.ifTheAddressIsRightAs'));
 
   function submit(e: SubmitEvent): void {
     e.preventDefault();
@@ -39,29 +40,29 @@
   <SendingPassword separate={setup.separate} bind:value={secrets.sending} {problem} disabled={setup.busy} onseparate={(on) => (setup.separate = on)} />
 {/snippet}
 
-{#snippet without()}<button type="button" class="btn" onclick={() => setup.withoutFilters(secrets)}>Go on without filters</button>{/snippet}
+{#snippet without()}<button type="button" class="btn" onclick={() => setup.withoutFilters(secrets)}>{t('setup.goOnWithoutFilters')}</button>{/snippet}
 
-<Step title="Set up by hand" lead="Your provider lists these settings, usually under “IMAP” or “mail programs”. At work, the IT department knows them." onback={() => setup.back()} form>
+<Step title={t('setup.setUpByHand')} lead={t('setup.yourProviderListsTheseSettingsUsually')} onback={() => setup.back()} form>
   <form novalidate onsubmit={submit}>
-    <Field label="Email address" inputmode="email" autocomplete="email" placeholder="name@example.com" disabled={setup.busy} value={setup.typed} onchange={(v) => setup.setAddress(v)}
-      error={note === null ? null : note.type === 'invalid' ? 'Enter the whole address, like name@example.com.' : note.type === 'exists' ? 'You have already added this account.'
-        : note.type === 'meant' ? `Did you mean ${note.email}? ${once}` : `${note.domain} has no ending, like .com. ${once}`} />
+    <Field label={t('setup.emailAddress')} inputmode="email" autocomplete="email" placeholder="name@example.com" disabled={setup.busy} value={setup.typed} onchange={(v) => setup.setAddress(v)}
+      error={note === null ? null : note.type === 'invalid' ? t('setup.enterTheWholeAddressLikeName') : note.type === 'exists' ? t('setup.youHaveAlreadyAddedThisAccount')
+        : note.type === 'meant' ? t('setup.didYouMeanEmailOnce', { email: note.email, once }) : t('setup.domainHasNoEndingLikeCom', { domain: note.domain, once })} />
     {#if note?.type === 'exists'}
       {const { account } = $derived(note)}
-      <div class="answer"><button type="button" class="btn" onclick={() => router.openView({ ...INBOX, account_id: account.id })}>Open its inbox</button></div>
+      <div class="answer"><button type="button" class="btn" onclick={() => router.openView({ ...INBOX, account_id: account.id })}>{t('setup.openItsInbox')}</button></div>
     {:else if note?.type === 'meant'}
       {const { email } = $derived(note)}
-      <div class="answer"><button type="button" class="btn" onclick={() => { setup.setAddress(email); void setup.submit(secrets); }}>Yes, use that</button></div>
+      <div class="answer"><button type="button" class="btn" onclick={() => { setup.setAddress(email); void setup.submit(secrets); }}>{t('setup.yesUseThat')}</button></div>
     {/if}
 
     <ServerForm value={setup.servers} onchange={edit} errors={setup.errors} {problem} {without} disabled={setup.busy} {secret} {sending} />
 
     <!-- What is about a field stands there. -->
     {#if problem?.at === null}<Refusal {problem} actions={problem.part === 'filters' ? without : undefined} />{/if}
-    {#if setup.busy}<Waiting text="Checking the connection." slow="This takes longer than usual. The server may be slow to answer." />{/if}
+    {#if setup.busy}<Waiting text={t('setup.checkingTheConnection')} slow={t('setup.thisTakesLongerThanUsualThe')} />{/if}
     <div class="buttons">
-      <button class="btn primary" disabled={setup.busy}>{signIn.type === 'oauth' ? `Sign in with ${providerName(signIn.provider)}` : setup.busy ? 'Signing in…' : 'Sign in'}</button>
-      {#if setup.busy}<button type="button" class="btn" onclick={() => setup.cancel()}>Cancel</button>{/if}
+      <button class="btn primary" disabled={setup.busy}>{signIn.type === 'oauth' ? t('setup.signInWithName', { name: providerName(signIn.provider) }) : setup.busy ? t('setup.signingIn') : t('setup.signIn')}</button>
+      {#if setup.busy}<button type="button" class="btn" onclick={() => setup.cancel()}>{t('common.cancel')}</button>{/if}
     </div>
   </form>
 </Step>

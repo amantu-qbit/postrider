@@ -128,6 +128,8 @@ struct World {
     since: std::time::Instant,
     submitted: Vec<Submitted>,
     refused: BTreeSet<String>,
+    /// Recipients for whom it takes mail only after so long, and says so.
+    put_off: HashMap<String, Duration>,
     /// Message-IDs of what cannot be deleted.
     kept: BTreeSet<String>,
     /// Mailboxes that the engine knows because it has asked for them. If they are not in a scope, they are
@@ -300,6 +302,7 @@ impl FakeServer {
             since: std::time::Instant::now(),
             submitted: Vec::new(),
             refused: BTreeSet::new(),
+            put_off: HashMap::new(),
             kept: BTreeSet::new(),
             told: BTreeSet::new(),
             renamed: Vec::new(),
@@ -522,11 +525,19 @@ impl FakeServer {
     /// End of all trouble.
     pub fn heal(&self) {
         self.calm();
-        self.edit(|w| w.sores.clear());
+        self.edit(|w| {
+            w.sores.clear();
+            w.put_off.clear();
+        });
     }
     /// Refuse this recipient from now on.
     pub fn refuse(&self, recipient: &str) {
         self.world().refused.insert(recipient.into());
+    }
+    /// The server turns mail for this recipient away for now, and says when to come back. So do those with
+    /// greylisting.
+    pub fn put_off(&self, recipient: &str, wait: Duration) {
+        self.world().put_off.insert(recipient.into(), wait);
     }
     /// Refuse to discard this message from now on.
     pub fn keep(&self, id: u32) {
@@ -1867,6 +1878,9 @@ impl MailSubmitter for FakeServer {
     async fn submit(&self, env: &Envelope, message: &dyn MessageSource) -> Result<SubmitReceipt> {
         let raw = read(message).await?;
         self.call(Call::Submit, |w| {
+            if let Some(wait) = env.rcpt_to.iter().find_map(|r| w.put_off.get(r)) {
+                return Err(broken(ErrorKind::RateLimited).with_retry_after(*wait));
+            }
             let (refused, accepted): (Vec<_>, Vec<_>) = env
                 .rcpt_to
                 .iter()

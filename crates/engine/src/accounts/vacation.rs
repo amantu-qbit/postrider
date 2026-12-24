@@ -43,7 +43,13 @@ pub(crate) async fn vacation(s: &Arc<Session>, req: AccountRef) -> Result<Vacati
         },
         answer => {
             account.heard(answer.as_ref().err());
-            answer?
+            let v = answer?;
+            if v.enabled {
+                v
+            } else {
+                // Another computer, which uses the account in another way, may have set one there.
+                filters::own_reply(&account).await.unwrap_or(v)
+            }
         }
     };
     v.subject = one_line(&v.subject);
@@ -63,8 +69,23 @@ pub(crate) async fn set_vacation(s: &Arc<Session>, req: SetVacationReq) -> Resul
     let me = s.clone();
     // It can take several steps, and whoever closes the page does not want half of them.
     s.finish(async move {
+        // Of two replies, only one would end when the user switches it off.
+        let replies_itself = match &account.link.filters {
+            Some(_) => account.link.provider.vacation().await.is_ok(),
+            None => false,
+        };
+        let former = if replies_itself {
+            filters::end_reply(&me, &account).await?
+        } else {
+            None
+        };
         let call = account.link.provider.set_vacation(&v);
-        match account.answer(&Arriving::default(), call).await {
+        let answer = account.answer(&Arriving::default(), call).await;
+        if let (Err(_), Some(former), Some(server)) = (&answer, former, &account.link.filters) {
+            // Nothing has changed then.
+            let _ = filters::set_reply(&me, account.id, server.as_ref(), &former).await;
+        }
+        match answer {
             Err(e) if e.kind == ErrorKind::Unsupported => match &account.link.filters {
                 Some(server) => filters::set_reply(&me, account.id, server.as_ref(), &v).await,
                 // Some can reply, but not in this way, and say so.

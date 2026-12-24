@@ -1,4 +1,6 @@
 // Transient things on top of the page: toasts, dialogs, menus, the selection.
+import { engine } from '$lib/i18n/engine';
+import { t } from '$lib/i18n/i18n.svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { MenuItem } from '$lib/components/Menu.svelte';
 import type { Anchor } from '$lib/components/Popover.svelte';
@@ -67,11 +69,11 @@ class Toasts {
   }
   /** What went wrong, in our words, with more about it behind a button. */
   error(e: unknown): void {
-    const error = RpcError.from(e), { message } = error;
+    const error = RpcError.from(e), message = engine(error.message);
     // The same once more is no news, but it has just happened again.
     const same = this.items.find((t) => t.error && t.text === message);
     if (same) this.dismiss(same.id);
-    this.show(message, { error: true, action: error.detail ? { label: 'Details', run: () => void dialogs.details(error) } : undefined });
+    this.show(message, { error: true, action: error.detail ? { label: t('common.details'), run: () => void dialogs.details(error) } : undefined });
   }
   dismiss(id: number): void {
     clearTimeout(this.#timers.get(id));
@@ -85,7 +87,7 @@ class Toasts {
 export const toasts = new Toasts();
 /** For work on many conversations that stopped somewhere in the middle. What was done is said by others. */
 export function halfway(error: ApiError | null): void {
-  if (error) toasts.error({ ...error, message: `Not all of them were changed. ${error.message}` });
+  if (error) toasts.error({ ...error, message: t('app.notAllOfThemWereChanged', { message: engine(error.message) }) });
 }
 /** Says what is going on if it takes so long that somebody could think that nothing has happened. */
 export async function patiently<T>(text: string, work: Promise<T>): Promise<T> {
@@ -126,11 +128,11 @@ class Dialogs {
     return (await this.ask(q)) !== null;
   }
   async tell(title: string, text: string): Promise<void> {
-    await this.ask({ title, text, confirm: 'Close', cancel: null });
+    await this.ask({ title, text, confirm: t('common.close'), cancel: null });
   }
   /** What is behind an error: the words of a server, or what was found on this computer. */
   async details({ kind, detail }: Partial<Pick<ApiError, 'kind' | 'detail'>>): Promise<void> {
-    if (detail) await this.tell(kind === 'crypto' || kind === 'storage' || kind === 'internal' ? 'Details' : 'The server said', detail);
+    if (detail) await this.tell(kind === 'crypto' || kind === 'storage' || kind === 'internal' ? t('common.details') : t('app.theServerSaid'), detail);
   }
 }
 export const dialogs = new Dialogs();

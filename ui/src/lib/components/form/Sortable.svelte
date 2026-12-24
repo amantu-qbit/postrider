@@ -1,4 +1,5 @@
 <script lang="ts" generics="T">
+  import { t } from '$lib/i18n/i18n.svelte';
   // A short list that people put in order: by dragging the handle, or with the arrow keys on it.
   import { onDestroy, tick, type Snippet } from 'svelte';
   import Icon from '../Icon.svelte';
@@ -25,7 +26,7 @@
   let moved = $state.raw<{ key: number; to: number } | null>(null);
   const said = $derived.by(() => {
     const item = moved && items[moved.to];
-    return moved && item && key(item) === moved.key ? `${name(item)} is now number ${moved.to + 1} of ${items.length}` : '';
+    return moved && item && key(item) === moved.key ? t('app.nameIsNowNumberPositionOf', { name: name(item), position: moved.to + 1, count: items.length }) : '';
   });
   let drag = $state.raw<{ from: number; to: number; by: number; room: number } | null>(null);
   let drop = () => {};
@@ -106,13 +107,13 @@
 <ul bind:this={list} aria-label={label} class={{ dragging: drag, cards }}>
   {#each items as item, i (key(item))}
     <li class={{ held: drag?.from === i }} style:transform={drag ? `translateY(${offset(i)}px)` : undefined}>
-      <button type="button" class="handle" aria-label="Move {name(item)}, {i + 1} of {items.length}" aria-describedby="{id}-how" title="Drag, or use the arrow keys" disabled={fixed || items.length < 2}
+      <button type="button" class="handle" aria-label={t('app.moveNamePositionOfCount', { name: name(item), position: i + 1, count: items.length })} aria-describedby="{id}-how" title={t('app.dragOrUseTheArrowKeys')} disabled={fixed || items.length < 2}
         onpointerdown={(e) => grab(e, i)} onkeydown={(e) => onkeydown(e, i)}><Icon name="drag" size={16} /></button>
       {@render row(item)}
     </li>
   {/each}
 </ul>
-<span class="visually-hidden" id="{id}-how">The arrow keys move it up and down.</span>
+<span class="visually-hidden" id="{id}-how">{t('app.theArrowKeysMoveItUp')}</span>
 <span class="visually-hidden" role="status">{said}</span>
 
 <style>
@@ -124,7 +125,7 @@
   .dragging li { transition: transform 0.14s var(--ease); }
   .dragging .held { z-index: 1; border-radius: 10px; box-shadow: var(--shadow-2); transition: none; }
   .dragging, .dragging .handle { user-select: none; cursor: grabbing; }
-  .handle { display: grid; place-items: center; flex: none; width: 24px; height: 32px; margin: 11px 0 0 -7px; border-radius: 7px; color: var(--text-3); cursor: grab; touch-action: none; }
+  .handle { display: grid; place-items: center; flex: none; width: 24px; height: 32px; margin-block: 11px 0; margin-inline: -7px 0; border-radius: 7px; color: var(--text-3); cursor: grab; touch-action: none; }
   .handle:hover:not(:disabled) { background: var(--hover); color: var(--text); }
   .handle:disabled { visibility: hidden; }
 </style>

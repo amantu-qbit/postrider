@@ -73,20 +73,24 @@ impl Line {
         }
         line.push(':');
         line.extend(self.value.chars().filter(|c| is_allowed(*c)));
+        fold(&line, out);
+    }
+}
 
-        let mut rest = line.as_str();
-        let mut width = WIDTH;
-        loop {
-            let chunk = truncate_str(rest, width);
-            out.push_str(chunk);
-            out.push_str("\r\n");
-            rest = rest.get(chunk.len()..).unwrap_or_default();
-            if rest.is_empty() {
-                break;
-            }
-            out.push(' ');
-            width = WIDTH - 1;
+/// Appends a line that is complete except for being folded.
+pub(crate) fn fold(line: &str, out: &mut String) {
+    let mut rest = line;
+    let mut width = WIDTH;
+    loop {
+        let chunk = truncate_str(rest, width);
+        out.push_str(chunk);
+        out.push_str("\r\n");
+        rest = rest.get(chunk.len()..).unwrap_or_default();
+        if rest.is_empty() {
+            break;
         }
+        out.push(' ');
+        width = WIDTH - 1;
     }
 }
 

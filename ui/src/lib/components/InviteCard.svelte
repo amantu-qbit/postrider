@@ -1,14 +1,19 @@
 <script lang="ts">
-  import { rpc, type Address, type Invite, type InviteResponse } from '$lib/ipc/client';
+  import { t } from '$lib/i18n/i18n.svelte';
+  import T from '$lib/i18n/T.svelte';
+  import { rpc, type Address, type Calendar, type Invite, type InviteResponse } from '$lib/ipc/client';
   import { openAttachment } from '$lib/state/attachments';
+  import { calendar } from '$lib/state/calendar-keys.svelte';
   import { openLink } from '$lib/state/links';
+  import { loaded } from '$lib/state/loaded.svelte';
   import { toasts } from '$lib/state/ui.svelte';
   import { sameAddress } from '$lib/util/address';
   import { once } from '$lib/util/events';
-  import { dayNumber, fmt } from '$lib/util/format';
+  import { count, dayNumber, fmt } from '$lib/util/format';
   import { when } from '$lib/util/invite';
   import { called, visible } from '$lib/util/visible';
   import { onDestroy } from 'svelte';
+  import Select from './form/Select.svelte';
   import Icon from './Icon.svelte';
 
   /**
@@ -22,6 +27,8 @@
   let sending = $state<InviteResponse | null>(null);
   /** The user's answer: at once when it is on its way, and what others know of it when they say so. */
   let mine = $derived(invite.my_response);
+  /** Where it is in the calendar. */
+  let place = $derived(invite.in_calendar);
   const cancelled = $derived(invite.method.toUpperCase() === 'CANCEL');
   /** Anything else is only to be known: that it is called off, what somebody has answered, an event in a file. */
   const asks = $derived(invite.method.toUpperCase() === 'REQUEST' && !later);
@@ -34,25 +41,33 @@
   const foreign = $derived(organizer !== null && !from.some((a) => sameAddress(a.email, organizer.email)));
 
   async function answer(response: InviteResponse): Promise<void> {
-    const who = organizer === null ? 'The organiser' : called(organizer);
+    const who = organizer === null ? t('message.theOrganiser') : called(organizer);
     sending = response;
     try {
-      await rpc('messages.respond_invite', { message_id, response, comment: null });
-      if (!gone) mine = response;
-      toasts.show(`${who} will be told: ${words[response].toLowerCase()}`);
+      // Nobody puts what they do not go to into a calendar. If it is in one, that is told of the answer as well.
+      // Whoever is quicker than the list of calendars gets the usual one.
+      if (!calendars.value && !place) into = usual((await rpc('calendars.list', {})).calendars);
+      const { in_calendar } = await rpc('messages.respond_invite', { message_id, response, comment: null, ...(into && response !== 'declined' && !place ? { calendar_id: into } : {}) });
+      if (!gone) { mine = response; place = in_calendar; }
+      toasts.show({ accepted: t('message.whoWillBeToldYes', { who }), tentative: t('message.whoWillBeToldMaybe', { who }), declined: t('message.whoWillBeToldNo', { who }) }[response]);
     } catch (e) {
       toasts.error(e);
     }
     sending = null;
   }
-  const words: Record<InviteResponse, string> = { accepted: 'Yes', tentative: 'Maybe', declined: 'No' };
-  const tally = $derived((['accepted', 'tentative', 'declined'] as const).map((r) => ({ r, n: invite.attendees.filter((a) => a.response === r).length })).filter((x) => x.n > 0).map(({ r, n }) => `${n} ${words[r].toLowerCase()}`).join(', '));
+  /** Where it goes if the answer is not no. 0: nowhere. */
+  const calendars = loaded(() => (asks && !past && !place ? rpc('calendars.list', {}).then((c) => c.calendars.filter((x) => x.writable)) : Promise.resolve([])), 'calendars_changed');
+  const usual = (all: Calendar[]): number => (all.find((c) => c.is_default) ?? all.find((c) => c.writable))?.id ?? 0;
+  let into = $derived(usual(calendars.value ?? []));
+  const words = $derived<Record<InviteResponse, string>>({ accepted: t('message.yes'), tentative: t('message.maybe'), declined: t('message.no') });
+  const lower = $derived<Record<InviteResponse, string>>({ accepted: t('message.answeredYes'), tentative: t('message.answeredMaybe'), declined: t('message.answeredNo') });
+  const tally = $derived((['accepted', 'tentative', 'declined'] as const).map((r) => ({ r, n: invite.attendees.filter((a) => a.response === r).length })).filter((x) => x.n > 0).map(({ r, n }) => `${count(n)} ${lower[r]}`).join(', '));
 </script>
 
-<section class={{ cancelled }} aria-label="Invitation">
+<section class={{ cancelled }} aria-label={t('message.invitation')}>
   <div class="date" aria-hidden="true"><span>{fmt({ month: 'short' }).format(start)}</span><b class="num">{dayNumber(start)}</b><span>{fmt({ weekday: 'short' }).format(start)}</span></div>
   <div class="body">
-    <h3 dir="auto">{cancelled ? 'Cancelled: ' : ''}{visible(invite.title) || 'Untitled event'}</h3>
+    <h3 dir="auto">{cancelled ? t('message.cancelledTitle', { title: visible(invite.title) || t('message.untitledEvent') }) : visible(invite.title) || t('message.untitledEvent')}</h3>
     <p>{event.text}</p>
     {#if invite.location}
       {const url = $derived(/^https?:\/\/\S+$/.exec(invite.location.trim())?.[0])}
@@ -60,29 +75,33 @@
     {/if}
     {#if organizer}
       <p class={{ foreign: foreign && cancelled }}><Icon name={foreign && cancelled ? 'warning' : 'user'} size={15} />
-        <span class="selectable">{asks ? 'Your answer goes to' : 'Organiser'}: <bdi>{called(organizer)}</bdi>{#if called(organizer) !== visible(organizer.email)}{' '}&lt;{visible(organizer.email)}&gt;{/if}{#if foreign && asks}, who did not send this message{:else if foreign && cancelled}. They did not send this message, so ask them before you rely on it.{/if}</span>
+        <span class="selectable">{#snippet name(text: string)}<bdi>{text}</bdi>{#if called(organizer) !== visible(organizer.email)}{' '}&lt;{visible(organizer.email)}&gt;{/if}{/snippet}{#if asks && foreign}<T k="message.yourAnswerGoesToWhoDid" values={{ who: called(organizer) }} {name} />{:else if asks}<T k="message.yourAnswerGoesTo" values={{ who: called(organizer) }} {name} />{:else if foreign && cancelled}<T k="message.organiserTheyDidNotSendThis" values={{ who: called(organizer) }} {name} />{:else}<T k="message.organiser" values={{ who: called(organizer) }} {name} />{/if}</span>
       </p>
     {/if}
     {#if answers}
-      {#each invite.attendees as a, i (i)}<p><Icon name="users" size={15} /><span><bdi>{called(a.address)}</bdi> {a.response ? `answered: ${words[a.response]}` : 'has not decided yet'}</span></p>{/each}
+      {#each invite.attendees as a, i (i)}<p><Icon name="users" size={15} /><span>{#snippet name(text: string)}<bdi>{text}</bdi>{/snippet}{#if a.response}<T k="message.answered" values={{ who: called(a.address), answer: words[a.response] }} {name} />{:else}<T k="message.hasNotDecidedYet" values={{ who: called(a.address) }} {name} />{/if}</span></p>{/each}
     {:else if invite.attendees.length > 0}
-      <p title={invite.attendees.map((a) => `${called(a.address)}${a.response ? ` (${words[a.response].toLowerCase()})` : ''}`).join('\n')}><Icon name="users" size={15} />{invite.attendees.length} invited{tally ? `: ${tally}` : ''}</p>
+      <p title={invite.attendees.map((a) => `${called(a.address)}${a.response ? ` (${lower[a.response]})` : ''}`).join('\n')}><Icon name="users" size={15} />{tally ? t('message.countInvitedAnswers', { count: invite.attendees.length, answers: tally }) : t('message.countInvited', { count: invite.attendees.length })}</p>
     {/if}
     <div class="answer">
       {#if later}
-        <span>{later.cancelled ? 'This event was called off later.' : 'This invitation was changed later.'}</span>
-        <button type="button" class="btn" onclick={later.show}>{later.cancelled ? 'Show the message' : 'Show the new one'}</button>
+        <span>{later.cancelled ? t('message.thisEventWasCalledOffLater') : t('message.thisInvitationWasChangedLater')}</span>
+        <button type="button" class="btn" onclick={later.show}>{later.cancelled ? t('message.showTheMessage') : t('message.showTheNewOne')}</button>
       {:else if asks}
-        <span>{past ? 'This event is over.' : organizer ? 'Going?' : 'It names nobody who could be told whether you come.'}</span>
+        <span>{past ? t('message.thisEventIsOver') : organizer ? t('message.going') : t('message.itNamesNobodyWhoCouldBe')}</span>
         {#if !past && organizer}
-          <div class="choices" role="group" aria-label="Your answer">
+          <div class="choices" role="group" aria-label={t('message.yourAnswer')}>
             {#each ['accepted', 'tentative', 'declined'] as const as r (r)}
               <button type="button" class={['btn', { chosen: mine === r }]} aria-pressed={mine === r} disabled={sending !== null} onclick={() => answer(r)}>{#if mine === r}<Icon name="check" size={15} />{/if}{words[r]}</button>
             {/each}
           </div>
+          {#if calendars.value?.length && !place}
+            <Select label={t('message.calendarForThisEvent')} value={into} options={[...calendars.value.map((c) => ({ value: c.id, label: c.name })), { value: 0, label: t('message.noCalendar') }]} disabled={sending !== null} onchange={(id) => (into = id)} />
+          {/if}
         {/if}
       {/if}
-      {#if invite.part !== null && !later}{const part = $derived(invite.part)}<button type="button" class="calendar" onclick={once(() => openAttachment({ message_id, part, name: 'invitation' }))}>Open in calendar</button>{/if}
+      {#if place}{const where = $derived(place)}<button type="button" class="calendar" onclick={once(() => calendar.open(where))}>{t('message.showInTheCalendar')}</button>{/if}
+      {#if invite.part !== null && !later}{const part = $derived(invite.part)}<button type="button" class="calendar" onclick={once(() => openAttachment({ message_id, part, name: 'invitation' }))}>{t('message.openInAnotherApp')}</button>{/if}
     </div>
   </div>
 </section>
@@ -100,10 +119,10 @@
   .foreign { color: var(--danger); }
   .link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
   .answer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .answer span { margin-right: 4px; font-weight: 600; }
+  .answer span { margin-inline-end: 4px; font-weight: 600; }
   .choices { display: flex; flex-wrap: wrap; gap: 8px; }
   .calendar { height: 32px; padding: 0 10px; border-radius: 8px; color: var(--accent); font-weight: 600; }
-  .calendar:first-child { margin-left: -10px; }
+  .calendar:first-child { margin-inline-start: -10px; }
   .calendar:hover { background: var(--hover); }
   .chosen { background: var(--soft); border-color: transparent; color: var(--on-soft); }
   .cancelled .date { background: var(--danger-soft); color: var(--danger); }

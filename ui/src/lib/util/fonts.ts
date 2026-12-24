@@ -1,10 +1,15 @@
 // The fonts and sizes a text can have. Every font names others that come close to it, for systems
 // that do not have it. An empty value is what the recipient usually reads.
+import { t } from '$lib/i18n/i18n.svelte';
 export const FONTS = [
+  // i18n: names, see fontName.
   ['Sans serif', ''], ['Serif', "Georgia, 'Times New Roman', serif"], ['Fixed width', "ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace"],
   ['Arial', 'Arial, Helvetica, sans-serif'], ['Tahoma', 'Tahoma, Verdana, sans-serif'], ['Trebuchet', "'Trebuchet MS', Helvetica, sans-serif"], ['Times', "'Times New Roman', Times, serif"],
 ] as const;
 export const SIZES = [['Small', '12px'], ['Normal', ''], ['Large', '18px'], ['Huge', '26px']] as const;
+/** What those are called that have no name of their own. */
+export const fontName = (name: string): string => ({ 'Sans serif': t('compose.sansSerif'), Serif: t('compose.serif'), 'Fixed width': t('compose.fixedWidth') } as Record<string, string>)[name] ?? name;
+export const sizeName = (name: (typeof SIZES)[number][0]): string => ({ Small: t('compose.sizeSmall'), Normal: t('compose.sizeNormal'), Large: t('compose.sizeLarge'), Huge: t('compose.sizeHuge') })[name];
 const USUAL = 14;
 
 /** The font a list of them begins with. */

@@ -3,6 +3,7 @@
 
 use super::{file_name, suffixes, unsent_text};
 use crate::NAME;
+use crate::language::say;
 use crate::main_thread::on_main_later;
 use gtk::prelude::*;
 use gtk::{
@@ -42,7 +43,7 @@ pub async fn pick_files(
         });
         dialog.add_filter(wanted);
         let all = FileFilter::new();
-        all.set_name(Some("All files"));
+        all.set_name(Some(say("All files")));
         all.add_pattern("*");
         dialog.add_filter(all);
     })
@@ -97,8 +98,8 @@ pub async fn ask_to_quit(app: &AppHandle, unsent: Vec<OutboxItem>) -> Result<boo
         );
         dialog.set_title(NAME);
         dialog.set_secondary_text(Some(&text));
-        dialog.add_button("Quit anyway", ResponseType::Accept);
-        dialog.add_button("Stay", ResponseType::Cancel);
+        dialog.add_button(say("Quit anyway"), ResponseType::Accept);
+        dialog.add_button(say("Stay"), ResponseType::Cancel);
         dialog.set_default_response(ResponseType::Cancel);
         let done = Cell::new(Some(done));
         dialog.connect_response(move |dialog, response| {
@@ -126,8 +127,8 @@ async fn choose(
     let handle = app.clone();
     on_main_later(app, move |done| {
         let buttons = [
-            ("Cancel", ResponseType::Cancel),
-            (accept, ResponseType::Accept),
+            (say("Cancel"), ResponseType::Cancel),
+            (say(accept), ResponseType::Accept),
         ];
         let dialog = FileChooserDialog::with_buttons(
             Some(title.as_str()),

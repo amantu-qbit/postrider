@@ -4,7 +4,7 @@ use crate::dirs::Dirs;
 use crate::flow::{Effect, Flow, Input, World};
 use crate::instance::{Instance, Request};
 use crate::main_thread::on_main;
-use crate::notify::{Note, Notifier, Reaction};
+use crate::notify::{About, Note, Notifier, Reaction};
 use crate::page::Page;
 use crate::tray::{Tray, Wish};
 use crate::unread::Unread;
@@ -418,7 +418,7 @@ impl Shell {
     async fn on_event(&self, event: AppEvent) {
         let listening = self.listening.load(Ordering::Acquire);
         match &event {
-            AppEvent::Notify { .. } => {
+            AppEvent::Notify { .. } | AppEvent::Remind { .. } => {
                 if let Some(note) = Note::from_event(&event, self.locked.load(Ordering::Acquire)) {
                     self.notify(note);
                 }
@@ -446,6 +446,7 @@ impl Shell {
             // These do not come from the engine but from here, and must arrive also if the window has to
             // be opened for them.
             AppEvent::OpenThread { .. }
+            | AppEvent::OpenEvent { .. }
             | AppEvent::OpenComposer { .. }
             | AppEvent::FollowLink { .. } => {
                 self.send(Input::ShowFor { event, token: None });
@@ -463,11 +464,35 @@ impl Shell {
         let Some(settings) = self.settings() else {
             return;
         };
+        self.speak(&settings.language).await;
         window::dress(self, settings.theme).await;
         let dirs = self.dirs.clone();
         let _ =
             tokio::task::spawn_blocking(move || autostart::set(&dirs, settings.launch_at_login))
                 .await;
+    }
+
+    /// Outside of the interface, which knows by itself.
+    async fn speak(&self, language: &str) {
+        if !crate::language::choose(language) {
+            return;
+        }
+        if let Some(tray) = self.tray.get() {
+            tray.reword().await;
+            if let Some(count) = *self.shown_unread.lock().await {
+                tray.set_unread(count).await;
+            }
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let app = self.app.clone();
+            let _ = on_main(&self.app, move || {
+                if let Ok(menu) = crate::menu_bar::build(&app) {
+                    let _ = app.set_menu(menu);
+                }
+            })
+            .await;
+        }
     }
 
     /// The desktop has switched between light and dark.
@@ -533,18 +558,16 @@ impl Shell {
     fn react(self: &Arc<Self>, reaction: Reaction) {
         let (account, thread, action) = match reaction {
             Reaction::Open {
-                thread: Some(thread_id),
+                about: Some(about),
                 token,
             } => {
-                return self.send(Input::ShowFor {
-                    event: AppEvent::OpenThread { thread_id },
-                    token,
-                });
+                let event = match about {
+                    About::Thread(thread_id) => AppEvent::OpenThread { thread_id },
+                    About::Event(event) => AppEvent::OpenEvent { event },
+                };
+                return self.send(Input::ShowFor { event, token });
             }
-            Reaction::Open {
-                thread: None,
-                token,
-            } => return self.send(Input::Show { token }),
+            Reaction::Open { about: None, token } => return self.send(Input::Show { token }),
             Reaction::Archive { account, thread } => (account, thread, Action::Archive),
             Reaction::MarkRead { account, thread } => (account, thread, Action::MarkRead),
         };

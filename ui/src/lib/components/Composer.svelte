@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/i18n/i18n.svelte';
   // A message being written, in a window of its own or below the conversation it answers.
   import { shell } from '$lib/ipc/client';
   import { app } from '$lib/state/app.svelte';
@@ -65,7 +66,7 @@
   }
   async function attach(): Promise<void> {
     // Only the desktop shell has a dialog of its own. Everywhere else the browser does it.
-    if (shell().onFileDrop) entry.files.addPaths(await shell().pickFiles({ title: 'Attach files', multiple: true }));
+    if (shell().onFileDrop) entry.files.addPaths(await shell().pickFiles({ title: t('action.attachFiles'), multiple: true }));
     else chooser.click();
   }
 
@@ -169,7 +170,7 @@
     <div class="head" {@attach toasts.keepOff(3)}>
       {#if draft.related !== null && draft.kind !== 'new'}<KindMenu {entry} />{/if}
       <Fields bind:this={fields} {entry} />
-      {#if inline}<IconButton small icon="popout" label="Open in its own window" size={16} onclick={() => { composers.popOut(entry); composers.bring(entry); }} />{/if}
+      {#if inline}<IconButton small icon="popout" label={t('compose.openInItsOwnWindow')} size={16} onclick={() => { composers.popOut(entry); composers.bring(entry); }} />{/if}
     </div>
     <div class="scroll middle">
       <Body bind:this={body} bind:editor bind:formats {entry} onlink={() => (linking = true)} />
@@ -182,20 +183,20 @@
       <div class="foot">
         <SendButton bind:this={sender} {entry} />
         <span class="icons">
-          {#if editor}<IconButton small icon="formats" label="Formatting" pressed={prefs.value.formats} onclick={() => prefs.set({ formats: !prefs.value.formats })} />{/if}
-          <IconButton small icon="attach" label="Attach files" onclick={() => attempt(attach())} />
-          {#if editor}<IconButton small icon="link" label="Link" keys={showKeys('Mod+k')} onclick={() => (linking = true)} />{/if}
-          <span data-emoji><IconButton small icon="emoji" label="Emoji" keys={showKeys('Mod+Shift+2')} expanded={emoji !== null} popup="dialog" onclick={(e) => (emoji = e.currentTarget)} /></span>
+          {#if editor}<IconButton small icon="formats" label={t('compose.formatting')} pressed={prefs.value.formats} onclick={() => prefs.set({ formats: !prefs.value.formats })} />{/if}
+          <IconButton small icon="attach" label={t('action.attachFiles')} onclick={() => attempt(attach())} />
+          {#if editor}<IconButton small icon="link" label={t('compose.link')} keys={showKeys('Mod+k')} onclick={() => (linking = true)} />{/if}
+          <span data-emoji><IconButton small icon="emoji" label={t('compose.emoji')} keys={showKeys('Mod+Shift+2')} expanded={emoji !== null} popup="dialog" onclick={(e) => (emoji = e.currentTarget)} /></span>
           <Lock bind:this={lock} {entry} />
         </span>
         {#if inline}<span class="state"><SaveState {entry} /></span>{/if}
         <span class="end">
-          <IconButton small icon="more" label="More options" expanded={floating.menu?.label === 'Options' && composers.current === entry} onclick={(e) => optionsMenu(e.currentTarget, entry, (text) => body.insert(text))} />
-          <IconButton small icon="trash" label="Discard" keys={showKeys('Mod+Shift+d')} onclick={() => void composers.discard(entry)} />
+          <IconButton small icon="more" label={t('compose.moreOptions')} expanded={floating.menu?.label === t('compose.options') && composers.current === entry} onclick={(e) => optionsMenu(e.currentTarget, entry, (text) => body.insert(text))} />
+          <IconButton small icon="trash" label={t('common.discard')} keys={showKeys('Mod+Shift+d')} onclick={() => void composers.discard(entry)} />
         </span>
       </div>
     </div>
-    {#if dropping}<div class={['drop', dropping]}><span><Icon name={dropping === 'text' ? 'image' : 'attach'} size={20} />{dropping === 'text' ? 'Drop to put it into the text' : 'Drop to attach'}</span></div>{/if}
+    {#if dropping}<div class={['drop', dropping]}><span><Icon name={dropping === 'text' ? 'image' : 'attach'} size={20} />{dropping === 'text' ? t('compose.dropToPutItIntoThe') : t('compose.dropToAttach')}</span></div>{/if}
   </div>
 </div>
 <input bind:this={chooser} type="file" multiple hidden onchange={(e) => { const files = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; body.take(files, undefined, false); }} />
@@ -210,15 +211,15 @@
   .inside[hidden] { display: none; }
   .head { display: flex; flex: none; gap: 6px; padding: 0 16px; }
   .head > :global(.fields) { flex: 1; min-width: 0; }
-  .head > :global(button) { margin: 3px 0 0 -8px; }
-  .head > :global(.fields + button) { margin: 4px -8px 0 0; }
+  .head > :global(button) { margin-block: 3px 0; margin-inline: -8px 0; }
+  .head > :global(.fields + button) { margin-block: 4px 0; margin-inline: 0 -8px; }
   .middle { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 0 16px; }
   .below { flex: none; padding: 0 12px 10px; }
   .notices:not(:empty) { padding-top: 4px; }
   .notices > :global(.notice) { margin-bottom: 6px; }
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 38px; }
-  .icons { display: flex; align-items: center; gap: 1px; margin-left: 6px; }
-  .end { display: flex; margin-left: auto; }
+  .icons { display: flex; align-items: center; gap: 1px; margin-inline-start: 6px; }
+  .end { display: flex; margin-inline-start: auto; }
   /* What it says comes and goes, so it never decides about the lines. */
   .state { flex: 1 1 0; display: flex; justify-content: flex-end; min-width: 0; } .state > :global(span) { flex: 0 1 auto; }
   .drop { position: absolute; inset: 6px; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: var(--r-2); background: color-mix(in srgb, var(--surface) 82%, transparent); pointer-events: none; }
@@ -227,13 +228,13 @@
   /* In a conversation it is as tall as its text, and the buttons stay in reach. */
   .inline { height: auto; border: 1px solid var(--line-2); border-radius: var(--r-3); background: var(--surface); }
   .inline .middle { overflow: visible; min-height: 140px; }
-  .inline .below { position: sticky; bottom: calc(0px - var(--space-below, 0px)); z-index: 3; border-radius: 0 0 var(--r-3) var(--r-3); background: var(--surface); }
-  @container composer (max-width: 430px) { .icons { margin-left: 2px; gap: 0; } }
+  .inline .below { position: sticky; bottom: calc(0px - var(--space-below, 0px)); z-index: 3; border-radius: 0; border-end-end-radius: var(--r-3); border-end-start-radius: var(--r-3); background: var(--surface); }
+  @container composer (max-width: 430px) { .icons { margin-inline-start: 2px; gap: 0; } }
   /* Everything stays in reach in a narrow window, and the recipients can be read. */
   @container composer (max-width: 345px) {
     .head { flex-wrap: wrap; gap: 0; }
     .head > :global(.fields) { order: 1; flex-basis: 100%; }
-    .head > :global(.fields + button) { margin-left: auto; }
-    .icons { order: 1; flex-basis: 100%; margin-left: -4px; }
+    .head > :global(.fields + button) { margin-inline-start: auto; }
+    .icons { order: 1; flex-basis: 100%; margin-inline-start: -4px; }
   }
 </style>

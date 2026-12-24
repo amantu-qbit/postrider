@@ -23,7 +23,7 @@
 </div>
 
 <style>
-  .field-frame { display: grid; align-content: start; gap: 6px; width: 100%; min-width: 0; text-align: left; }
+  .field-frame { display: grid; align-content: start; gap: 6px; width: 100%; min-width: 0; text-align: start; }
   label, .label { font-size: 12.5px; color: var(--text-2); }
   small { font-size: 12.5px; line-height: 1.4; color: var(--text-3); overflow-wrap: anywhere; }
   small:empty { display: none; }

@@ -1,4 +1,5 @@
 // The address of a proxy as people have it: in separate fields, or as one line from a manual.
+import { t } from '$lib/i18n/i18n.svelte';
 import type { ProxyKind, ProxySettings } from '$lib/ipc/api.gen';
 
 export interface ProxyInput { kind: ProxyKind; host: string; port: string; username: string; password: string }
@@ -26,17 +27,20 @@ export const keepsPassword = (p: ProxyInput, before: ProxySettings | null): bool
 export function problems(p: ProxyInput, login: boolean, before: ProxySettings | null): ProxyErrors {
   const out: ProxyErrors = {};
   const host = p.host.trim();
-  if (host === '') out.host = 'Enter the name or address of the proxy.';
-  else if (!/^[\p{L}\p{N}._-]+$|^[0-9a-f:.]+$/iu.test(host)) out.host = 'This is not a name or address.';
+  if (host === '') out.host = t('connection.enterTheNameOrAddressOf');
+  else if (!/^[\p{L}\p{N}._-]+$|^[0-9a-f:.]+$/iu.test(host)) out.host = t('connection.thisIsNotANameOr');
   const port = Number(p.port);
-  if (!/^\d+$/.test(p.port.trim()) || port < 1 || port > 65_535) out.port = 'A number from 1 to 65535.';
+  if (!/^\d+$/.test(p.port.trim()) || port < 1 || port > 65_535) out.port = t('connection.aNumberFrom1To65535');
   if (!login) return out;
-  if (p.username === '') out.username = 'Enter the user name.';
-  else if (p.kind === 'http' && p.username.includes(':')) out.username = 'It cannot contain a colon.';
-  else if (p.kind === 'socks5' && bytes(p.username) > 255) out.username = 'It is too long for SOCKS5.';
-  if (p.password === '' && !keepsPassword(p, before)) out.password = before?.username ? 'Enter it again: the present one was meant for another proxy.' : 'Enter the password.';
-  else if (p.kind === 'socks5' && bytes(p.password) > 255) out.password = 'It is too long for SOCKS5.';
+  if (p.username === '') out.username = t('connection.enterTheUserName');
+  else if (p.kind === 'http' && p.username.includes(':')) out.username = t('connection.itCannotContainAColon');
+  else if (p.kind === 'socks5' && bytes(p.username) > 255) out.username = t('connection.itIsTooLongForSocks5');
+  if (p.password === '' && !keepsPassword(p, before)) out.password = before?.username ? t('connection.enterItAgainThePresentOne') : t('connection.enterThePassword');
+  else if (p.kind === 'socks5' && bytes(p.password) > 255) out.password = t('connection.itIsTooLongForSocks5');
   return out;
 }
 
-export const inWords = (p: ProxySettings): string => `${p.kind === 'socks5' ? 'SOCKS5' : 'HTTP'}, ${p.host}, port ${p.port}${p.username ? `, as ${p.username}` : ''}`;
+export const inWords = (p: ProxySettings): string => {
+  const parts = { kind: p.kind === 'socks5' ? 'SOCKS5' : 'HTTP', host: p.host, port: String(p.port) };
+  return p.username ? t('connection.kindHostPortPortAsName', { ...parts, name: p.username }) : t('connection.kindHostPortPort', parts);
+};

@@ -26,6 +26,8 @@ use tokio::sync::{OnceCell, RwLock};
 pub(crate) const PASSWORD: &str = "password";
 /// The result of signing in through the browser.
 pub(crate) const GRANT: &str = "oauth";
+/// The same for the calendars of an account, where they have a sign-in of their own.
+pub(crate) const CALENDAR_GRANT: &str = "calendar_oauth";
 
 fn locked() -> Error {
     Error::locked("Postrider is locked")
@@ -88,7 +90,7 @@ impl Keys {
             SignIn::Oauth { .. } => {
                 let tokens = entered
                     .tokens
-                    .unwrap_or_else(|| session.setup.tokens.of(session, account, config));
+                    .unwrap_or_else(|| session.setup.tokens.of(session, account, config, GRANT));
                 Source::Tokens(Arc::new(Approved {
                     tokens,
                     config: config.clone(),
@@ -234,10 +236,12 @@ impl Tokens {
         account: Option<AccountId>,
         net: NetContext,
         config: &AccountConfig,
+        name: &'static str,
     ) -> Self {
         let vault = Arc::new(Vault {
             session: Arc::downgrade(session),
             account: tokio::sync::Mutex::new(account),
+            name,
         });
         Self {
             net,
@@ -255,8 +259,9 @@ impl Tokens {
         net: NetContext,
         config: &AccountConfig,
         signed_in: SignedIn,
+        name: &'static str,
     ) -> Result<Self> {
-        let new = Self::new(session, None, net.clone(), config);
+        let new = Self::new(session, None, net.clone(), config, name);
         let current = signed_in.into_credentials(net, config, new.vault.clone())?;
         Ok(Self {
             current: OnceCell::new_with(Some(current)),
@@ -267,6 +272,14 @@ impl Tokens {
     /// Fails with `Permission` if the tokens must not go to these servers.
     pub async fn check(&self, config: &AccountConfig) -> Result<()> {
         self.current().await?.grant().check_hosts(config)
+    }
+
+    /// For whoever talks to the servers in these settings.
+    pub fn for_servers(self: Arc<Self>, config: &AccountConfig) -> Arc<dyn CredentialSource> {
+        Arc::new(Approved {
+            tokens: self,
+            config: config.clone(),
+        })
     }
 
     /// For taking back what the user has allowed. `None` if nobody has needed it since the start.
@@ -292,7 +305,7 @@ impl Tokens {
                 let session = self.vault.session.upgrade().ok_or_else(locked)?;
                 let secret = session
                     .store
-                    .secret(Some(id), GRANT)
+                    .secret(Some(id), self.vault.name)
                     .await?
                     .ok_or_else(missing)?;
                 let grant = Grant::from_secret(&secret)?;
@@ -301,7 +314,7 @@ impl Tokens {
             .await
     }
 
-    async fn adopt(self: &Arc<Self>, session: &Session, id: AccountId) -> Result<()> {
+    pub async fn adopt(self: &Arc<Self>, session: &Session, id: AccountId) -> Result<()> {
         {
             let mut account = self.vault.account.lock().await;
             if *account == Some(id) {
@@ -311,12 +324,12 @@ impl Tokens {
             if let Some(c) = self.current.get() {
                 session
                     .store
-                    .set_secret(Some(id), GRANT, &c.grant().to_secret())
+                    .set_secret(Some(id), self.vault.name, &c.grant().to_secret())
                     .await?;
             }
             *account = Some(id);
         }
-        session.setup.tokens.belong_to(id, self);
+        self.vault.register(session).belong_to(id, self);
         Ok(())
     }
 
@@ -337,12 +350,34 @@ impl Tokens {
     }
 }
 
+/// The sign-in for the calendars of an account, where that is another one than for mail.
+pub(crate) fn for_calendars(
+    session: &Arc<Session>,
+    account: AccountId,
+    config: &AccountConfig,
+) -> Arc<dyn CredentialSource> {
+    let all = &session.setup.calendar_tokens;
+    all.of(session, Some(account), config, CALENDAR_GRANT)
+        .for_servers(config)
+}
+
 /// Where a renewed sign-in is kept.
 struct Vault {
     session: Weak<Session>,
     /// `None` until the account exists. Locked while something is written, so that nothing older can
     /// overtake it.
     account: tokio::sync::Mutex<Option<AccountId>>,
+    /// [`GRANT`] or [`CALENDAR_GRANT`].
+    name: &'static str,
+}
+
+impl Vault {
+    fn register<'a>(&self, session: &'a Session) -> &'a Register {
+        match self.name {
+            CALENDAR_GRANT => &session.setup.calendar_tokens,
+            _ => &session.setup.tokens,
+        }
+    }
 }
 
 #[async_trait]
@@ -354,7 +389,7 @@ impl TokenStore for Vault {
         let session = self.session.upgrade().ok_or_else(locked)?;
         session
             .store
-            .set_secret(Some(id), GRANT, &grant.to_secret())
+            .set_secret(Some(id), self.name, &grant.to_secret())
             .await
     }
 }
@@ -370,6 +405,7 @@ impl Register {
         session: &Arc<Session>,
         account: Option<AccountId>,
         config: &AccountConfig,
+        name: &'static str,
     ) -> Arc<Tokens> {
         let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let known = all
@@ -379,7 +415,7 @@ impl Register {
         if let Some(tokens) = known.filter(|t| !t.retired.load(Ordering::SeqCst)) {
             return tokens;
         }
-        let tokens = Arc::new(Tokens::new(session, account, session.net(), config));
+        let tokens = Arc::new(Tokens::new(session, account, session.net(), config, name));
         if let Some(id) = account {
             all.retain(|(other, t)| *other != id && t.strong_count() > 0);
             all.push((id, Arc::downgrade(&tokens)));

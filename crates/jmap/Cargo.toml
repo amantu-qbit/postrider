@@ -16,6 +16,8 @@ aws-lc-rs = "1.20"
 base64.workspace = true
 bytes.workspace = true
 futures-util.workspace = true
+# As in pr-mime: the time zones of events.
+jiff = { version = "1.1", features = ["tzdb-bundle-always"] }
 reqwest.workspace = true
 secrecy.workspace = true
 serde.workspace = true

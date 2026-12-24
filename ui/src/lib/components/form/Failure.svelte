@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { engine } from '$lib/i18n/engine';
+  import { t } from '$lib/i18n/i18n.svelte';
   // What went wrong, in our words, with those of the server behind a button.
   import type { RpcError } from '$lib/ipc/client';
   import { dialogs } from '$lib/state/ui.svelte';
@@ -17,9 +19,9 @@
 
 {#if error}
   {const { message, detail } = $derived(error)}
-  <Notice icon="warning" tone="danger">{#if what}{what}{' '}{/if}{message}
+  <Notice icon="warning" tone="danger">{#if what}{what}{' '}{/if}{engine(message)}
     {#snippet actions()}
-      {#if detail}<button type="button" onclick={() => dialogs.tell('The server said', detail)}>Details</button>{/if}
+      {#if detail}<button type="button" onclick={() => dialogs.tell(t('app.theServerSaid'), detail)}>{t('common.details')}</button>{/if}
       {@render children?.()}
     {/snippet}
   </Notice>

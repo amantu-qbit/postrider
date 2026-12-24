@@ -184,8 +184,8 @@ fn category() -> Retained<UNNotificationCategory> {
     UNNotificationCategory::categoryWithIdentifier_actions_intentIdentifiers_options(
         ns_string!("mail"),
         &NSArray::from_retained_slice(&[
-            button("archive", "Archive"),
-            button("read", "Mark as read"),
+            button("archive", crate::language::say("Archive")),
+            button("read", crate::language::say("Mark as read")),
         ]),
         &NSArray::new(),
         UNNotificationCategoryOptions::empty(),
@@ -202,6 +202,7 @@ fn name(place: Place) -> String {
             };
             format!("{}-{occasion}", account.0)
         }
+        Place::Event(event) => format!("event-{}", event.0),
         Place::App => "app".into(),
     }
 }

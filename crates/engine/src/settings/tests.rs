@@ -197,11 +197,13 @@ fn what_makes_sense_is_stored_and_announced() {
             // Of what cannot be an emoji, nothing is kept. That is no reason to refuse the rest.
             new.recent_emoji = vec!["\u{1f600}".into(), String::new(), "x".repeat(65)];
             new.recent_emoji.extend((0..200).map(|n| format!("{n}")));
+            new.language = "../de".into();
         })
         .await
         .unwrap();
         assert_eq!(answer.recent_emoji.len(), MAX_EMOJI);
         assert_eq!(answer.recent_emoji[..2], ["\u{1f600}", "0"]);
+        assert_eq!(answer.language, "", "no language is called like that");
         assert_eq!(
             (answer.undo_send_secs, answer.default_account),
             (30, Some(id))

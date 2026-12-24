@@ -1,7 +1,12 @@
+import { t } from '$lib/i18n/i18n.svelte';
 import type { Invite, Message } from '$lib/ipc/client';
 import { sameAddress } from './address';
 import { fmt } from './format';
+import { engine } from '$lib/i18n/engine';
 import { visible } from './visible';
+
+/** The engine says it in English. */
+const repeats = (recurrence: string): string => visible(engine(recurrence));
 
 export interface When { start: Date; text: string; over: boolean }
 
@@ -9,7 +14,7 @@ export interface When { start: Date; text: string; over: boolean }
 export function when(i: Pick<Invite, 'start' | 'end' | 'all_day' | 'recurrence'>, now = Date.now()): When {
   const first = once(i, now);
   // These are the times of the first one. Nothing says which one is the last, so it is never over.
-  return i.recurrence ? { ...first, over: false, text: `${visible(i.recurrence)}, ${first.start.getTime() <= now ? 'since' : 'from'} ${first.text}` } : first;
+  return i.recurrence ? { ...first, over: false, text: first.start.getTime() <= now ? t('message.eventSince', { recurrence: repeats(i.recurrence), date: first.text }) : t('message.eventFrom', { recurrence: repeats(i.recurrence), date: first.text }) } : first;
 }
 function once(i: Pick<Invite, 'start' | 'end' | 'all_day'>, now: number): When {
   // Whole days come as midnight UTC. As local midnight they can be shown like any other moment.
@@ -26,11 +31,11 @@ function once(i: Pick<Invite, 'start' | 'end' | 'all_day'>, now: number): When {
     // The last day belongs to the event.
     const last = end ?? start;
     const over = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1).getTime() <= now;
-    return { start, over, text: sameDay ? day.format(start) : `${day.format(start)} to ${day.format(last)}` };
+    return { start, over, text: sameDay ? day.format(start) : t('message.eventSpan', { start: day.format(start), end: day.format(last) }) };
   }
   const over = (end ?? start).getTime() <= now;
   if (end === null) return { start, over, text: `${day.format(start)}, ${time.format(start)}` };
-  return { start, over, text: `${day.format(start)}, ${time.format(start)} to ${sameDay ? '' : `${day.format(end)}, `}${time.format(end)}` };
+  return { start, over, text: t('message.eventSpan', { start: `${day.format(start)}, ${time.format(start)}`, end: sameDay ? time.format(end) : `${day.format(end)}, ${time.format(end)}` }) };
 }
 
 const isA = (i: Invite, ...methods: string[]) => methods.includes(i.method.toUpperCase());

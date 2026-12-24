@@ -6,9 +6,10 @@
 //
 // It is the counterpart of `Setup`, for an account that exists: passwords only pass through, as arguments,
 // and `#run` tells whether an answer still belongs to what is on the screen.
+import { t } from '$lib/i18n/i18n.svelte';
 import { RpcError, type Account, type AccountConfig, type CertificateProblem, type OAuthClient, type OAuthProvider, type ServerPart, type SignIn } from '$lib/ipc/client';
 import { blank, check, fromConfig, needed, settle, toConfig, type Errors, type Servers } from '$lib/util/servers';
-import { cleanSecret, cleanSending, explain, explainOAuth, fieldFor, noSecrets, secrets as names, sentence, wantsClient, type Problem, type Secrets } from '$lib/util/signin';
+import { cleanSecret, cleanSending, explain, explainOAuth, fieldFor, noSecrets, secretMissing, sentence, wantsClient, type Problem, type Secrets } from '$lib/util/signin';
 import { app } from './app.svelte';
 import { BrowserSignIn, engine, type Engine } from './oauth.svelte';
 import { toasts } from './ui.svelte';
@@ -35,8 +36,8 @@ const real: Backend = {
   ...engine,
   refused: (id) => app.sync.get(id)?.error?.server,
   late: (account, error) => {
-    if (error) toasts.error(new RpcError({ ...error, message: `The connection of ${account.name} was not changed. ${sentence(error.message)}` }));
-    else toasts.show(`The connection of ${account.name} was changed`);
+    if (error) toasts.error(new RpcError({ ...error, message: t('connection.theConnectionOfNameWasNot', { name: account.name, why: sentence(error.message) }) }));
+    else toasts.show(t('connection.theConnectionOfNameWasChanged', { name: account.name }));
   },
 };
 const oauthOf = (s: SignIn): OAuthProvider | null => (s.type === 'oauth' ? s.provider : null);
@@ -153,10 +154,10 @@ export class Connection {
     const need = this.#needed(sending !== '');
     const nothing = !main && !sending && !(this.account.own_smtp_password && !this.separate);
     if (nothing && !need.main && !need.sending && this.mode === 'servers' && !this.#refusedMain) return this.changed ? this.#update(secrets, null) : this.#done(false);
-    if (need.sending && !sending) return this.#refuse(plain('Enter the password for sending.', 'smtp_password'));
+    if (need.sending && !sending) return this.#refuse(plain(t('connection.enterThePasswordForSending'), 'smtp_password'));
     // Whoever changes the one for sending alone does not have to know the other.
     if (!main && (need.main || nothing)) {
-      return this.#refuse(this.separate && !need.main && this.aboutSending ? plain('Enter the password for sending.', 'smtp_password') : plain(`Enter the ${names[sign_in.type]}.`, 'password'));
+      return this.#refuse(this.separate && !need.main && this.aboutSending ? plain(t('connection.enterThePasswordForSending'), 'smtp_password') : plain(secretMissing(sign_in), 'password'));
     }
     await this.#update(secrets, null);
   }
